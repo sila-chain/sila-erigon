@@ -140,7 +140,7 @@ jobs:
       - name: Build erigon Docker image (with BuildKit layer cache)
         id: build_erigon_image
         continue-on-error: true
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: .
           load: true
@@ -154,7 +154,7 @@ jobs:
       # Docker Hub / GHA-cache failure doesn't fail an otherwise-good build.
       - name: Retry erigon Docker image build on transient failure
         if: steps.build_erigon_image.outcome == 'failure'
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: .
           load: true
