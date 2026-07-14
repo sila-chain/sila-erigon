@@ -1,0 +1,411 @@
+// Copyright 2024 The Erigon Authors
+// This file is part of Erigon.
+//
+// Erigon is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Lesser General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Erigon is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU Lesser General Public License for more details.
+//
+// You should have received a copy of the GNU Lesser General Public License
+// along with Erigon. If not, see <http://www.gnu.org/licenses/>.
+
+package commands
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"time"
+
+	"github.com/c2h5oh/datasize"
+	"github.com/spf13/cobra"
+
+	"github.com/sila-chain/sila-erigon/cmd/utils"
+	"github.com/sila-chain/sila-erigon/common/log/v3"
+	"github.com/sila-chain/sila-erigon/db/datadir"
+	"github.com/sila-chain/sila-erigon/db/fromdb"
+	"github.com/sila-chain/sila-erigon/db/kv"
+	"github.com/sila-chain/sila-erigon/db/kv/dbcfg"
+	"github.com/sila-chain/sila-erigon/db/state/execctx"
+	"github.com/sila-chain/sila-erigon/execution/builder/buildsrcfg"
+	chainspec "github.com/sila-chain/sila-erigon/execution/chain/spec"
+	"github.com/sila-chain/sila-erigon/execution/exec"
+	"github.com/sila-chain/sila-erigon/execution/stagedsync"
+	"github.com/sila-chain/sila-erigon/execution/stagedsync/stages"
+	"github.com/sila-chain/sila-erigon/execution/tracing/tracers/logger"
+	erigoncli "github.com/sila-chain/sila-erigon/node/cli"
+	"github.com/sila-chain/sila-erigon/node/debug"
+	"github.com/sila-chain/sila-erigon/node/silconfig"
+	"github.com/sila-chain/sila-erigon/node/nodecfg"
+	"github.com/sila-chain/sila-erigon/node/shards"
+
+	_ "github.com/sila-chain/sila-erigon/polygon/chain" // Register Polygon chains
+)
+
+var stateStages = &cobra.Command{
+	Use: "state_stages",
+	Short: `Run all StateStages (which happen after senders) in loop.
+Examples: 
+--unwind=1 --unwind.every=10  # 10 blocks forward, 1 block back, 10 blocks forward, ...
+--unwind=10 --unwind.every=1  # 1 block forward, 10 blocks back, 1 blocks forward, ...
+--unwind=10  # 10 blocks back, then stop
+--integrity.fast=false --integrity.slow=false # Performs DB integrity checks each step. You can disable slow or fast checks.
+--block # Stop at exact blocks
+--chaindata.reference # When finish all cycles, does comparison to this db file.
+		`,
+	Example: "go run ./cmd/integration state_stages --datadir=... --verbosity=3 --unwind=100 --unwind.every=100000 --block=2000000",
+	Run: func(cmd *cobra.Command, args []string) {
+		logger, ctx := debug.SetupCobra(cmd, "integration"), cmd.Context()
+		cfg := &nodecfg.DefaultConfig
+		utils.SetNodeConfigCobra(cmd, cfg)
+		silConfig := &silconfig.Defaults
+		spec, err := chainspec.ChainSpecByName(chain)
+		if err != nil {
+			utils.Fatalf("unknown chain %s", chain)
+		}
+		silConfig.Genesis = spec.Genesis
+		erigoncli.ApplyFlagsForSilConfigCobra(cmd.Flags(), silConfig)
+		builderConfig := buildsrcfg.BuilderConfig{}
+		utils.SetupMinerCobra(cmd, &builderConfig)
+		db, err := openDB(ctx, dbCfg(dbcfg.ChainDB, chaindata), true, chain, logger)
+		if err != nil {
+			logger.Error("Opening DB", "error", err)
+			return
+		}
+		defer db.Close()
+
+		if err := syncBySmallSteps(db, builderConfig, ctx, logger); err != nil {
+			if !errors.Is(err, context.Canceled) {
+				logger.Error(err.Error())
+			}
+			return
+		}
+
+		if referenceChaindata != "" {
+			if err := compareStates(ctx, chaindata, referenceChaindata); err != nil {
+				if !errors.Is(err, context.Canceled) {
+					logger.Error(err.Error())
+				}
+				return
+			}
+		}
+	},
+}
+
+var loopExecCmd = &cobra.Command{
+	Use: "loop_exec",
+	Run: func(cmd *cobra.Command, args []string) {
+		logger, ctx := debug.SetupCobra(cmd, "integration"), cmd.Context()
+		db, err := openDB(ctx, dbCfg(dbcfg.ChainDB, chaindata), true, chain, logger)
+		if err != nil {
+			logger.Error("Opening DB", "error", err)
+			return
+		}
+		defer db.Close()
+		if unwind == 0 {
+			unwind = 1
+		}
+		if err := loopExec(db, ctx, unwind, logger); err != nil {
+			if !errors.Is(err, context.Canceled) {
+				logger.Error(err.Error())
+			}
+			return
+		}
+	},
+}
+
+func init() {
+	withConfig(stateStages)
+	withDataDir2(stateStages)
+	withReferenceChaindata(stateStages)
+	withUnwind(stateStages)
+	withUnwindEvery(stateStages)
+	withBlock(stateStages)
+	withIntegrityChecks(stateStages)
+	withMining(stateStages)
+	withChain(stateStages)
+	withHeimdall(stateStages)
+	withWorkers(stateStages)
+	withChaosMonkey(stateStages)
+	rootCmd.AddCommand(stateStages)
+
+	withConfig(loopExecCmd)
+	withDataDir(loopExecCmd)
+	withBatchSize(loopExecCmd)
+	withUnwind(loopExecCmd)
+	withChain(loopExecCmd)
+	withHeimdall(loopExecCmd)
+	withWorkers(loopExecCmd)
+	withChaosMonkey(loopExecCmd)
+	rootCmd.AddCommand(loopExecCmd)
+}
+
+func syncBySmallSteps(db kv.TemporalRwDB, builderConfig buildsrcfg.BuilderConfig, ctx context.Context, logger1 log.Logger) error {
+	dirs := datadir.New(datadirCli)
+	if err := datadir.ApplyMigrations(dirs); err != nil {
+		return err
+	}
+
+	_, clean, engine, vmConfig, stateStages := newSync(ctx, db, &builderConfig, logger1)
+	defer clean()
+	chainConfig, pm := fromdb.ChainConfig(db), fromdb.PruneMode(db)
+
+	tx, err := db.BeginTemporalRw(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
+	sd, err := execctx.NewSharedDomains(ctx, tx, logger1)
+	if err != nil {
+		return err
+	}
+	defer func() { sd.Close() }() // closes whichever SD is current after the commit loop swaps it
+	sd.SetInMemHistoryReads(false)
+
+	var batchSize datasize.ByteSize
+	must(batchSize.UnmarshalText([]byte(batchSizeStr)))
+
+	stateStages.DisableStages(stages.Snapshots, stages.Headers, stages.BlockHashes, stages.Bodies, stages.Senders)
+	notifications := shards.NewNotifications(nil)
+
+	spec, err := chainspec.ChainSpecByName(chain)
+	if err != nil {
+		return err
+	}
+
+	br, _ := blocksIO(db, logger1)
+	execCfg := stagedsync.StageExecuteBlocksCfg(db, pm, batchSize, chainConfig, engine, vmConfig, notifications, false, true, dirs, br, spec.Genesis, syncCfg, false, exec.NewBlockReadAheader())
+
+	execUntilFunc := func(execToBlock uint64) stagedsync.ExecFunc {
+		return func(badBlockUnwind bool, s *stagedsync.StageState, unwinder stagedsync.Unwinder, doms *execctx.SharedDomains, rwTx kv.TemporalRwTx, logger log.Logger) error {
+			if err := stagedsync.SpawnExecuteBlocksStage(s, unwinder, doms, rwTx, execToBlock, ctx, execCfg, logger); err != nil {
+				return fmt.Errorf("spawnExecuteBlocksStage: %w", err)
+			}
+			return nil
+		}
+	}
+	senderAtBlock := progress(tx, stages.Senders)
+	execAtBlock := progress(tx, stages.Execution)
+
+	var stopAt = senderAtBlock
+	onlyOneUnwind := block == 0 && unwindEvery == 0 && unwind > 0
+	backward := unwindEvery < unwind
+	if onlyOneUnwind {
+		if unwind > execAtBlock {
+			return errors.New("cannot unwind past 0")
+		}
+		stopAt = progress(tx, stages.Execution) - unwind
+	} else if block > 0 && block < senderAtBlock {
+		stopAt = block
+	} else if backward {
+		stopAt = 1
+	}
+
+	var structLogger *logger.StructLogger
+	traceStart := func() {
+		structLogger = logger.NewStructLogger(&logger.LogConfig{})
+		vmConfig.Tracer = structLogger.Hooks()
+	}
+	traceStop := func(id int) {
+		if vmConfig.Tracer == nil {
+			return
+		}
+		w, err3 := os.Create(fmt.Sprintf("trace_%d.txt", id))
+		if err3 != nil {
+			panic(err3)
+		}
+		encoder := json.NewEncoder(w)
+		encoder.SetIndent(" ", " ")
+		for _, l := range logger.FormatLogs(structLogger.StructLogs()) {
+			if err2 := encoder.Encode(l); err2 != nil {
+				panic(err2)
+			}
+		}
+		if err2 := w.Close(); err2 != nil {
+			panic(err2)
+		}
+
+		vmConfig.Tracer = nil
+	}
+	_, _ = traceStart, traceStop
+
+	for (!backward && execAtBlock < stopAt) || (backward && execAtBlock > stopAt) {
+		select {
+		case <-ctx.Done():
+			return nil
+		default:
+		}
+
+		if err := tx.Commit(); err != nil {
+			return err
+		}
+		tx, err = db.BeginTemporalRw(context.Background())
+		if err != nil {
+			return err
+		}
+		defer tx.Rollback()
+
+		// All stages forward to `execStage + unwindEvery` block
+		execAtBlock = progress(tx, stages.Execution)
+		execToBlock := block
+		if unwindEvery > 0 || unwind > 0 {
+			if execAtBlock+unwindEvery > unwind {
+				execToBlock = execAtBlock + unwindEvery - unwind
+			} else {
+				break
+			}
+		}
+		if backward {
+			if execToBlock < stopAt {
+				execToBlock = stopAt
+			}
+		} else {
+			if execToBlock > stopAt {
+				execToBlock = stopAt + 1
+				unwind = 0
+			}
+		}
+
+		stateStages.MockExecFunc(stages.Execution, execUntilFunc(execToBlock))
+		_ = stateStages.SetCurrentStage(stages.Execution)
+		for more := true; more; {
+			if more, err = stateStages.Run(sd, tx, false /* firstCycle */, false); err != nil {
+				return err
+			}
+
+			if err = sd.Commit(ctx, tx); err != nil {
+				return err
+			}
+			sd.Close()
+
+			if tx, err = db.BeginTemporalRw(ctx); err != nil {
+				return err
+			}
+			defer tx.Rollback()
+			// Fresh SD: a committed SD is never reused.
+			if sd, err = execctx.NewSharedDomains(ctx, tx, logger1); err != nil {
+				return err
+			}
+			sd.SetInMemHistoryReads(false)
+		}
+
+		//receiptsInDB := rawdb.ReadReceiptsByNumber(tx, progress(tx, stages.Execution)+1)
+
+		execAtBlock = progress(tx, stages.Execution)
+
+		if execAtBlock == stopAt {
+			break
+		}
+
+		// Unwind all stages to `execStage - unwind` block
+		if unwind == 0 {
+			continue
+		}
+		if unwind > execAtBlock {
+			return errors.New("cannot unwind past 0")
+		}
+
+		to := execAtBlock - unwind
+		if err := stateStages.UnwindTo(to, stagedsync.StagedUnwind, tx); err != nil {
+			return err
+		}
+
+		if err := tx.Commit(); err != nil {
+			return err
+		}
+		tx, err = db.BeginTemporalRw(context.Background())
+		if err != nil {
+			return err
+		}
+		defer tx.Rollback()
+
+		// allow backward loop
+		if unwind > 0 && unwindEvery > 0 {
+			if unwind > stopAt {
+				stopAt = 1
+			} else {
+				stopAt -= unwind
+			}
+		}
+	}
+
+	return nil
+}
+
+func loopExec(db kv.TemporalRwDB, ctx context.Context, unwind uint64, logger log.Logger) error {
+	chainConfig := fromdb.ChainConfig(db)
+	dirs, pm := datadir.New(datadirCli), fromdb.PruneMode(db)
+	_, clean, engine, vmConfig, sync := newSync(ctx, db, nil, logger)
+	defer clean()
+
+	tx, err := db.BeginTemporalRw(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
+	must(tx.Commit())
+	tx, err = db.BeginTemporalRw(ctx)
+	must(err)
+	defer tx.Rollback()
+	sync.DisableAllStages()
+	sync.EnableStages(stages.Execution)
+	var batchSize datasize.ByteSize
+	must(batchSize.UnmarshalText([]byte(batchSizeStr)))
+	from := progress(tx, stages.Execution)
+	to := from + unwind
+
+	spec, err := chainspec.ChainSpecByName(chain)
+	if err != nil {
+		return fmt.Errorf("unknown chain %s", chain)
+	}
+
+	initialCycle := false
+	br, _ := blocksIO(db, logger)
+	notifications := shards.NewNotifications(nil)
+	cfg := stagedsync.StageExecuteBlocksCfg(db, pm, batchSize, chainConfig, engine, vmConfig, notifications, false, true, dirs, br, spec.Genesis, syncCfg, false, exec.NewBlockReadAheader())
+
+	// set block limit of execute stage
+	sync.MockExecFunc(stages.Execution, func(badBlockUnwind bool, stageState *stagedsync.StageState, unwinder stagedsync.Unwinder, sd *execctx.SharedDomains, tx kv.TemporalRwTx, logger log.Logger) error {
+		if err = stagedsync.SpawnExecuteBlocksStage(stageState, sync, sd, tx, to, ctx, cfg, logger); err != nil {
+			return fmt.Errorf("spawnExecuteBlocksStage: %w", err)
+		}
+		return nil
+	})
+
+	for {
+		select {
+		case <-ctx.Done():
+			return nil
+		default:
+		}
+
+		sd, err := execctx.NewSharedDomains(ctx, tx, logger)
+		if err != nil {
+			return err
+		}
+		defer sd.Close()
+		sd.SetInMemHistoryReads(false)
+		_ = sync.SetCurrentStage(stages.Execution)
+		t := time.Now()
+		if _, err = sync.Run(sd, tx, initialCycle, false); err != nil {
+			return err
+		}
+		logger.Info("[Integration] ", "loop time", time.Since(t))
+		sd.Close()
+		tx.Rollback()
+		tx, err = db.BeginTemporalRw(ctx)
+		if err != nil {
+			return err
+		}
+		defer tx.Rollback()
+	}
+}

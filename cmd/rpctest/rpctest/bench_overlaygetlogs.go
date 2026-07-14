@@ -1,0 +1,123 @@
+// Copyright 2024 The Erigon Authors
+// This file is part of Erigon.
+//
+// Erigon is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Lesser General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Erigon is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU Lesser General Public License for more details.
+//
+// You should have received a copy of the GNU Lesser General Public License
+// along with Erigon. If not, see <http://www.gnu.org/licenses/>.
+
+package rpctest
+
+import (
+	"fmt"
+	"math/rand"
+)
+
+// BenchOverlayGetLogs compares response of Erigon with Geth
+// but also can be used for comparing RPCDaemon with Geth or infura
+// parameters:
+// needCompare - if false - doesn't call Erigon and doesn't compare responses
+//
+//	false value - to generate vegeta files, it's faster but we can generate vegeta files for Geth and Erigon
+//	recordFile stores all sil_getlogs returned with success
+//	errorFile stores information when erigon and geth doesn't return same data
+func BenchOverlayGetLogs(erigonURL string, needCompare bool, blockFrom uint64, blockTo uint64, recordFile string, errorFile string) error {
+	setRoutes(erigonURL, erigonURL)
+
+	rec, errs, cleanup, err := openWriters(recordFile, errorFile)
+	if err != nil {
+		return err
+	}
+	defer cleanup()
+
+	var resultsCh chan CallResult = nil
+	if !needCompare {
+		resultsCh = make(chan CallResult, 1000)
+		defer close(resultsCh)
+		go vegetaWrite(true, []string{"debug_getModifiedAccountsByNumber", "sil_getLogs"}, resultsCh)
+	}
+
+	var res CallResult
+	reqGen := &RequestGenerator{}
+
+	var blockNumber SilBlockNumber
+	res = reqGen.Erigon("sil_blockNumber", reqGen.blockNumber(), &blockNumber)
+	if res.Err != nil {
+		return fmt.Errorf("Could not get block number: %v\n", res.Err)
+	}
+	if blockNumber.Error != nil {
+		return fmt.Errorf("Error getting block number: %d %s\n", blockNumber.Error.Code, blockNumber.Error.Message)
+	}
+	fmt.Printf("Last block: %d\n", blockNumber.Number)
+
+	prevBn := blockFrom
+	rnd := rand.New(rand.NewSource(42)) // nolint:gosec
+	for bn := blockFrom + 100; bn < blockTo; bn += 100 {
+
+		// Checking modified accounts
+
+		var mag DebugModifiedAccounts
+		res = reqGen.Erigon("debug_getModifiedAccountsByNumber", reqGen.getModifiedAccountsByNumber(prevBn, bn), &mag)
+		if res.Err != nil {
+			return fmt.Errorf("Could not get modified accounts (Erigon): %v\n", res.Err)
+		}
+		if mag.Error != nil {
+			return fmt.Errorf("Error getting modified accounts (Erigon): %d %s\n", mag.Error.Code, mag.Error.Message)
+		}
+		if res.Err == nil && mag.Error == nil {
+			accountSet := extractAccountMap(&mag)
+			for account := range accountSet {
+
+				requestSil := reqGen.getLogs(prevBn, bn, account)
+				requestOverlay := reqGen.getOverlayLogs(prevBn, bn, account)
+				errCtx := fmt.Sprintf("account %x blocks %d-%d", account, prevBn, bn)
+				if err := requestAndCompareErigon(requestSil, requestOverlay, "sil_getLogs", "overlay_getLogs", errCtx, reqGen, needCompare, rec, errs, resultsCh,
+					/* insertOnlyIfSuccess */ false); err != nil {
+					fmt.Println(err)
+					return err
+				}
+				topics := getTopics(res.Result)
+				// All combination of account and one topic
+				for _, topic := range topics {
+
+					requestSil = reqGen.getLogs1(prevBn, bn+10000, account, topic)
+					requestOverlay := reqGen.getOverlayLogs1(prevBn, bn+10000, account, topic)
+					errCtx := fmt.Sprintf("account %x topic %x blocks %d-%d", account, topic, prevBn, bn)
+					if err := requestAndCompareErigon(requestSil, requestOverlay, "sil_getLogs", "overlay_getLogs", errCtx, reqGen, needCompare, rec, errs, resultsCh,
+						/* insertOnlyIfSuccess */ false); err != nil {
+						fmt.Println(err)
+						return err
+					}
+				}
+				// Random combinations of two topics
+				if len(topics) >= 2 {
+					idx1 := rnd.Int31n(int32(len(topics)))
+					idx2 := rnd.Int31n(int32(len(topics) - 1))
+					if idx2 >= idx1 {
+						idx2++
+					}
+
+					requestSil = reqGen.getLogs2(prevBn, bn+100000, account, topics[idx1], topics[idx2])
+					requestOverlay := reqGen.getOverlayLogs2(prevBn, bn+100000, account, topics[idx1], topics[idx2])
+					errCtx := fmt.Sprintf("account %x topic1 %x topic2 %x blocks %d-%d", account, topics[idx1], topics[idx2], prevBn, bn)
+					if err := requestAndCompareErigon(requestSil, requestOverlay, "sil_getLogs", "overlay_getLogs", errCtx, reqGen, needCompare, rec, errs, resultsCh,
+						/* insertOnlyIfSuccess */ false); err != nil {
+						fmt.Println(err)
+						return err
+					}
+				}
+			}
+		}
+		fmt.Printf("Done blocks %d-%d, modified accounts: %d\n", prevBn, bn, len(mag.Result))
+		prevBn = bn
+	}
+	return nil
+}

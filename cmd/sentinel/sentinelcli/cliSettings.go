@@ -1,0 +1,73 @@
+// Copyright 2024 The Erigon Authors
+// This file is part of Erigon.
+//
+// Erigon is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Lesser General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Erigon is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU Lesser General Public License for more details.
+//
+// You should have received a copy of the GNU Lesser General Public License
+// along with Erigon. If not, see <http://www.gnu.org/licenses/>.
+
+package sentinelcli
+
+import (
+	"fmt"
+
+	"github.com/urfave/cli/v3"
+
+	"github.com/sila-chain/sila-erigon/cmd/sentinel/sentinelflags"
+	"github.com/sila-chain/sila-erigon/common"
+	"github.com/sila-chain/sila-erigon/common/log/v3"
+	"github.com/sila-chain/sila-erigon/node/logging"
+)
+
+type SentinelCliCfg struct {
+	Port           uint     `json:"port"`
+	Addr           string   `json:"address"`
+	ServerAddr     string   `json:"server_addr"`
+	ServerProtocol string   `json:"server_protocol"`
+	ServerTcpPort  uint     `json:"server_tcp_port"`
+	LogLvl         uint     `json:"log_level"`
+	NoDiscovery    bool     `json:"no_discovery"`
+	LocalDiscovery bool     `json:"local_discovery"`
+	Bootnodes      []string `json:"bootnodes"`
+	StaticPeers    []string `json:"static_peers"`
+}
+
+func SetupSentinelCli(ctx *cli.Command) (*SentinelCliCfg, error) {
+	cfg := &SentinelCliCfg{}
+
+	cfg.ServerAddr = fmt.Sprintf("%s:%d", ctx.String(sentinelflags.SentinelServerAddr.Name), ctx.Int(sentinelflags.SentinelServerPort.Name))
+	cfg.ServerProtocol = "tcp"
+
+	cfg.Port = uint(ctx.Int(sentinelflags.SentinelDiscoveryPort.Name))
+	cfg.Addr = ctx.String(sentinelflags.SentinelDiscoveryAddr.Name)
+	cfg.ServerTcpPort = uint(ctx.Uint(sentinelflags.SentinelTcpPort.Name))
+
+	verbosity := ctx.String(logging.LogVerbosityFlag.Name)
+	lvl, err := logging.GetLogLevel(verbosity)
+	if err != nil {
+		return nil, fmt.Errorf("invalid --%s value %q: %w", logging.LogVerbosityFlag.Name, verbosity, err)
+	}
+	cfg.LogLvl = uint(lvl)
+	if cfg.LogLvl == uint(log.LvlInfo) || cfg.LogLvl == 0 {
+		cfg.LogLvl = uint(log.LvlDebug)
+	}
+	cfg.NoDiscovery = ctx.Bool(sentinelflags.NoDiscovery.Name)
+	cfg.LocalDiscovery = ctx.Bool(sentinelflags.LocalDiscovery.Name)
+
+	// Process bootnodes
+	if ctx.String(sentinelflags.BootnodesFlag.Name) != "" {
+		cfg.Bootnodes = common.CliString2Array(ctx.String(sentinelflags.BootnodesFlag.Name))
+	}
+	if ctx.String(sentinelflags.SentinelStaticPeersFlag.Name) != "" {
+		cfg.StaticPeers = common.CliString2Array(ctx.String(sentinelflags.SentinelStaticPeersFlag.Name))
+	}
+	return cfg, nil
+}

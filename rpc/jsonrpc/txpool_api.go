@@ -1,0 +1,229 @@
+// Copyright 2024 The Erigon Authors
+// This file is part of Erigon.
+//
+// Erigon is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Lesser General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Erigon is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU Lesser General Public License for more details.
+//
+// You should have received a copy of the GNU Lesser General Public License
+// along with Erigon. If not, see <http://www.gnu.org/licenses/>.
+
+package jsonrpc
+
+import (
+	"context"
+	"fmt"
+	"strconv"
+
+	"github.com/sila-chain/sila-erigon/common"
+	"github.com/sila-chain/sila-erigon/common/hexutil"
+	"github.com/sila-chain/sila-erigon/db/kv"
+	"github.com/sila-chain/sila-erigon/db/rawdb"
+	"github.com/sila-chain/sila-erigon/execution/chain"
+	"github.com/sila-chain/sila-erigon/execution/types"
+	"github.com/sila-chain/sila-erigon/node/gointerfaces"
+	"github.com/sila-chain/sila-erigon/node/gointerfaces/txpoolproto"
+	"github.com/sila-chain/sila-erigon/rpc/silapi"
+)
+
+// TxPoolAPI the interface for the txpool_ RPC commands
+type TxPoolAPI interface {
+	Content(ctx context.Context) (map[string]map[string]map[string]*silapi.RPCTransaction, error)
+	ContentFrom(ctx context.Context, addr common.Address) (map[string]map[string]*silapi.RPCTransaction, error)
+}
+
+// TxPoolAPIImpl data structure to store things needed for net_ commands
+type TxPoolAPIImpl struct {
+	*BaseAPI
+	pool txpoolproto.TxpoolClient
+	db   kv.TemporalRoDB
+}
+
+// NewTxPoolAPI returns NetAPIImplImpl instance
+func NewTxPoolAPI(base *BaseAPI, db kv.TemporalRoDB, pool txpoolproto.TxpoolClient) *TxPoolAPIImpl {
+	return &TxPoolAPIImpl{
+		BaseAPI: base,
+		pool:    pool,
+		db:      db,
+	}
+}
+
+func flattenTxs(txs []types.Transaction, curHeader *types.Header, cc *chain.Config) map[string]*silapi.RPCTransaction {
+	dump := make(map[string]*silapi.RPCTransaction, len(txs))
+	for _, txn := range txs {
+		dump[strconv.FormatUint(txn.GetNonce(), 10)] = newRPCPendingTransaction(txn, curHeader, cc)
+	}
+	return dump
+}
+
+func (api *TxPoolAPIImpl) Content(ctx context.Context) (map[string]map[string]map[string]*silapi.RPCTransaction, error) {
+	reply, err := api.pool.All(ctx, &txpoolproto.AllRequest{})
+	if err != nil {
+		return nil, err
+	}
+
+	content := map[string]map[string]map[string]*silapi.RPCTransaction{
+		"pending": make(map[string]map[string]*silapi.RPCTransaction),
+		"queued":  make(map[string]map[string]*silapi.RPCTransaction),
+	}
+
+	pending := make(map[common.Address][]types.Transaction, 8)
+	queued := make(map[common.Address][]types.Transaction, 8)
+	for i := range reply.Txs {
+		txn, err := types.DecodeWrappedTransaction(reply.Txs[i].RlpTx)
+		if err != nil {
+			return nil, fmt.Errorf("decoding transaction from: %x: %w", reply.Txs[i].RlpTx, err)
+		}
+		// Blob transactions (type 3) are excluded from txpool_content, matching Geth and Nethermind behaviour.
+		// Geth's BlobPool.Content() returns empty maps; Nethermind queries only the standard pool.
+		if txn.Type() == types.BlobTxType {
+			continue
+		}
+		addr := gointerfaces.ConvertH160toAddress(reply.Txs[i].Sender)
+		switch reply.Txs[i].TxnType {
+		case txpoolproto.AllReply_PENDING:
+			if _, ok := pending[addr]; !ok {
+				pending[addr] = make([]types.Transaction, 0, 4)
+			}
+			pending[addr] = append(pending[addr], txn)
+		case txpoolproto.AllReply_QUEUED:
+			if _, ok := queued[addr]; !ok {
+				queued[addr] = make([]types.Transaction, 0, 4)
+			}
+			queued[addr] = append(queued[addr], txn)
+		}
+	}
+
+	tx, err := api.db.BeginTemporalRo(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
+	cc, err := api.chainConfig(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
+
+	curHeader := rawdb.ReadCurrentHeader(api.filters.WithOverlay(tx))
+	if curHeader == nil {
+		return nil, nil
+	}
+	for account, txs := range pending {
+		content["pending"][account.Hex()] = flattenTxs(txs, curHeader, cc)
+	}
+	for account, txs := range queued {
+		content["queued"][account.Hex()] = flattenTxs(txs, curHeader, cc)
+	}
+	return content, nil
+}
+
+func (api *TxPoolAPIImpl) ContentFrom(ctx context.Context, addr common.Address) (map[string]map[string]*silapi.RPCTransaction, error) {
+	reply, err := api.pool.All(ctx, &txpoolproto.AllRequest{})
+	if err != nil {
+		return nil, err
+	}
+
+	content := map[string]map[string]*silapi.RPCTransaction{
+		"pending": make(map[string]*silapi.RPCTransaction),
+		"queued":  make(map[string]*silapi.RPCTransaction),
+	}
+
+	pending := make([]types.Transaction, 0, 4)
+	queued := make([]types.Transaction, 0, 4)
+	for i := range reply.Txs {
+		txn, err := types.DecodeWrappedTransaction(reply.Txs[i].RlpTx)
+		if err != nil {
+			return nil, fmt.Errorf("decoding transaction from: %x: %w", reply.Txs[i].RlpTx, err)
+		}
+		sender := gointerfaces.ConvertH160toAddress(reply.Txs[i].Sender)
+		if sender != addr {
+			continue
+		}
+		// Blob transactions (type 3) are excluded from txpool_content, matching Geth and Nethermind behaviour.
+		// Geth's BlobPool.Content() returns empty maps; Nethermind queries only the standard pool.
+		if txn.Type() == types.BlobTxType {
+			continue
+		}
+
+		switch reply.Txs[i].TxnType {
+		case txpoolproto.AllReply_PENDING:
+			pending = append(pending, txn)
+		case txpoolproto.AllReply_QUEUED:
+			queued = append(queued, txn)
+		}
+	}
+
+	tx, err := api.db.BeginTemporalRo(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
+	cc, err := api.chainConfig(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
+
+	curHeader := rawdb.ReadCurrentHeader(api.filters.WithOverlay(tx))
+	if curHeader == nil {
+		return nil, nil
+	}
+	content["pending"] = flattenTxs(pending, curHeader, cc)
+	content["queued"] = flattenTxs(queued, curHeader, cc)
+	return content, nil
+}
+
+// Status returns the number of pending and queued transaction in the pool.
+func (api *TxPoolAPIImpl) Status(ctx context.Context) (map[string]hexutil.Uint, error) {
+	reply, err := api.pool.Status(ctx, &txpoolproto.StatusRequest{})
+	if err != nil {
+		return nil, err
+	}
+	return map[string]hexutil.Uint{
+		"pending": hexutil.Uint(reply.PendingCount),
+		"queued":  hexutil.Uint(reply.QueuedCount),
+	}, nil
+}
+
+/*
+
+// Inspect retrieves the content of the transaction pool and flattens it into an
+// easily inspectable list.
+func (s *PublicTxPoolAPI) Inspect() map[string]map[string]map[string]string {
+	content := map[string]map[string]map[string]string{
+		"pending": make(map[string]map[string]string),
+		"queued":  make(map[string]map[string]string),
+	}
+	pending, queue := s.b.TxPoolContent()
+
+	// Define a formatter to flatten a transaction into a string
+	var format = func(tx *types.Transaction) string {
+		if to := tx.To(); to != nil {
+			return fmt.Sprintf("%s: %v wei + %v gas × %v wei", tx.To().Hex(), tx.Value(), tx.Gas(), tx.GasPrice())
+		}
+		return fmt.Sprintf("contract creation: %v wei + %v gas × %v wei", tx.Value(), tx.Gas(), tx.GasPrice())
+	}
+	// Flatten the pending transactions
+	for account, txs := range pending {
+		dump := make(map[string]string)
+		for _, txn := range txs {
+			dump[fmt.Sprintf("%d", tx.Nonce())] = format(tx)
+		}
+		content["pending"][account.Hex()] = dump
+	}
+	// Flatten the queued transactions
+	for account, txs := range queue {
+		dump := make(map[string]string)
+		for _, txn := range txs {
+			dump[fmt.Sprintf("%d", tx.Nonce())] = format(tx)
+		}
+		content["queued"][account.Hex()] = dump
+	}
+	return content
+}
+*/

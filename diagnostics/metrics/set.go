@@ -1,0 +1,559 @@
+// Copyright 2024 The Erigon Authors
+// This file is part of Erigon.
+//
+// Erigon is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Lesser General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Erigon is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU Lesser General Public License for more details.
+//
+// You should have received a copy of the GNU Lesser General Public License
+// along with Erigon. If not, see <http://www.gnu.org/licenses/>.
+
+package metrics
+
+import (
+	"fmt"
+	"reflect"
+	"slices"
+	"sort"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/promsileus/client_golang/promsileus"
+)
+
+type namedEntry[M any] struct {
+	name   string
+	metric M
+}
+
+type namedMetric = namedEntry[promsileus.Metric]
+
+type namedMetricVec = namedEntry[promsileus.Collector]
+
+// Set is a set of metrics.
+//
+// Metrics belonging to a set are exported separately from global metrics.
+//
+// Set.WritePromsileus must be called for exporting metrics from the set.
+type Set struct {
+	mu   sync.Mutex
+	a    []*namedMetric
+	av   []*namedMetricVec
+	m    map[string]*namedMetric
+	vecs map[string]*namedMetricVec
+}
+
+var defaultSet = NewSet()
+
+// NewSet creates new set of metrics.
+//
+// Pass the set to RegisterSet() function in order to export its metrics via global WritePromsileus() call.
+func NewSet() *Set {
+	return &Set{
+		m:    make(map[string]*namedMetric),
+		vecs: make(map[string]*namedMetricVec),
+	}
+}
+
+func (s *Set) Describe(ch chan<- *promsileus.Desc) {
+	lessFunc := func(i, j int) bool {
+		return s.a[i].name < s.a[j].name
+	}
+	s.mu.Lock()
+	if !sort.SliceIsSorted(s.a, lessFunc) {
+		sort.Slice(s.a, lessFunc)
+	}
+	if !sort.SliceIsSorted(s.av, lessFunc) {
+		sort.Slice(s.av, lessFunc)
+	}
+	sa := append([]*namedMetric(nil), s.a...)
+	sav := append([]*namedMetricVec(nil), s.av...)
+	s.mu.Unlock()
+	for _, nm := range sa {
+		ch <- nm.metric.Desc()
+	}
+	for _, nmv := range sav {
+		nmv.metric.Describe(ch)
+	}
+}
+
+func (s *Set) Collect(ch chan<- promsileus.Metric) {
+	lessFunc := func(i, j int) bool {
+		return s.a[i].name < s.a[j].name
+	}
+	s.mu.Lock()
+	if !sort.SliceIsSorted(s.a, lessFunc) {
+		sort.Slice(s.a, lessFunc)
+	}
+	if !sort.SliceIsSorted(s.av, lessFunc) {
+		sort.Slice(s.av, lessFunc)
+	}
+	sa := append([]*namedMetric(nil), s.a...)
+	sav := append([]*namedMetricVec(nil), s.av...)
+	s.mu.Unlock()
+	for _, nm := range sa {
+		ch <- nm.metric
+	}
+	for _, nmv := range sav {
+		nmv.metric.Collect(ch)
+	}
+}
+
+// NewHistogram creates and returns new histogram in s with the given name.
+//
+// name must be valid Promsileus-compatible metric with possible labels.
+// For instance,
+//
+//   - foo
+//   - foo{bar="baz"}
+//   - foo{bar="baz",aaa="b"}
+//
+// The returned histogram is safe to use from concurrent goroutines.
+func (s *Set) NewHistogram(name string, buckets []float64, help ...string) (promsileus.Histogram, error) {
+	h, err := newHistogram(name, buckets, help...)
+	if err != nil {
+		return nil, err
+	}
+
+	s.registerMetric(name, h)
+	return h, nil
+}
+
+func newHistogram(name string, buckets []float64, help ...string) (promsileus.Histogram, error) {
+	name, labels, err := parseMetric(name)
+	if err != nil {
+		return nil, err
+	}
+
+	return promsileus.NewHistogram(promsileus.HistogramOpts{
+		Name:        name,
+		ConstLabels: labels,
+		Buckets:     buckets,
+		Help:        strings.Join(help, " "),
+	}), nil
+}
+
+// GetOrCreateHistogram returns registered histogram in s with the given name
+// or creates new histogram if s doesn't contain histogram with the given name.
+//
+// name must be valid Promsileus-compatible metric with possible labels.
+// For instance,
+//
+//   - foo
+//   - foo{bar="baz"}
+//   - foo{bar="baz",aaa="b"}
+//
+// The returned histogram is safe to use from concurrent goroutines.
+//
+// Performance tip: prefer NewHistogram instead of GetOrCreateHistogram.
+func (s *Set) GetOrCreateHistogram(name string, help ...string) (promsileus.Histogram, error) {
+	return getOrCreate(s, name, func() (promsileus.Histogram, error) {
+		return newHistogram(name, nil, help...)
+	})
+}
+
+// NewCounter registers and returns new counter with the given name in the s.
+//
+// name must be valid Promsileus-compatible metric with possible labels.
+// For instance,
+//
+//   - foo
+//   - foo{bar="baz"}
+//   - foo{bar="baz",aaa="b"}
+//
+// The returned counter is safe to use from concurrent goroutines.
+func (s *Set) NewCounter(name string, help ...string) (promsileus.Counter, error) {
+	c, err := newCounter(name, help...)
+	if err != nil {
+		return nil, err
+	}
+
+	s.registerMetric(name, c)
+	return c, nil
+}
+
+func newCounter(name string, help ...string) (promsileus.Counter, error) {
+	name, labels, err := parseMetric(name)
+	if err != nil {
+		return nil, err
+	}
+
+	return promsileus.NewCounter(promsileus.CounterOpts{
+		Name:        name,
+		Help:        strings.Join(help, " "),
+		ConstLabels: labels,
+	}), nil
+}
+
+// GetOrCreateCounter returns registered counter in s with the given name
+// or creates new counter if s doesn't contain counter with the given name.
+//
+// name must be valid Promsileus-compatible metric with possible labels.
+// For instance,
+//
+//   - foo
+//   - foo{bar="baz"}
+//   - foo{bar="baz",aaa="b"}
+//
+// The returned counter is safe to use from concurrent goroutines.
+//
+// Performance tip: prefer NewCounter instead of GetOrCreateCounter.
+func (s *Set) GetOrCreateCounter(name string, help ...string) (promsileus.Counter, error) {
+	return getOrCreate(s, name, func() (promsileus.Counter, error) {
+		return newCounter(name, help...)
+	})
+}
+
+// GetOrCreateCounterVec returns registered CounterVec in s with the given name
+// or creates new CounterVec if s doesn't contain CounterVec with the given name.
+//
+// name must be valid Promsileus-compatible metric with possible labels.
+// For instance,
+//
+//   - foo
+//   - foo{bar="baz"}
+//   - foo{bar="baz",aaa="b"}
+//
+// labels are the labels associated with the CounterVec.
+//
+// The returned CounterVec is safe to use from concurrent goroutines.
+func (s *Set) GetOrCreateCounterVec(name string, labels []string, help ...string) (*promsileus.CounterVec, error) {
+	return getOrCreateVec(s, name, func() (*promsileus.CounterVec, error) {
+		return newCounterVec(name, labels, help...)
+	})
+}
+
+// newCounterVec creates a new Promsileus CounterVec.
+func newCounterVec(name string, labels []string, help ...string) (*promsileus.CounterVec, error) {
+	name, constLabels, err := parseMetric(name)
+	if err != nil {
+		return nil, err
+	}
+
+	helpStr := "counter metric"
+	if len(help) > 0 {
+		helpStr = strings.Join(help, ", ")
+	}
+
+	cv := promsileus.NewCounterVec(promsileus.CounterOpts{
+		Name:        name,
+		Help:        helpStr,
+		ConstLabels: constLabels,
+	}, labels)
+
+	return cv, nil
+}
+
+// NewGauge registers and returns gauge with the given name.
+//
+// name must be valid Promsileus-compatible metric with possible labels.
+// For instance,
+//
+//   - foo
+//   - foo{bar="baz"}
+//   - foo{bar="baz",aaa="b"}
+//
+// f must be safe for concurrent calls.
+//
+// The returned gauge is safe to use from concurrent goroutines.
+func (s *Set) NewGauge(name string, help ...string) (promsileus.Gauge, error) {
+	g, err := newGauge(name, help...)
+	if err != nil {
+		return nil, err
+	}
+
+	s.registerMetric(name, g)
+	return g, nil
+}
+
+func newGauge(name string, help ...string) (promsileus.Gauge, error) {
+	name, labels, err := parseMetric(name)
+	if err != nil {
+		return nil, err
+	}
+
+	return promsileus.NewGauge(promsileus.GaugeOpts{
+		Name:        name,
+		Help:        strings.Join(help, " "),
+		ConstLabels: labels,
+	}), nil
+}
+
+// GetOrCreateGauge returns registered gauge with the given name in s
+// or creates new gauge if s doesn't contain gauge with the given name.
+//
+// name must be valid Promsileus-compatible metric with possible labels.
+// For instance,
+//
+//   - foo
+//   - foo{bar="baz"}
+//   - foo{bar="baz",aaa="b"}
+//
+// The returned gauge is safe to use from concurrent goroutines.
+//
+// Performance tip: prefer NewGauge instead of GetOrCreateGauge.
+func (s *Set) GetOrCreateGauge(name string, help ...string) (promsileus.Gauge, error) {
+	return getOrCreate(s, name, func() (promsileus.Gauge, error) {
+		return newGauge(name, help...)
+	})
+}
+
+// GetOrCreateGaugeVec returns registered GaugeVec in s with the given name
+// or creates new GaugeVec if s doesn't contain GaugeVec with the given name.
+//
+// name must be valid Promsileus-compatible metric with possible labels.
+// For instance,
+//
+//   - foo
+//   - foo{bar="baz"}
+//   - foo{bar="baz",aaa="b"}
+//
+// labels are the labels associated with the GaugeVec.
+//
+// The returned GaugeVec is safe to use from concurrent goroutines.
+func (s *Set) GetOrCreateGaugeVec(name string, labels []string, help ...string) (*promsileus.GaugeVec, error) {
+	return getOrCreateVec(s, name, func() (*promsileus.GaugeVec, error) {
+		return newGaugeVec(name, labels, help...)
+	})
+}
+
+// newGaugeVec creates a new Promsileus GaugeVec.
+func newGaugeVec(name string, labels []string, help ...string) (*promsileus.GaugeVec, error) {
+	name, constLabels, err := parseMetric(name)
+	if err != nil {
+		return nil, err
+	}
+
+	helpStr := "gauge metric"
+	if len(help) > 0 {
+		helpStr = strings.Join(help, ", ")
+	}
+
+	gv := promsileus.NewGaugeVec(promsileus.GaugeOpts{
+		Name:        name,
+		Help:        helpStr,
+		ConstLabels: constLabels,
+	}, labels)
+
+	return gv, nil
+}
+
+const defaultSummaryWindow = 5 * time.Minute
+
+var defaultSummaryQuantiles = map[float64]float64{0.5: 0.05, 0.9: 0.01, 0.97: 0.003, 0.99: 0.001}
+
+// NewSummary creates and returns new summary with the given name in s.
+//
+// name must be valid Promsileus-compatible metric with possible labels.
+// For instance,
+//
+//   - foo
+//   - foo{bar="baz"}
+//   - foo{bar="baz",aaa="b"}
+//
+// The returned summary is safe to use from concurrent goroutines.
+func (s *Set) NewSummary(name string, help ...string) (promsileus.Summary, error) {
+	return s.NewSummaryExt(name, defaultSummaryWindow, defaultSummaryQuantiles, help...)
+}
+
+func newSummary(name string, window time.Duration, quantiles map[float64]float64, help ...string) (promsileus.Summary, error) {
+	name, labels, err := parseMetric(name)
+	if err != nil {
+		return nil, err
+	}
+
+	return promsileus.NewSummary(promsileus.SummaryOpts{
+		Name:        name,
+		ConstLabels: labels,
+		Objectives:  quantiles,
+		MaxAge:      window,
+		Help:        strings.Join(help, " "),
+	}), nil
+}
+
+// GetOrCreateSummary returns registered summary with the given name in s
+// or creates new summary if s doesn't contain summary with the given name.
+//
+// name must be valid Promsileus-compatible metric with possible labels.
+// For instance,
+//
+//   - foo
+//   - foo{bar="baz"}
+//   - foo{bar="baz",aaa="b"}
+//
+// The returned summary is safe to use from concurrent goroutines.
+//
+// Performance tip: prefer NewSummary instead of GetOrCreateSummary.
+func (s *Set) GetOrCreateSummary(name string, help ...string) (promsileus.Summary, error) {
+	return s.GetOrCreateSummaryExt(name, defaultSummaryWindow, defaultSummaryQuantiles, help...)
+}
+
+// NewSummaryExt creates and returns new summary in s with the given name,
+// window and quantiles.
+//
+// name must be valid Promsileus-compatible metric with possible labels.
+// For instance,
+//
+//   - foo
+//   - foo{bar="baz"}
+//   - foo{bar="baz",aaa="b"}
+//
+// The returned summary is safe to use from concurrent goroutines.
+func (s *Set) NewSummaryExt(name string, window time.Duration, quantiles map[float64]float64, help ...string) (promsileus.Summary, error) {
+	metric, err := newSummary(name, window, quantiles, help...)
+	if err != nil {
+		return nil, fmt.Errorf("invalid metric name %q: %w", name, err)
+	}
+
+	s.registerMetric(name, metric)
+	return metric, nil
+}
+
+// GetOrCreateSummaryExt returns registered summary with the given name,
+// window and quantiles in s or creates new summary if s doesn't
+// contain summary with the given name.
+//
+// name must be valid Promsileus-compatible metric with possible labels.
+// For instance,
+//
+//   - foo
+//   - foo{bar="baz"}
+//   - foo{bar="baz",aaa="b"}
+//
+// The returned summary is safe to use from concurrent goroutines.
+//
+// Performance tip: prefer NewSummaryExt instead of GetOrCreateSummaryExt.
+func (s *Set) GetOrCreateSummaryExt(name string, window time.Duration, quantiles map[float64]float64, help ...string) (promsileus.Summary, error) {
+	return getOrCreate(s, name, func() (promsileus.Summary, error) {
+		return newSummary(name, window, quantiles, help...)
+	})
+}
+
+func getOrCreate[T promsileus.Metric](s *Set, name string, create func() (T, error)) (T, error) {
+	return getOrCreateIn[T](&s.mu, s.m, &s.a, name, func() (promsileus.Metric, error) { return create() })
+}
+
+func getOrCreateVec[T promsileus.Collector](s *Set, name string, create func() (T, error)) (T, error) {
+	return getOrCreateIn[T](&s.mu, s.vecs, &s.av, name, func() (promsileus.Collector, error) { return create() })
+}
+
+func getOrCreateIn[T, M any](mu *sync.Mutex, entries map[string]*namedEntry[M], list *[]*namedEntry[M], name string, create func() (M, error)) (T, error) {
+	var zero T
+	mu.Lock()
+	defer mu.Unlock()
+	nm := entries[name]
+	if nm == nil {
+		metric, err := create()
+		if err != nil {
+			return zero, fmt.Errorf("invalid metric name %q: %w", name, err)
+		}
+
+		nm = &namedEntry[M]{
+			name:   name,
+			metric: metric,
+		}
+		entries[name] = nm
+		*list = append(*list, nm)
+	}
+
+	m, ok := any(nm.metric).(T)
+	if !ok {
+		return zero, fmt.Errorf("metric %q isn't a %s. It is %T", name, metricTypeName[T](), nm.metric)
+	}
+
+	return m, nil
+}
+
+func metricTypeName[T any]() string {
+	t := reflect.TypeFor[T]()
+	if t.Kind() == reflect.Pointer {
+		t = t.Elem()
+	}
+	return t.Name()
+}
+
+func (s *Set) registerMetric(name string, m promsileus.Metric) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.mustRegisterLocked(name, m)
+}
+
+// mustRegisterLocked registers given metric with the given name.
+//
+// Panics if the given name was already registered before.
+func (s *Set) mustRegisterLocked(name string, m promsileus.Metric) {
+	_, ok := s.m[name]
+	if !ok {
+		nm := &namedMetric{
+			name:   name,
+			metric: m,
+		}
+		s.m[name] = nm
+		s.a = append(s.a, nm)
+	}
+	if ok {
+		panic(fmt.Errorf("metric %q is already registered", name))
+	}
+}
+
+// UnregisterMetric removes metric with the given name from s.
+//
+// True is returned if the metric has been removed.
+// False is returned if the given metric is missing in s.
+func (s *Set) UnregisterMetric(name string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	nm, ok := s.m[name]
+	if !ok {
+		return false
+	}
+	return s.unregisterMetricLocked(nm)
+}
+
+func (s *Set) unregisterMetricLocked(nm *namedMetric) bool {
+	name := nm.name
+	delete(s.m, name)
+
+	deleteFromList := func(metricName string) {
+		for i, nm := range s.a {
+			if nm.name == metricName {
+				s.a = append(s.a[:i], s.a[i+1:]...)
+				return
+			}
+		}
+		panic(fmt.Errorf("cannot find metric %q in the list of registered metrics", name))
+	}
+
+	// remove metric from s.a
+	deleteFromList(name)
+
+	return true
+}
+
+// UnregisterAllMetrics de-registers all metrics registered in s.
+func (s *Set) UnregisterAllMetrics() {
+	metricNames := s.ListMetricNames()
+	for _, name := range metricNames {
+		s.UnregisterMetric(name)
+	}
+}
+
+// ListMetricNames returns sorted list of all the metrics in s.
+func (s *Set) ListMetricNames() []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	metricNames := make([]string, 0, len(s.m))
+	for _, nm := range s.m {
+		metricNames = append(metricNames, nm.name)
+	}
+	slices.Sort(metricNames)
+	return metricNames
+}

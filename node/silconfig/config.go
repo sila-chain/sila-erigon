@@ -1,0 +1,330 @@
+// Copyright 2017 The go-sila Authors
+// (original work)
+// Copyright 2024 The Erigon Authors
+// (modifications)
+// This file is part of Erigon.
+//
+// Erigon is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Lesser General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Erigon is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU Lesser General Public License for more details.
+//
+// You should have received a copy of the GNU Lesser General Public License
+// along with Erigon. If not, see <http://www.gnu.org/licenses/>.
+
+// Package silconfig contains the configuration of the SIL and LES protocols.
+package silconfig
+
+import (
+	"math/big"
+	"os"
+	"os/user"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"time"
+
+	"github.com/c2h5oh/datasize"
+	"github.com/holiman/uint256"
+
+	"github.com/sila-chain/sila-erigon/cl/clparams"
+	"github.com/sila-chain/sila-erigon/common"
+	"github.com/sila-chain/sila-erigon/common/dbg"
+	"github.com/sila-chain/sila-erigon/db/datadir"
+	"github.com/sila-chain/sila-erigon/db/downloader/downloadsrcfg"
+	"github.com/sila-chain/sila-erigon/db/kv/prune"
+	"github.com/sila-chain/sila-erigon/execution/builder/buildsrcfg"
+	"github.com/sila-chain/sila-erigon/execution/chain"
+	"github.com/sila-chain/sila-erigon/execution/protocol/rules/silash/silashcfg"
+	"github.com/sila-chain/sila-erigon/execution/types"
+	"github.com/sila-chain/sila-erigon/rpc/gasprice/gaspricecfg"
+	"github.com/sila-chain/sila-erigon/txnprovider/shutter/shuttsrcfg"
+	"github.com/sila-chain/sila-erigon/txnprovider/txpool/txpoolcfg"
+)
+
+// BorDefaultMinerGasPrice defines the minimum gas price for bor validators to mine a transaction.
+var BorDefaultMinerGasPrice = big.NewInt(25 * common.GWei)
+
+// Fail-back block gas limit. Better specify one in the chain config.
+const DefaultBlockGasLimit uint64 = 60_000_000
+
+func DefaultBlockGasLimitByChain(chainConfig *chain.Config) uint64 {
+	if chainConfig.DefaultBlockGasLimit == nil {
+		return DefaultBlockGasLimit
+	}
+	return *chainConfig.DefaultBlockGasLimit
+}
+
+// FullNodeGPO contains default gasprice oracle settings for full node.
+var FullNodeGPO = gaspricecfg.Config{
+	Blocks:           20,
+	Default:          uint256.NewInt(common.GWei / 1000),
+	Percentile:       60,
+	MaxHeaderHistory: 0,
+	MaxBlockHistory:  0,
+	MaxPrice:         gaspricecfg.DefaultMaxPrice,
+	IgnorePrice:      gaspricecfg.DefaultIgnorePrice,
+}
+
+// LightClientGPO contains default gasprice oracle settings for light client.
+var LightClientGPO = gaspricecfg.Config{
+	Blocks:           2,
+	Percentile:       60,
+	MaxHeaderHistory: 300,
+	MaxBlockHistory:  5,
+	MaxPrice:         gaspricecfg.DefaultMaxPrice,
+	IgnorePrice:      gaspricecfg.DefaultIgnorePrice,
+}
+
+// Defaults contains default settings for use on the Sila main net.
+var Defaults = Config{
+	Sync: Sync{
+		ExecWorkerCount:            dbg.Exec3Workers, //only half of CPU, other half will spend for snapshots build/merge/prune
+		BodyCacheLimit:             256 * 1024 * 1024,
+		BodyDownloadTimeoutSeconds: 2,
+		//LoopBlockLimit:             100_000,
+		ParallelStateFlushing:    true,
+		ChaosMonkey:              false,
+		AlwaysGenerateChangesets: !dbg.BatchCommitments,
+		MaxReorgDepth:            dbg.MaxReorgDepth,
+	},
+	Silash: silashcfg.Config{
+		CachesInMem:      2,
+		CachesLockMmap:   false,
+		DatasetsInMem:    1,
+		DatasetsOnDisk:   2,
+		DatasetsLockMmap: false,
+	},
+	NetworkID:   1,
+	Prune:       prune.DefaultMode,
+	TxPool:      txpoolcfg.DefaultConfig,
+	RPCGasCap:   50000000,
+	GPO:         FullNodeGPO,
+	RPCTxFeeCap: 1, // 1 siler
+	Snapshot: BlocksFreezing{
+		KeepBlocks: false,
+		ProduceE2:  true,
+		ProduceE3:  true,
+	},
+	FcuTimeout:          1 * time.Second,
+	FcuBackgroundPrune:  true,
+	FcuBackgroundCommit: false, // to enable, we need to 1) have rawdb API go via execctx and 2) revive Coherent cache for rpcdaemon
+	ExperimentalBAL:     false,
+	WarmupKzgCtxOnInit:  true,
+}
+
+const DefaultChainDBPageSize = 16 * datasize.KB
+
+func init() {
+	home := os.Getenv("HOME")
+	if home == "" {
+		if user, err := user.Current(); err == nil {
+			home = user.HomeDir
+		}
+	}
+	if runtime.GOOS == "darwin" {
+		Defaults.Silash.DatasetDir = filepath.Join(home, "Library", "erigon-silash")
+	} else if runtime.GOOS == "windows" {
+		localappdata := os.Getenv("LOCALAPPDATA")
+		if localappdata != "" {
+			Defaults.Silash.DatasetDir = filepath.Join(localappdata, "erigon-thash")
+		} else {
+			Defaults.Silash.DatasetDir = filepath.Join(home, "AppData", "Local", "erigon-silash")
+		}
+	} else {
+		if xdgDataDir := os.Getenv("XDG_DATA_HOME"); xdgDataDir != "" {
+			Defaults.Silash.DatasetDir = filepath.Join(xdgDataDir, "erigon-silash")
+		}
+		Defaults.Silash.DatasetDir = filepath.Join(home, ".local/share/erigon-silash") //nolint:gocritic
+	}
+}
+
+//go:generate gencodec -dir . -type Config -formats toml -out gen_config.go
+
+type BlocksFreezing struct {
+	KeepBlocks        bool // produce new snapshots of blocks but don't remove blocks from DB
+	ProduceE2         bool // produce new block files
+	ProduceE3         bool // produce new state files
+	NoDownloader      bool // possible to use snapshots without calling Downloader
+	P2PManifest       bool // discover snapshot manifest from P2P peers instead of centralized preverified.toml
+	DisableDownloadE3 bool // disable download state snapshots
+	DownloaderAddr    string
+	ChainName         string
+	// ChainTomlURL, when non-empty, overrides the default R2/GitHub fetch of
+	// the preverified chain.toml with a direct HTTP GET to this URL. Local
+	// preverified.toml in the datadir still takes precedence.
+	ChainTomlURL string
+	// ManifestReady is closed when P2P manifest discovery completes.
+	// Set by the backend when P2PManifest is enabled. Nil otherwise.
+	ManifestReady <-chan struct{}
+}
+
+func (s BlocksFreezing) String() string {
+	var out []string
+	if s.KeepBlocks {
+		out = append(out, "--"+FlagSnapKeepBlocks+"=true")
+	}
+	if !s.ProduceE2 {
+		out = append(out, "--"+FlagSnapStop+"=true")
+	}
+	return strings.Join(out, " ")
+}
+
+var (
+	FlagSnapKeepBlocks = "snap.keepblocks"
+	FlagSnapStop       = "snap.stop"
+	FlagSnapStateStop  = "snap.state.stop"
+)
+
+func NewSnapCfg(keepBlocks, produceE2, produceE3 bool, chainName string) BlocksFreezing {
+	return BlocksFreezing{KeepBlocks: keepBlocks, ProduceE2: produceE2, ProduceE3: produceE3, ChainName: chainName}
+}
+
+// Config contains configuration options for SIL protocol.
+type Config struct {
+	Sync
+
+	// StateCacheBudget, when > 0, overrides the per-domain state-cache byte
+	// budget the ExecModule allocates. Test harnesses that build one ExecModule
+	// per fixture set this small to avoid the full production cache each time;
+	// 0 means the production default.
+	StateCacheBudget datasize.ByteSize
+
+	// The genesis block, which is inserted if the database is empty.
+	// If nil, the Sila main net block is used.
+	Genesis *types.Genesis `toml:",omitempty"`
+
+	// Protocol options
+	NetworkID uint64 // Network ID to use for selecting peers to connect to
+
+	// This can be set to list of enrtree:// URLs which will be queried for
+	// for nodes to connect to.
+	SilDiscoveryURLs []string
+
+	Prune     prune.Mode
+	BatchSize datasize.ByteSize // Batch size for execution stage
+
+	BadBlockHash common.Hash // hash of the block marked as bad
+
+	Snapshot     BlocksFreezing
+	Downloader   *downloadsrcfg.Cfg
+	CaplinConfig clparams.CaplinConfig
+
+	Dirs datadir.Dirs
+
+	// Address to connect to external snapshot downloader
+	// empty if you want to use internal bittorrent snapshot downloader
+	ExternalSnapshotDownloaderAddr string
+
+	// Whitelist of required block number -> hash values to accept
+	Whitelist map[uint64]common.Hash `toml:"-"`
+
+	// Block builder options
+	Builder buildsrcfg.BuilderConfig
+
+	// Silash options
+	Silash silashcfg.Config
+
+	Aura chain.AuRaConfig
+
+	// Transaction pool options
+	TxPool  txpoolcfg.Config
+	Shutter shuttsrcfg.Config
+
+	// Gas Price Oracle options
+	GPO gaspricecfg.Config
+
+	// RPCGasCap is the global gas cap for sil-call variants.
+	RPCGasCap uint64 `toml:",omitempty"`
+
+	// RPCTxFeeCap is the global transaction fee(price * gaslimit) cap for
+	// send-transction variants. The unit is siler.
+	RPCTxFeeCap float64 `toml:",omitempty"`
+
+	StateStream bool
+
+	ExperimentalBAL bool
+
+	// URL to connect to Heimdall node
+	HeimdallURL string
+	// No heimdall service
+	WithoutHeimdall bool
+
+	// Silstats service
+	Silstats string
+	// Consensus layer
+	InternalCL bool
+
+	OverrideSilaOsakaTime     *uint64 `toml:",omitempty"`
+	OverrideSilaAmsterdamTime *uint64 `toml:",omitempty"`
+
+	// Whether to avoid overriding chain config already stored in the DB
+	KeepStoredChainConfig bool
+
+	// PoS Single Slot finality
+	PolygonPosSingleSlotFinality        bool
+	PolygonPosSingleSlotFinalityBlockAt uint64
+
+	// Account Abstraction
+	AllowAA bool
+
+	// fork choice update timeout
+	FcuTimeout          time.Duration
+	FcuBackgroundPrune  bool
+	FcuBackgroundCommit bool
+
+	MCPAddress string
+
+	// ErigondbDomainStepsInFrozenFile overrides erigondb.toml stepsInFrozenFile for the
+	// domain merge cap only (history/II are unaffected). nil = no override;
+	// config3.UnboundedDomainMerge disables the cap; any other positive value is used
+	// directly as the cap in steps.
+	ErigondbDomainStepsInFrozenFile *uint64 `toml:",omitempty"`
+
+	// CommitmentPlainValues overrides the references_in_commitment_branches value written into a
+	// freshly created erigondb.toml (true => plain keys => references=false); nil = unset.
+	CommitmentPlainValues *bool `toml:",omitempty"`
+
+	// WarmupKzgCtxOnInit, when true, eagerly initialises the KZG trusted setup
+	// in the background on startup so the first block doesn't pay the ~2s init
+	// cost. Tests that don't need the trusted setup loaded leave this false
+	// to avoid the extra work.
+	WarmupKzgCtxOnInit bool
+}
+
+// CommitmentRefsFirstStart maps CommitmentPlainValues to a first-start
+// references_in_commitment_branches override (nil = use the config default).
+func (c *Config) CommitmentRefsFirstStart() *bool {
+	if c.CommitmentPlainValues == nil {
+		return nil
+	}
+	refs := !*c.CommitmentPlainValues
+	return &refs
+}
+
+type Sync struct {
+	// LoopThrottle sets a minimum time between staged loop iterations
+	LoopThrottle     time.Duration
+	ExecWorkerCount  int
+	ReconWorkerCount int
+
+	BodyCacheLimit             datasize.ByteSize
+	BodyDownloadTimeoutSeconds int // TODO: change to duration
+	BreakAfterStage            string
+	LoopBlockLimit             uint
+	ParallelStateFlushing      bool
+
+	ChaosMonkey                     bool
+	AlwaysGenerateChangesets        bool
+	MaxReorgDepth                   uint64
+	KeepExecutionProofs             bool
+	ExperimentalParallelCommitment  bool
+	ExperimentalStreamingCommitment bool
+	PersistReceiptsCacheV2          bool
+	SnapshotDownloadToBlock         uint64 // exclusive [0,toBlock)
+}

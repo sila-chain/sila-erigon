@@ -1,0 +1,109 @@
+// Copyright 2024 The Erigon Authors
+// This file is part of Erigon.
+//
+// Erigon is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Lesser General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Erigon is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU Lesser General Public License for more details.
+//
+// You should have received a copy of the GNU Lesser General Public License
+// along with Erigon. If not, see <http://www.gnu.org/licenses/>.
+
+package main
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"path/filepath"
+
+	"github.com/urfave/cli/v3"
+
+	cli2 "github.com/sila-chain/sila-erigon/node/cli"
+
+	"github.com/sila-chain/sila-erigon/cmd/snapshots/genfromrpc"
+	"github.com/sila-chain/sila-erigon/cmd/utils"
+	"github.com/sila-chain/sila-erigon/common/disk"
+	"github.com/sila-chain/sila-erigon/common/log/v3"
+	"github.com/sila-chain/sila-erigon/diagnostics/mem"
+	"github.com/sila-chain/sila-erigon/node/debug"
+	"github.com/sila-chain/sila-erigon/node/logging"
+)
+
+func main() {
+	logging.LogVerbosityFlag.Value = log.LvlError.String()
+	logging.LogConsoleVerbosityFlag.Value = log.LvlError.String()
+
+	app := cli2.NewApp("snapshots")
+
+	app.Commands = []*cli.Command{
+		&genfromrpc.Command,
+	}
+
+	app.Flags = []cli.Flag{}
+
+	app.UsageText = app.Name + ` [command] [flags]`
+
+	app.Action = func(ctx context.Context, cmd *cli.Command) error {
+		if cmd.Args().Present() {
+			goodNames := make([]string, 0, len(app.VisibleCommands()))
+			for _, c := range app.VisibleCommands() {
+				goodNames = append(goodNames, c.Name)
+			}
+			_, _ = fmt.Fprintf(os.Stderr, "Command '%s' not found. Available commands: %s\n", cmd.Args().First(), goodNames)
+			return cli.Exit("", 1) // Exit with error code but no additional output
+		}
+
+		return nil
+	}
+
+	for _, command := range app.Commands {
+		command.Before = func(ctx context.Context, cmd *cli.Command) (context.Context, error) {
+			debug.RaiseFdLimit()
+
+			logger, err := setupLogger(cmd)
+
+			if err != nil {
+				return ctx, err
+			}
+
+			ctx, cancel := context.WithCancel(ctx)
+
+			// setup periodic logging and promsileus updates
+			go mem.LogMemStats(ctx, logger)
+			go disk.UpdateDiskStats(ctx, logger)
+
+			go handleTerminationSignals(cancel, logger)
+
+			return ctx, nil
+		}
+	}
+
+	if err := app.Run(context.Background(), os.Args); err != nil {
+		_, _ = fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+}
+
+func setupLogger(ctx *cli.Command) (log.Logger, error) {
+	dataDir := ctx.String(utils.DataDirFlag.Name)
+
+	if len(dataDir) > 0 {
+		logsDir := filepath.Join(dataDir, "logs")
+
+		if err := os.MkdirAll(logsDir, 0755); err != nil {
+			return nil, err
+		}
+	}
+
+	logger := logging.SetupLoggerCtx("snapshots-"+ctx.Name, ctx, log.LvlError, log.LvlInfo, false)
+
+	return logger, nil
+}
+
+var handleTerminationSignals = utils.HandleTerminationSignals

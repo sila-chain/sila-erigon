@@ -1,0 +1,45 @@
+rules:
+  # This repo uses version tags (e.g. @v6) rather than SHA pins.
+  # Pinning all third-party actions to SHAs is a separate policy decision;
+  # disable globally so the linter catches real security findings instead.
+  unpinned-uses:
+    disable: true
+
+  # Cache-poisoning (artipacked) findings in these workflows are intentional;
+  # tracked in issue #21132.
+  cache-poisoning:
+    ignore:
+      - manifest.yml
+      - qa-rpc-integration-tests-gnosis.yml
+      - qa-rpc-integration-tests.yml
+      - qa-sync-from-scratch.yml
+      - test-kurtosis-assertoor.yml
+      - test-kurtosis-gloas.yml
+
+  # create-github-app-token steps scope `repositories:` but not per-permission
+  # scopes, so the app token inherits blanket installation permissions.
+  # Scoping these down is a release-pipeline change; tracked in #21132.
+  github-app:
+    ignore:
+      - release.yml
+      - update-disk-sizes.yml
+
+  # Workflows missing explicit permissions: blocks — needs a cleanup pass
+  # to add least-privilege permissions to each workflow; tracked in #21132.
+  excessive-permissions:
+    disable: true
+
+  # persist-credentials: false not set on most checkouts; tracked in #21132.
+  overprovisioned-secrets:
+    disable: true
+
+  # secrets: inherit is intentional in ci-gate.yml and cache-warming.yml;
+  # tracked in #21132.
+  secrets-inherit:
+    disable: true
+
+  # This workflow must build and publish an image for every triggering commit;
+  # a concurrency group would cancel intermediate queued runs and skip images.
+  concurrency-limits:
+    ignore:
+      - ci-cd-main-branch-docker-images.yml

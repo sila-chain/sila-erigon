@@ -1,0 +1,754 @@
+package receipts
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"runtime"
+	"sync"
+	"time"
+
+	"github.com/google/go-cmp/cmp"
+	lru "github.com/hashicorp/golang-lru/v2"
+
+	"github.com/sila-chain/sila-erigon/db/datadir"
+	sharedreceipts "github.com/sila-chain/sila-erigon/execution/receipts"
+	"github.com/sila-chain/sila-erigon/rpc/rpchelper"
+
+	"github.com/sila-chain/sila-erigon/common"
+	"github.com/sila-chain/sila-erigon/common/dbg"
+	"github.com/sila-chain/sila-erigon/common/hexutil"
+	"github.com/sila-chain/sila-erigon/common/log/v3"
+	"github.com/sila-chain/sila-erigon/db/dbservices"
+	"github.com/sila-chain/sila-erigon/db/kv"
+	"github.com/sila-chain/sila-erigon/db/kv/kvcache"
+	"github.com/sila-chain/sila-erigon/db/kv/rawdbv3"
+	"github.com/sila-chain/sila-erigon/db/rawdb"
+	"github.com/sila-chain/sila-erigon/db/rawdb/rawtemporaldb"
+	"github.com/sila-chain/sila-erigon/db/state/execctx"
+	"github.com/sila-chain/sila-erigon/execution/chain"
+	"github.com/sila-chain/sila-erigon/execution/commitment/commitmentdb"
+	"github.com/sila-chain/sila-erigon/execution/protocol"
+	"github.com/sila-chain/sila-erigon/execution/protocol/aa"
+	"github.com/sila-chain/sila-erigon/execution/protocol/rules"
+	"github.com/sila-chain/sila-erigon/execution/state"
+	"github.com/sila-chain/sila-erigon/execution/types"
+	"github.com/sila-chain/sila-erigon/execution/types/accounts"
+	"github.com/sila-chain/sila-erigon/execution/vm"
+	"github.com/sila-chain/sila-erigon/execution/vm/savmtypes"
+	"github.com/sila-chain/sila-erigon/p2p/protocols/sil"
+	"github.com/sila-chain/sila-erigon/rpc/transactions"
+)
+
+type Generator struct {
+	stateCache    kvcache.Cache
+	receiptsCache *lru.Cache[common.Hash, types.Receipts]
+	receiptCache  *lru.Cache[uint64, *types.Receipt] // keyed by txNum: avoids TxnByIdxInBlock (snapshot read) on cache hit
+
+	// blockExecMutex ensuring that only 1 block with given hash
+	// executed at a time - all parallel requests for same hash will wait for results
+	// "Requesting near-chain-tip block receipts" - is very common RPC request, means we're facing many similar parallel requests
+	blockExecMutex *loaderMutex[common.Hash]
+	txnExecMutex   *loaderMutex[common.Hash] // only 1 txn with current hash executed at a time - same parallel requests are waiting for results
+
+	execSem chan struct{} // limits concurrent block executions to bound memory usage
+
+	receiptsCacheTrace bool
+	receiptCacheTrace  bool
+	savmTimeout         time.Duration
+
+	blockReader dbservices.FullBlockReader
+	txNumReader rawdbv3.TxNumsReader
+	engine      rules.EngineReader
+
+	commitmentReplay *rpchelper.CommitmentReplay
+	filters          *rpchelper.Filters
+}
+
+type ReceiptEnv struct {
+	ibs        *state.IntraBlockState
+	gasUsed    *protocol.GasUsed
+	gp         *protocol.GasPool
+	noopWriter *state.NoopWriter
+	getHeader  func(hash common.Hash, number uint64) (*types.Header, error)
+	header     *types.Header
+}
+
+var (
+	receiptsCacheLimit      = dbg.EnvInt("R_LRU", 1024) //silsila-mainnet: 1K receipts is ~200mb RAM
+	receiptsCacheTrace      = dbg.EnvBool("R_LRU_TRACE", false)
+	receiptsExecConcurrency = dbg.EnvInt("R_EXEC_CONCURRENCY", max(1, runtime.GOMAXPROCS(0)/2))
+)
+
+func NewGenerator(dirs datadir.Dirs, blockReader dbservices.FullBlockReader, engine rules.EngineReader, stateCache kvcache.Cache, savmTimeout time.Duration, filters ...*rpchelper.Filters) *Generator {
+	receiptsCache, err := lru.New[common.Hash, types.Receipts](receiptsCacheLimit) //TODO: is handling both of them a good idea though...?
+	if err != nil {
+		panic(err)
+	}
+
+	receiptCache, err := lru.New[uint64, *types.Receipt](receiptsCacheLimit * 100) // think they should be connected in some of that way
+	if err != nil {
+		panic(err)
+	}
+
+	txNumReader := blockReader.TxnumReader()
+
+	var f *rpchelper.Filters
+	if len(filters) > 0 {
+		f = filters[0]
+	}
+
+	return &Generator{
+		stateCache:         stateCache,
+		receiptsCache:      receiptsCache,
+		blockReader:        blockReader,
+		txNumReader:        txNumReader,
+		engine:             engine,
+		receiptsCacheTrace: receiptsCacheTrace,
+		receiptCacheTrace:  receiptsCacheTrace,
+		receiptCache:       receiptCache,
+		savmTimeout:         savmTimeout,
+
+		blockExecMutex: &loaderMutex[common.Hash]{},
+		txnExecMutex:   &loaderMutex[common.Hash]{},
+		execSem:        make(chan struct{}, receiptsExecConcurrency),
+
+		commitmentReplay: rpchelper.NewCommitmentReplay(dirs, txNumReader, log.Root()),
+		filters:          f,
+	}
+}
+
+func (g *Generator) LogStats() {
+	if g == nil || !g.receiptsCacheTrace {
+		return
+	}
+}
+
+func (g *Generator) GetCachedReceipts(ctx context.Context, blockHash common.Hash) (types.Receipts, bool) {
+	return g.receiptsCache.Get(blockHash)
+}
+
+func (g *Generator) GetCachedReceipt(ctx context.Context, txNum uint64) (*types.Receipt, bool) {
+	return g.receiptCache.Get(txNum)
+}
+
+// TryGetCachedReceipt is a fast path that avoids calling TxnByIdxInBlock.
+// TxnByIdxInBlock opens snapshot segments (Bodies + Transactions) or reads MDBX just to obtain
+// the txnHash, which is then used only to key the execution mutex in GetReceipt. When the receipt
+// is already cached, that I/O and decode are unnecessary — TryGetCachedReceipt short-circuits them.
+//
+// Only safe for callers that do not require postState (i.e. pass postState=nil to GetReceipt).
+// receiptCache (per-tx, keyed by txNum) is checked first because it is populated by every
+// sil_getLogs / sil_getTransactionReceipt call. receiptsCache (block-level) is only populated
+// by sil_getBlockReceipts, so it is checked second to avoid an unnecessary lookup in the common case.
+func (g *Generator) TryGetCachedReceipt(blockHash common.Hash, txNum uint64, txIndex int) (*types.Receipt, bool) {
+	if receipt, ok := g.receiptCache.Get(txNum); ok {
+		if receipt.BlockHash == blockHash && len(receipt.PostState) == 0 {
+			return receipt, true
+		}
+		// stale or postState mismatch — let GetReceipt evict under its mutex
+	}
+	if txIndex >= 0 {
+		if receipts, ok := g.receiptsCache.Get(blockHash); ok && len(receipts) > txIndex {
+			return receipts[txIndex], true
+		}
+	}
+	return nil, false
+}
+
+var rpcDisableRCache = dbg.EnvBool("RPC_DISABLE_RCACHE", false)
+var rpcDisableRLRU = dbg.EnvBool("RPC_DISABLE_RLRU", false)
+
+func (g *Generator) PrepareEnv(ctx context.Context, header *types.Header, cfg *chain.Config, tx kv.TemporalTx, txIndex int) (*ReceiptEnv, error) {
+	txNumsReader := g.blockReader.TxnumReader()
+	ibs, _, _, _, _, err := transactions.ComputeBlockContext(ctx, g.engine, header, cfg, g.blockReader, g.stateCache, txNumsReader, tx, txIndex)
+
+	if err != nil {
+		return nil, fmt.Errorf("ReceiptsGen: PrepareEnv: bn=%d, %w", header.Number.Uint64(), err)
+	}
+
+	gasUsed := new(protocol.GasUsed)
+	gp := new(protocol.GasPool).AddGas(header.GasLimit).AddBlobGas(cfg.GetMaxBlobGasPerBlock(header.Time))
+
+	noopWriter := state.NewNoopWriter()
+
+	getHeader := func(hash common.Hash, number uint64) (*types.Header, error) {
+		h, e := g.blockReader.Header(ctx, tx, hash, number)
+		if e != nil {
+			log.Error("getHeader error", "number", number, "hash", hash, "err", e)
+		}
+		return h, e
+	}
+	return &ReceiptEnv{
+		ibs:        ibs,
+		gasUsed:    gasUsed,
+		gp:         gp,
+		noopWriter: noopWriter,
+		getHeader:  getHeader,
+		header:     header,
+	}, nil
+}
+
+func (g *Generator) addToCacheReceipts(header *types.Header, receipts types.Receipts) {
+	if rpcDisableRLRU {
+		return
+	}
+	//g.receiptsCache.Add(header.Hash(), receipts.Copy()) // .Copy() helps pprof to attribute memory to cache - instead of savm (where it was allocated). but 5% perf
+	g.receiptsCache.Add(header.Hash(), receipts)
+}
+
+func (g *Generator) addToCacheReceipt(txNum uint64, receipt *types.Receipt) {
+	if rpcDisableRLRU {
+		return
+	}
+	//g.receiptCache.Add(txNum, receipt.Copy()) // .Copy() helps pprof to attribute memory to cache - instead of savm (where it was allocated). but 5% perf
+	g.receiptCache.Add(txNum, receipt)
+}
+
+type PostStateInfo struct {
+	Txns              types.Transactions
+	CommitmentHistory bool
+}
+
+func (g *Generator) GetReceipt(ctx context.Context, cfg *chain.Config, tx kv.TemporalTx, header *types.Header, txn types.Transaction, index int, txNum uint64, postState *PostStateInfo) (_ *types.Receipt, err error) {
+	blockHash := header.Hash()
+	blockNum := header.Number.Uint64()
+	txnHash := txn.Hash()
+
+	calculatePostState := postState != nil
+
+	//if can find in DB - then don't need store in `receiptsCache` - because DB it's already kind-of cache (small, mmaped, hot file)
+	var receiptFromDB, receipt *types.Receipt
+	var firstLogIndex, logIdxAfterTx uint32
+	var cumGasUsed uint64
+
+	defer func() {
+		if dbg.Enabled(ctx) {
+			log.Info("[dbg] ReceiptGenerator.GetReceipt",
+				"txNum", txNum,
+				"txHash", txnHash.String(),
+				"blockNum", blockNum,
+				"firstLogIndex", firstLogIndex,
+				"logIdxAfterTx", logIdxAfterTx,
+				"nil receipt in db", receiptFromDB == nil,
+				"err", err)
+		}
+	}()
+
+	if receipts, ok := g.receiptsCache.Get(blockHash); ok && len(receipts) > index {
+		return receipts[index], nil
+	}
+
+	mu := g.txnExecMutex.lock(txnHash)
+	defer g.txnExecMutex.unlock(mu, txnHash)
+	if receipt, ok := g.receiptCache.Get(txNum); ok {
+		if receipt.BlockHash == blockHash && // elegant way to handle reorgs
+			calculatePostState == (len(receipt.PostState) != 0) { // verify if the expected postState matches the actual postState on cache. Otherwise re-calculate it
+			return receipt, nil
+		}
+
+		g.receiptCache.Remove(txNum) // remove old receipt with same txNum, but different blockHash OR different postState
+	}
+
+	// Now the snapshot have not the `postState` field. Therefore, for pre-Byzantium blocks,
+	// we must skip persistent receipts and re-calculate
+	// If/when receipts are saved to the DB *with* the `postState` field,
+	// this check on `calculatePostState` should be removed to utilize the stored receipt.
+	if !rpcDisableRCache && !calculatePostState {
+		var ok bool
+		var err error
+		receiptFromDB, ok, err = rawdb.ReadReceiptCacheV2(tx, rawdb.RCacheV2Query{
+			TxNum:     txNum,
+			BlockNum:  blockNum,
+			BlockHash: blockHash,
+			TxnHash:   txnHash,
+		})
+		if err != nil {
+			return nil, err
+		}
+		if ok && receiptFromDB != nil && !dbg.AssertEnabled {
+			g.addToCacheReceipt(txNum, receiptFromDB)
+			return receiptFromDB, nil
+		}
+	}
+
+	var savm *vm.SAVM
+	var genEnv *ReceiptEnv
+
+	err = rpchelper.CheckBlockExecuted(g.filters.WithOverlay(tx), blockNum)
+	if err != nil {
+		return nil, err
+	}
+
+	cumGasUsed, _, logIdxAfterTx, err = rawtemporaldb.ReceiptAsOf(tx, txNum+1)
+	if err != nil {
+		return nil, err
+	}
+
+	if txn.Type() == types.AccountAbstractionTxType {
+		genEnv, err = g.PrepareEnv(ctx, header, cfg, tx, index)
+		if err != nil {
+			return nil, err
+		}
+
+		aaTxn := txn.(*types.AccountAbstractionTransaction)
+		blockContext := protocol.NewSAVMBlockContext(header, protocol.GetHashFn(genEnv.header, genEnv.getHeader), g.engine, accounts.NilAddress, cfg)
+		savm = vm.NewSAVM(blockContext, savmtypes.TxContext{}, genEnv.ibs, cfg, vm.Config{})
+		paymasterContext, validationGasUsed, err := aa.ValidateAATransaction(aaTxn, genEnv.ibs, genEnv.gp, header, savm, cfg)
+		if err != nil {
+			return nil, err
+		}
+
+		ctx, cancel := context.WithTimeout(ctx, g.savmTimeout)
+		defer cancel()
+		go func() {
+			<-ctx.Done()
+			savm.Cancel()
+		}()
+
+		status, gasUsed, err := aa.ExecuteAATransaction(aaTxn, paymasterContext, validationGasUsed, genEnv.gp, savm, header, genEnv.ibs)
+		if err != nil {
+			return nil, err
+		}
+
+		logs := genEnv.ibs.GetLogs(genEnv.ibs.TxnIndex(), txn.Hash(), header.Number.Uint64(), header.Hash())
+		receipt = aa.CreateAAReceipt(txn.Hash(), status, gasUsed, header.GasUsed, header.Number.Uint64(), uint64(genEnv.ibs.TxnIndex()), logs)
+	} else {
+		var sharedDomains *execctx.SharedDomains
+		defer func() {
+			if sharedDomains != nil {
+				sharedDomains.Close()
+			}
+		}()
+
+		var stateWriter state.StateWriter
+
+		if calculatePostState && postState.CommitmentHistory {
+			sharedDomains, err = execctx.NewSharedDomains(ctx, tx, log.Root(), execctx.WithoutDeferredBranchUpdates(), execctx.WithSequentialCommitment())
+			if err != nil {
+				return nil, err
+			}
+
+			genEnv, err = g.PrepareEnv(ctx, header, cfg, tx, 0)
+			if err != nil {
+				return nil, err
+			}
+
+			minTxNum, err := g.txNumReader.Min(ctx, tx, blockNum)
+			if err != nil {
+				return nil, err
+			}
+
+			// commitment is indexed by txNum of the first tx (system-tx) of the block
+			sharedDomains.GetCommitmentContext().SetHistoryStateReader(tx, minTxNum)
+			latestTxNum, _, err := sharedDomains.SeekCommitment(ctx, tx)
+			if err != nil {
+				return nil, err
+			}
+			stateWriter = state.NewWriter(sharedDomains.AsPutDel(tx), nil, latestTxNum)
+
+			savm = protocol.CreateSAVM(cfg, protocol.GetHashFn(genEnv.header, genEnv.getHeader), g.engine, accounts.NilAddress, genEnv.ibs, genEnv.header, vm.Config{})
+			ctx, cancel := context.WithTimeout(ctx, g.savmTimeout)
+			defer cancel()
+			go func() {
+				<-ctx.Done()
+				savm.Cancel()
+			}()
+
+			// re-run previous txs of the blocks
+			for txnIndex := 0; txnIndex < index; txnIndex++ {
+				currTxn := postState.Txns[txnIndex]
+
+				genEnv.ibs.SetTxContext(blockNum, txnIndex)
+				_, err := protocol.ApplyTransactionWithSAVM(cfg, g.engine, genEnv.gp, genEnv.ibs, stateWriter, genEnv.header, currTxn, genEnv.gasUsed, vm.Config{}, savm)
+				if err != nil {
+					return nil, fmt.Errorf("ReceiptGen.GetReceipts: bn=%d, txnIdx=%d, %w", blockNum, txnIndex, err)
+				}
+				if savm.Cancelled() {
+					return nil, fmt.Errorf("execution aborted (timeout = %v)", g.savmTimeout)
+				}
+
+				if err := genEnv.ibs.CommitBlock(savm.ChainRules(), stateWriter); err != nil {
+					return nil, fmt.Errorf("CommitBlock failed: %w", err)
+				}
+			}
+
+			genEnv.ibs.SetTxContext(blockNum, index)
+		} else {
+			genEnv, err = g.PrepareEnv(ctx, header, cfg, tx, index)
+			if err != nil {
+				return nil, err
+			}
+			stateWriter = genEnv.noopWriter
+		}
+
+		savm = protocol.CreateSAVM(cfg, protocol.GetHashFn(genEnv.header, genEnv.getHeader), g.engine, accounts.NilAddress, genEnv.ibs, genEnv.header, vm.Config{})
+		ctx, cancel := context.WithTimeout(ctx, g.savmTimeout)
+		defer cancel()
+		go func() {
+			<-ctx.Done()
+			savm.Cancel()
+		}()
+
+		receipt, err = protocol.ApplyTransactionWithSAVM(cfg, g.engine, genEnv.gp, genEnv.ibs, stateWriter, genEnv.header, txn, genEnv.gasUsed, vm.Config{}, savm)
+		if err != nil {
+			return nil, fmt.Errorf("ReceiptGen.GetReceipt: bn=%d, txnIdx=%d, %w", blockNum, index, err)
+		}
+
+		if calculatePostState {
+			if err := genEnv.ibs.CommitBlock(savm.ChainRules(), stateWriter); err != nil {
+				return nil, fmt.Errorf("CommitBlock failed: %w", err)
+			}
+
+			// calculate state root after tx identified by txNum (txNim+1)
+			var stateRoot []byte
+			if postState.CommitmentHistory {
+				sharedDomains.GetCommitmentContext().SetHistoryStateReader(tx, txNum+1)
+				latestTxNum, _, err := sharedDomains.SeekCommitment(ctx, tx)
+				if err != nil {
+					return nil, err
+				}
+				stateRoot, err = sharedDomains.ComputeCommitment(ctx, tx, false, blockNum, latestTxNum, "getReceipt", nil)
+				if err != nil {
+					return nil, err
+				}
+			} else { // use state history to compute commitment
+				stateRoot, err = g.computeCommitmentFromStateHistory(ctx, tx, blockNum, txNum)
+				if err != nil {
+					return nil, err
+				}
+			}
+			receipt.PostState = stateRoot
+		}
+	}
+
+	if savm.Cancelled() {
+		return nil, fmt.Errorf("execution aborted (timeout = %v)", g.savmTimeout)
+	}
+
+	if rawtemporaldb.ReceiptStoresFirstLogIdx(tx) {
+		firstLogIndex = logIdxAfterTx
+	} else {
+		firstLogIndex = logIdxAfterTx - uint32(len(receipt.Logs))
+	}
+	receipt.BlockHash = blockHash
+	receipt.CumulativeGasUsed = cumGasUsed
+	receipt.TransactionIndex = uint(index)
+	receipt.FirstLogIndexWithinBlock = firstLogIndex
+
+	for i := range receipt.Logs {
+		receipt.Logs[i].TxIndex = hexutil.Uint(index)
+		receipt.Logs[i].Index = hexutil.Uint(firstLogIndex + uint32(i))
+	}
+
+	g.addToCacheReceipt(txNum, receipt)
+
+	if dbg.AssertEnabled && receiptFromDB != nil {
+		g.assertEqualReceipts(receipt, receiptFromDB)
+	}
+	return receipt, nil
+}
+
+func (g *Generator) GetReceipts(ctx context.Context, cfg *chain.Config, tx kv.TemporalTx, block *types.Block, opts sil.ReceiptsOpts) (_ types.Receipts, err error) {
+	blockHash := block.Hash()
+	blockNum := block.NumberU64()
+
+	//if can find in DB - then don't need store in `receiptsCache` - because DB it's already kind-of cache (small, mmaped, hot file)
+	var receiptsFromDB types.Receipts
+	receipts := make(types.Receipts, len(block.Transactions()))
+	defer func() {
+		if dbg.Enabled(ctx) {
+			log.Info("[dbg] ReceiptGenerator.GetReceipts",
+				"blockNum", blockNum,
+				"nil receipts in db", receiptsFromDB == nil)
+		}
+	}()
+
+	mu := g.blockExecMutex.lock(blockHash) // parallel requests of same blockNum will executed only once
+	defer g.blockExecMutex.unlock(mu, blockHash)
+	if receipts, ok := g.receiptsCache.Get(blockHash); ok {
+		return receipts, nil
+	}
+
+	select {
+	case g.execSem <- struct{}{}:
+		defer func() { <-g.execSem }()
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+
+	err = rpchelper.CheckBlockExecuted(g.filters.WithOverlay(tx), blockNum)
+	if err != nil {
+		return nil, err
+	}
+
+	calculatePostState := (opts.CommitmentHistoryEnabled || g.blockReader.FrozenBlocks() == 0) && !cfg.IsByzantium(blockNum)
+
+	// Now the snapshot have not the `postState` field. Therefore, for pre-Byzantium blocks,
+	// we must skip persistent receipts and re-calculate
+	// If/when receipts are saved to the DB *with* the `postState` field,
+	// this check on `calculatePostState` should be removed to utilize the stored receipt.
+	if !rpcDisableRCache && !calculatePostState {
+		receiptsFromDB, err = rawdb.ReadReceiptsCacheV2(tx, block, g.txNumReader)
+		if err != nil {
+			return nil, err
+		}
+		if len(receiptsFromDB) > 0 && !dbg.AssertEnabled {
+			g.addToCacheReceipts(block.HeaderNoCopy(), receiptsFromDB)
+			return receiptsFromDB, nil
+		}
+	}
+
+	var genEnv *ReceiptEnv
+	genEnv, err = g.PrepareEnv(ctx, block.HeaderNoCopy(), cfg, tx, 0)
+	if err != nil {
+		return nil, err
+	}
+
+	ctx, cancel := context.WithTimeout(ctx, g.savmTimeout)
+	defer cancel()
+
+	if !calculatePostState {
+		// Fast path (post-Byzantium): use the shared derivation package.
+		// DeriveBlockReceipts sets BlockHash and FirstLogIndexWithinBlock.
+		receipts, err = sharedreceipts.DeriveBlockReceipts(ctx, cfg, g.engine, block.HeaderNoCopy(), block.Transactions(), genEnv.ibs, genEnv.gp, genEnv.getHeader)
+		if err != nil {
+			return nil, err
+		}
+		sharedreceipts.DeriveFields(receipts, blockHash)
+		if dbg.AssertEnabled && receiptsFromDB != nil {
+			for i, receipt := range receipts {
+				if i < len(receiptsFromDB) {
+					g.assertEqualReceipts(receipt, receiptsFromDB[i])
+				}
+			}
+		}
+	} else {
+		// Slow path (pre-Byzantium): need to compute post-state root per transaction.
+		vmCfg := vm.Config{}
+		hashFn := protocol.GetHashFn(genEnv.header, genEnv.getHeader)
+
+		var sharedDomains *execctx.SharedDomains
+		defer func() {
+			if sharedDomains != nil {
+				sharedDomains.Close()
+			}
+		}()
+
+		minTxNum, err := g.txNumReader.Min(ctx, tx, blockNum)
+		if err != nil {
+			return nil, err
+		}
+
+		var stateWriter state.StateWriter
+		if opts.CommitmentHistoryEnabled {
+			sharedDomains, err = execctx.NewSharedDomains(ctx, tx, log.Root(), execctx.WithoutDeferredBranchUpdates(), execctx.WithSequentialCommitment())
+			if err != nil {
+				return nil, err
+			}
+			sharedDomains.GetCommitmentContext().SetHistoryStateReader(tx, minTxNum)
+			latestTxNum, _, err := sharedDomains.SeekCommitment(ctx, tx)
+			if err != nil {
+				return nil, err
+			}
+			stateWriter = state.NewWriter(sharedDomains.AsPutDel(tx), nil, latestTxNum)
+		} else {
+			stateWriter = genEnv.noopWriter
+		}
+
+		for i, txn := range block.Transactions() {
+			select {
+			case <-ctx.Done():
+				return nil, ctx.Err()
+			default:
+			}
+
+			savm := protocol.CreateSAVM(cfg, hashFn, g.engine, accounts.NilAddress, genEnv.ibs, genEnv.header, vmCfg)
+			// txDone is a cancellation bridge: a goroutine watches for context
+			// cancellation (e.g. RPC timeout) and calls savm.Cancel() to abort the
+			// SAVM mid-execution. Closing txDone signals that the transaction
+			// completed normally, so the goroutine can exit without cancelling.
+			// txDone signals the cancel-watcher goroutine to exit once the
+			// transaction finishes normally. Without it, the goroutine would
+			// leak (blocked on ctx.Done) for every successfully executed tx.
+			// On context cancellation, savm.Cancel() aborts the SAVM mid-opcode
+			// so even gas-heavy transactions respond to RPC timeouts promptly.
+			txDone := make(chan struct{})
+			go func() {
+				select {
+				case <-ctx.Done():
+					savm.Cancel()
+				case <-txDone:
+				}
+			}()
+
+			genEnv.ibs.SetTxContext(blockNum, i)
+			receipt, err := protocol.ApplyTransactionWithSAVM(cfg, g.engine, genEnv.gp, genEnv.ibs, stateWriter, genEnv.header, txn, genEnv.gasUsed, vmCfg, savm)
+			close(txDone)
+			if err != nil {
+				return nil, fmt.Errorf("ReceiptGen.GetReceipts: bn=%d, txnIdx=%d, %w", block.NumberU64(), i, err)
+			}
+			if savm.Cancelled() {
+				return nil, fmt.Errorf("execution aborted (timeout = %v)", g.savmTimeout)
+			}
+
+			txNum := minTxNum + 1 + uint64(i)
+
+			if err := genEnv.ibs.CommitBlock(savm.ChainRules(), stateWriter); err != nil {
+				return nil, fmt.Errorf("CommitBlock failed: %w", err)
+			}
+
+			var stateRoot []byte
+			if opts.CommitmentHistoryEnabled {
+				sharedDomains.GetCommitmentContext().SetHistoryStateReader(tx, txNum+1)
+				latestTxNum, _, err := sharedDomains.SeekCommitment(ctx, tx)
+				if err != nil {
+					return nil, err
+				}
+				stateRoot, err = sharedDomains.ComputeCommitment(ctx, tx, false, blockNum, latestTxNum, "getReceipts", nil)
+				if err != nil {
+					return nil, err
+				}
+			} else {
+				stateRoot, err = g.computeCommitmentFromStateHistory(ctx, tx, blockNum, txNum)
+				if err != nil {
+					return nil, err
+				}
+			}
+			receipt.PostState = stateRoot
+			receipts[i] = receipt
+		}
+		sharedreceipts.DeriveFields(receipts, blockHash)
+		if dbg.AssertEnabled && receiptsFromDB != nil {
+			for i, receipt := range receipts {
+				if i < len(receiptsFromDB) {
+					g.assertEqualReceipts(receipt, receiptsFromDB[i])
+				}
+			}
+		}
+	}
+
+	// When assertions are enabled, receipts are *always* computed (i.e. receipt cache V2 is skipped)
+	// Hence, we need commitment history to correctly compute the `root` field for pre-Byzantium receipts
+	if dbg.AssertEnabled && (opts.CommitmentHistoryEnabled || cfg.IsByzantium(blockNum)) {
+		computedReceiptsRoot := types.DeriveSha(receipts)
+		blockReceiptsRoot := block.ReceiptHash()
+		if computedReceiptsRoot != blockReceiptsRoot {
+			panic(fmt.Sprintf("assert: computedReceiptsRoot=%s, blockReceiptsRoot=%s", computedReceiptsRoot.Hex(), blockReceiptsRoot.Hex()))
+		}
+	}
+
+	g.addToCacheReceipts(block.HeaderNoCopy(), receipts)
+	return receipts, nil
+}
+
+func (g *Generator) assertEqualReceipts(fromExecution, fromDB *types.Receipt) {
+	toJson := func(v any) string {
+		b, err := json.Marshal(v)
+		if err != nil {
+			panic(err)
+		}
+		return string(b)
+	}
+
+	generated := fromExecution.Copy()
+	if generated.TransactionIndex != fromDB.TransactionIndex {
+		panic(fmt.Sprintf("assert: txn index mismatch: %d, %d", generated.TransactionIndex, fromDB.TransactionIndex))
+	}
+	if generated.FirstLogIndexWithinBlock != fromDB.FirstLogIndexWithinBlock {
+		panic(fmt.Sprintf("assert: first log index mismatch: %d, %d", generated.FirstLogIndexWithinBlock, fromDB.FirstLogIndexWithinBlock))
+	}
+	if len(generated.Logs) != len(fromDB.Logs) {
+		panic(fmt.Sprintf("assert: logs length mismatch: generated=%d, fromDB=%d, bn=%d, txnIdx=%d",
+			len(generated.Logs), len(fromDB.Logs), generated.BlockNumber.Uint64(), generated.TransactionIndex))
+	}
+
+	for i := range generated.Logs {
+		a := toJson(generated.Logs[i])
+		b := toJson(fromDB.Logs[i])
+		if a != b {
+			panic(fmt.Sprintf("assert: %v, bn=%d, txnIdx=%d", cmp.Diff(a, b), generated.BlockNumber.Uint64(), generated.TransactionIndex))
+		}
+	}
+	fromDB.Logs, generated.Logs = nil, nil
+	fromDB.Bloom, generated.Bloom = types.Bloom{}, types.Bloom{}
+	a := toJson(generated)
+	b := toJson(fromDB)
+	if a != b {
+		panic(fmt.Sprintf("assert: %v, bn=%d, txnIdx=%d", cmp.Diff(a, b), generated.BlockNumber.Uint64(), generated.TransactionIndex))
+	}
+}
+
+func (g *Generator) GetReceiptsGasUsed(ctx context.Context, tx kv.TemporalTx, block *types.Block, txNumsReader rawdbv3.TxNumsReader) (types.Receipts, error) {
+	if receipts, ok := g.receiptsCache.Get(block.Hash()); ok {
+		return receipts, nil
+	}
+
+	startTxNum, err := txNumsReader.Min(ctx, tx, block.NumberU64())
+	if err != nil {
+		return nil, err
+	}
+
+	receipts := make(types.Receipts, len(block.Transactions()))
+
+	var prevCumGasUsed uint64
+	currentTxNum := startTxNum + 1
+	for i := range block.Transactions() {
+		receipt := &types.Receipt{}
+		cumGasUsed, _, _, err := rawtemporaldb.ReceiptAsOf(tx, currentTxNum+1)
+		if err != nil {
+			return nil, fmt.Errorf("ReceiptGen.GetReceiptsGasUsed: at tx %d (block %d, index %d): %w",
+				currentTxNum, block.NumberU64(), i, err)
+		}
+
+		receipt.GasUsed = cumGasUsed - prevCumGasUsed
+		receipts[i] = receipt
+
+		prevCumGasUsed = cumGasUsed
+		currentTxNum++
+	}
+
+	return receipts, nil
+}
+
+type loaderMutex[K comparable] struct {
+	sync.Map
+}
+
+func (m *loaderMutex[K]) lock(key K) *sync.Mutex {
+	value, _ := m.LoadOrStore(key, &sync.Mutex{})
+	mu := value.(*sync.Mutex)
+	mu.Lock()
+	return mu
+}
+
+func (m *loaderMutex[K]) unlock(mu *sync.Mutex, key K) {
+	mu.Unlock()
+	m.Delete(key)
+}
+
+func (g *Generator) computeCommitmentFromStateHistory(ctx context.Context, tx kv.TemporalTx, blockNum uint64, txNum uint64) ([]byte, error) {
+	receiptComputeCommitment := func(ctx context.Context, ttx kv.TemporalTx, tsd *execctx.SharedDomains) ([]byte, error) {
+		tsd.GetCommitmentCtx().SetStateReader(commitmentdb.NewCommitmentReplayStateReader(ttx, tx, tsd, txNum+1))
+		minTxNum, err := g.txNumReader.Min(ctx, tx, blockNum)
+		if err != nil {
+			return nil, err
+		}
+		log.Debug("Touch historical keys", "fromTxNum", minTxNum, "toTxNum", txNum+1)
+		_, _, err = tsd.TouchChangedKeysFromHistory(tx, minTxNum, txNum+1)
+		if err != nil {
+			return nil, err
+		}
+		root, err := tsd.ComputeCommitment(ctx, ttx, false, blockNum, txNum, "commitment-from-history", nil)
+		if err != nil {
+			return nil, err
+		}
+		log.Debug("Historical state", "blockNum", blockNum, "txNum", txNum, "root", common.Bytes2Hex(root))
+		return root, nil
+	}
+	if dbg.AssertEnabled && blockNum == 0 {
+		panic("assert: blockNum=0 in computeCommitmentFromStateHistory")
+	}
+	baseBlockNum := blockNum - 1
+	return g.commitmentReplay.ComputeCustomCommitmentFromStateHistory(ctx, tx, baseBlockNum, receiptComputeCommitment)
+}

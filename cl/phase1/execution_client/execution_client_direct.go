@@ -1,0 +1,238 @@
+// Copyright 2024 The Erigon Authors
+// This file is part of Erigon.
+//
+// Erigon is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Lesser General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Erigon is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU Lesser General Public License for more details.
+//
+// You should have received a copy of the GNU Lesser General Public License
+// along with Erigon. If not, see <http://www.gnu.org/licenses/>.
+
+package execution_client
+
+import (
+	"context"
+	"encoding/binary"
+	"errors"
+	"fmt"
+	"math/big"
+	"time"
+
+	"github.com/sila-chain/sila-erigon/cl/clparams"
+	"github.com/sila-chain/sila-erigon/cl/cltypes"
+	"github.com/sila-chain/sila-erigon/cl/monitor"
+	"github.com/sila-chain/sila-erigon/common"
+	"github.com/sila-chain/sila-erigon/common/hexutil"
+	"github.com/sila-chain/sila-erigon/execution/engineapi/engine_types"
+	"github.com/sila-chain/sila-erigon/execution/execmodule"
+	"github.com/sila-chain/sila-erigon/execution/execmodule/chainreader"
+	"github.com/sila-chain/sila-erigon/execution/types"
+	"github.com/sila-chain/sila-erigon/node/gointerfaces"
+	"github.com/sila-chain/sila-erigon/node/gointerfaces/txpoolproto"
+	"github.com/sila-chain/sila-erigon/node/gointerfaces/typesproto"
+	"github.com/sila-chain/sila-erigon/txnprovider/txpool"
+)
+
+const reorgTooDeepDepth = 3
+
+type ExecutionClientDirect struct {
+	chainRW chainreader.ChainReaderWriterSil1
+	txpool  txpoolproto.TxpoolClient
+}
+
+func NewExecutionClientDirect(chainRW chainreader.ChainReaderWriterSil1, txpool txpoolproto.TxpoolClient) (*ExecutionClientDirect, error) {
+	return &ExecutionClientDirect{
+		chainRW: chainRW,
+		txpool:  txpool,
+	}, nil
+}
+
+func (cc *ExecutionClientDirect) NewPayload(
+	ctx context.Context,
+	payload *cltypes.Sil1Block,
+	beaconParentRoot *common.Hash,
+	versionedHashes []common.Hash,
+	executionRequestsList []hexutil.Bytes,
+) (PayloadStatus, error) {
+	if payload == nil {
+		return PayloadStatusValidated, nil
+	}
+
+	var requestsHash common.Hash
+	if payload.Version() >= clparams.ElectraVersion {
+		requestsHash = cltypes.ComputeExecutionRequestHash(executionRequestsList)
+	}
+
+	header, err := payload.RlpHeader(beaconParentRoot, requestsHash)
+	if err != nil {
+		// invalid block
+		return PayloadStatusInvalidated, err
+	}
+
+	body := payload.Body()
+	txs, err := types.DecodeTransactions(body.Transactions)
+	if err != nil {
+		// invalid block
+		return PayloadStatusInvalidated, err
+	}
+
+	startInsertBlock := time.Now()
+	if err := cc.chainRW.InsertBlock(ctx, types.NewBlockFromStorageWithBinaryTxs(payload.BlockHash, header, txs, body.Transactions, nil, body.Withdrawals), nil); err != nil {
+		if errors.Is(err, types.ErrBlockExceedsMaxRlpSize) {
+			return PayloadStatusInvalidated, err
+		}
+		return PayloadStatusNone, err
+	}
+	monitor.ObserveExecutionClientInsertingBlocks(startInsertBlock)
+
+	headHeader := cc.chainRW.CurrentHeader(ctx)
+	if headHeader == nil || header.Number.Uint64() > headHeader.Number.Uint64()+1 {
+		// can't validate yet
+		return PayloadStatusNotValidated, nil
+	}
+
+	// check if the block is too deep in the reorg accounting for underflow
+	if headHeader.Number.Uint64() > reorgTooDeepDepth && header.Number.Uint64() < headHeader.Number.Uint64()-reorgTooDeepDepth {
+		// reorg too deep
+		return PayloadStatusNotValidated, nil
+	}
+
+	startValidateChain := time.Now()
+	status, _, _, err := cc.chainRW.ValidateChain(ctx, payload.BlockHash, payload.BlockNumber)
+	if err != nil {
+		return PayloadStatusNone, err
+	}
+	monitor.ObserveExecutionClientValidateChain(startValidateChain)
+	// check status
+	switch status {
+	case execmodule.ExecutionStatusBadBlock, execmodule.ExecutionStatusInvalidForkchoice:
+		return PayloadStatusInvalidated, errors.New("bad block")
+	case execmodule.ExecutionStatusBusy, execmodule.ExecutionStatusMissingSegment, execmodule.ExecutionStatusTooFarAway:
+		return PayloadStatusNotValidated, nil
+	case execmodule.ExecutionStatusSuccess:
+		return PayloadStatusValidated, nil
+	}
+	return PayloadStatusNone, errors.New("unexpected status")
+}
+
+func (cc *ExecutionClientDirect) ForkChoiceUpdate(ctx context.Context, finalized, safe, head common.Hash, attr *engine_types.PayloadAttributes, _ clparams.StateVersion) ([]byte, error) {
+	status, _, _, err := cc.chainRW.UpdateForkChoice(ctx, head, safe, finalized)
+	if err != nil {
+		return nil, fmt.Errorf("execution Client RPC failed to retrieve ForkChoiceUpdate response, err: %w", err)
+	}
+	if status == execmodule.ExecutionStatusInvalidForkchoice {
+		return nil, errors.New("forkchoice was invalid")
+	}
+	if status == execmodule.ExecutionStatusBadBlock {
+		return nil, errors.New("bad block as forkchoice")
+	}
+	if attr == nil {
+		return nil, nil
+	}
+	// Retry AssembleBlock if the EL is busy (semaphore contention with
+	// fork choice commits). This is common in single-process dev mode
+	// where the CL and EL share the same process.
+	idBytes := make([]byte, 8)
+	var id uint64
+	for attempt := 0; attempt < 30; attempt++ {
+		id, err = cc.chainRW.AssembleBlock(head, attr)
+		if err == nil {
+			break
+		}
+		time.Sleep(200 * time.Millisecond)
+	}
+	if err != nil {
+		return nil, err
+	}
+	binary.LittleEndian.PutUint64(idBytes, id)
+	return idBytes, nil
+}
+
+func (cc *ExecutionClientDirect) SupportInsertion() bool {
+	return true
+}
+
+func (cc *ExecutionClientDirect) InsertBlocks(ctx context.Context, blocks []*types.Block, bals [][]byte) error {
+	return cc.chainRW.InsertBlocks(ctx, blocks, bals)
+}
+
+func (cc *ExecutionClientDirect) InsertBlock(ctx context.Context, blk *types.Block, bal []byte) error {
+	return cc.chainRW.InsertBlock(ctx, blk, bal)
+}
+
+func (cc *ExecutionClientDirect) CurrentHeader(ctx context.Context) (*types.Header, error) {
+	return cc.chainRW.CurrentHeader(ctx), nil
+}
+
+func (cc *ExecutionClientDirect) IsCanonicalHash(ctx context.Context, hash common.Hash) (bool, error) {
+	return cc.chainRW.IsCanonicalHash(ctx, hash)
+}
+
+func (cc *ExecutionClientDirect) Ready(ctx context.Context) (bool, error) {
+	return cc.chainRW.Ready(ctx)
+}
+
+// GetBodiesByRange gets block bodies in given block range
+func (cc *ExecutionClientDirect) GetBodiesByRange(ctx context.Context, start, count uint64) ([]*types.RawBody, error) {
+	return cc.chainRW.GetBodiesByRange(ctx, start, count)
+}
+
+// GetBodiesByHashes gets block bodies with given hashes
+func (cc *ExecutionClientDirect) GetBodiesByHashes(ctx context.Context, hashes []common.Hash) ([]*types.RawBody, error) {
+	return cc.chainRW.GetBodiesByHashes(ctx, hashes)
+}
+
+func (cc *ExecutionClientDirect) FrozenBlocks(ctx context.Context) uint64 {
+	frozenBlocks, _ := cc.chainRW.FrozenBlocks(ctx)
+	return frozenBlocks
+}
+
+func (cc *ExecutionClientDirect) HasBlock(ctx context.Context, hash common.Hash) (bool, error) {
+	return cc.chainRW.HasBlock(ctx, hash)
+}
+
+func (cc *ExecutionClientDirect) GetAssembledBlock(_ context.Context, idBytes []byte, _ clparams.StateVersion) (*cltypes.Sil1Block, *engine_types.BlobsBundle, *typesproto.RequestsBundle, *big.Int, error) {
+	return cc.chainRW.GetAssembledBlock(binary.LittleEndian.Uint64(idBytes))
+}
+
+func (cc *ExecutionClientDirect) HasGapInSnapshots(ctx context.Context) bool {
+	_, hasGap := cc.chainRW.FrozenBlocks(ctx)
+	return hasGap
+}
+
+func (cc *ExecutionClientDirect) GetBlobs(ctx context.Context, versionedHashes []common.Hash, _ clparams.StateVersion) (blobs [][]byte, proofs [][][]byte, err error) {
+	if cc.txpool == nil {
+		return nil, nil, nil
+	}
+
+	req := &txpoolproto.GetBlobsRequest{BlobHashes: make([]*typesproto.H256, len(versionedHashes))}
+	for i, h := range versionedHashes {
+		req.BlobHashes[i] = gointerfaces.ConvertHashToH256(h)
+	}
+	resp, err := cc.txpool.GetBlobs(ctx, req)
+	if err != nil {
+		if errors.Is(err, txpool.ErrPoolDisabled) {
+			return nil, nil, nil
+		}
+		return nil, nil, fmt.Errorf("txpool GetBlobs: %w", err)
+	}
+	blobsWithProof := resp.BlobsWithProofs
+	blobs = make([][]byte, len(blobsWithProof))
+	proofs = make([][][]byte, len(blobsWithProof))
+	for i, bwp := range blobsWithProof {
+		blobs[i] = bwp.Blob
+		proofs[i] = bwp.Proofs
+	}
+	return blobs, proofs, nil
+}
+
+// In direct mode the execution layer is the in-process Erigon node, so report it directly.
+func (cc *ExecutionClientDirect) GetClientVersionV1(_ context.Context, _ *engine_types.ClientVersionV1) ([]engine_types.ClientVersionV1, error) {
+	return []engine_types.ClientVersionV1{engine_types.LocalClientVersionV1()}, nil
+}

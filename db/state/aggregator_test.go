@@ -1,0 +1,788 @@
+// Copyright 2024 The Erigon Authors
+// This file is part of Erigon.
+//
+// Erigon is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Lesser General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Erigon is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU Lesser General Public License for more details.
+//
+// You should have received a copy of the GNU Lesser General Public License
+// along with Erigon. If not, see <http://www.gnu.org/licenses/>.
+
+package state
+
+import (
+	"encoding/binary"
+	"encoding/hex"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+
+	"github.com/c2h5oh/datasize"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/sila-chain/sila-erigon/common"
+	"github.com/sila-chain/sila-erigon/common/background"
+	"github.com/sila-chain/sila-erigon/common/dir"
+	"github.com/sila-chain/sila-erigon/common/log/v3"
+	"github.com/sila-chain/sila-erigon/db/datadir"
+	"github.com/sila-chain/sila-erigon/db/datastruct/btindex"
+	"github.com/sila-chain/sila-erigon/db/etl"
+	"github.com/sila-chain/sila-erigon/db/kv"
+	"github.com/sila-chain/sila-erigon/db/kv/dbcfg"
+	"github.com/sila-chain/sila-erigon/db/kv/mdbx"
+	"github.com/sila-chain/sila-erigon/db/seg"
+	"github.com/sila-chain/sila-erigon/db/state/statecfg"
+	"github.com/sila-chain/sila-erigon/db/version"
+	"github.com/sila-chain/sila-erigon/execution/types/accounts"
+)
+
+// takes first 100k keys from file
+func pivotKeysFromKV(dataPath string) ([][]byte, error) {
+	decomp, err := seg.NewDecompressor(dataPath)
+	if err != nil {
+		return nil, err
+	}
+
+	getter := decomp.MakeGetter()
+	getter.Reset(0)
+
+	key := make([]byte, 0, 64)
+
+	listing := make([][]byte, 0, 1000)
+
+	for getter.HasNext() {
+		if len(listing) > 100000 {
+			break
+		}
+		key, _ := getter.Next(key[:0])
+		listing = append(listing, common.Copy(key))
+		getter.Skip()
+	}
+	decomp.Close()
+
+	return listing, nil
+}
+
+func generateKV(tb testing.TB, tmp string, keySize, valueSize, keyCount int, logger log.Logger, compressFlags seg.FileCompression) string {
+	tb.Helper()
+
+	rnd := newRnd(0)
+	values := make([]byte, valueSize)
+
+	dataPath := filepath.Join(tmp, fmt.Sprintf("%dk.kv", keyCount/1000))
+	comp, err := seg.NewCompressor(tb.Context(), "cmp", dataPath, tmp, seg.DefaultCfg, log.LvlDebug, logger)
+	require.NoError(tb, err)
+
+	bufSize := 8 * datasize.KB
+	if keyCount > 1000 { // windows CI can't handle much small parallel disk flush
+		bufSize = 1 * datasize.MB
+	}
+	collector := etl.NewCollector(btindex.BtreeLogPrefix+" genCompress", tb.TempDir(), etl.NewSortableBuffer(bufSize), logger)
+	defer collector.Close()
+
+	for i := 0; i < keyCount; i++ {
+		key := make([]byte, keySize)
+		n, err := rnd.Read(key)
+		require.Equal(tb, keySize, n)
+		binary.BigEndian.PutUint64(key[keySize-8:], uint64(i))
+		require.NoError(tb, err)
+
+		n, err = rnd.Read(values[:rnd.IntN(valueSize)+1])
+		require.NoError(tb, err)
+
+		err = collector.Collect(key, values[:n])
+		require.NoError(tb, err)
+	}
+
+	writer := seg.NewWriter(comp, compressFlags)
+	defer writer.Close()
+
+	loader := func(k, v []byte, _ etl.CurrentTableReader, _ etl.LoadNextFunc) error {
+		_, err = writer.Write(k)
+		require.NoError(tb, err)
+		_, err = writer.Write(v)
+		require.NoError(tb, err)
+		return nil
+	}
+
+	err = collector.Load(nil, "", loader, etl.TransformArgs{})
+	require.NoError(tb, err)
+
+	err = comp.Compress()
+	require.NoError(tb, err)
+	comp.Close()
+
+	decomp, err := seg.NewDecompressor(dataPath)
+	require.NoError(tb, err)
+	defer decomp.Close()
+	compPath := decomp.FilePath()
+	ps := background.NewProgressSet()
+
+	IndexFile := filepath.Join(tmp, fmt.Sprintf("%dk.bt", keyCount/1000))
+	r := seg.NewReader(decomp.MakeGetter(), compressFlags)
+	kveiFile := strings.TrimSuffix(IndexFile, ".bt") + ".kvei"
+	err = btindex.BuildBtreeIndexWithDecompressor(IndexFile, kveiFile, r, ps, tb.TempDir(), 777, logger, true, statecfg.AccessorBTree|statecfg.AccessorExistence)
+	require.NoError(tb, err)
+
+	return compPath
+}
+
+func testDbAndAggregatorv3(tb testing.TB, stepSize uint64) (kv.RwDB, *Aggregator) {
+	tb.Helper()
+	logger := log.New()
+	dirs := datadir.New(tb.TempDir())
+	db := mdbx.New(dbcfg.ChainDB, logger).InMem(tb, dirs.Chaindata).GrowthStep(32 * datasize.MB).MapSize(2 * datasize.GB).MustOpen()
+	tb.Cleanup(db.Close)
+
+	agg := NewTest(dirs).StepSize(stepSize).Logger(logger).MustOpen(tb.Context(), db)
+	tb.Cleanup(agg.Close)
+	err := agg.OpenFolder()
+	require.NoError(tb, err)
+	return db, agg
+}
+
+// TestReferencesInCommitmentBranchesConcurrent exercises the lock guarding the runtime-mutable
+// commitment flag against the reload-writes-while-merge-reads race; meaningful under -race.
+func TestReferencesInCommitmentBranchesConcurrent(t *testing.T) {
+	t.Parallel()
+	_, agg := testDbAndAggregatorv3(t, 1)
+
+	const iters = 2000
+	var wg sync.WaitGroup
+	wg.Add(2)
+	go func() {
+		defer wg.Done()
+		for i := 0; i < iters; i++ {
+			agg.applyReferencesInCommitmentBranches(i%2 == 0)
+		}
+	}()
+	go func() {
+		defer wg.Done()
+		for i := 0; i < iters; i++ {
+			_ = agg.referencesInCommitmentBranches()
+		}
+	}()
+	wg.Wait()
+}
+
+// TestFilesAmountConcurrent exercises FilesAmount against concurrent dirtyFiles
+// mutation as done by background file integration; meaningful under -race.
+func TestFilesAmountConcurrent(t *testing.T) {
+	t.Parallel()
+	_, agg := testDbAndAggregatorv3(t, 1)
+
+	d := agg.d[kv.AccountsDomain]
+	const iters = 2000
+	var wg sync.WaitGroup
+	wg.Add(2)
+	go func() {
+		defer wg.Done()
+		for i := 0; i < iters; i++ {
+			item := &FilesItem{startTxNum: uint64(i), endTxNum: uint64(i + 1)}
+			agg.dirtyFilesLock.Lock()
+			d.dirtyFiles.Set(item)
+			agg.dirtyFilesLock.Unlock()
+			agg.dirtyFilesLock.Lock()
+			d.dirtyFiles.Delete(item)
+			agg.dirtyFilesLock.Unlock()
+		}
+	}()
+	go func() {
+		defer wg.Done()
+		for i := 0; i < iters; i++ {
+			_ = agg.FilesAmount()
+		}
+	}()
+	wg.Wait()
+}
+
+// generate test data for table tests, containing n; n < 20 keys of length 20 bytes and values of length <= 16 bytes
+func generateInputData(tb testing.TB, keySize, valueSize, keyCount int) ([][]byte, [][]byte) {
+	tb.Helper()
+
+	rnd := newRnd(0)
+	values := make([][]byte, keyCount)
+	keys := make([][]byte, keyCount)
+
+	bk, bv := make([]byte, keySize), make([]byte, valueSize)
+	for i := 0; i < keyCount; i++ {
+		n, err := rnd.Read(bk)
+		require.Equal(tb, keySize, n)
+		require.NoError(tb, err)
+		keys[i] = common.Copy(bk[:n])
+
+		n, err = rnd.Read(bv[:rnd.IntN(valueSize)+1])
+		require.NoError(tb, err)
+
+		values[i] = common.Copy(bv[:n])
+	}
+	return keys, values
+}
+
+// also useful to decode given input into v3 account
+func Test_helper_decodeAccountv3Bytes(t *testing.T) {
+	t.Parallel()
+	input, err := hex.DecodeString("000114000101")
+	require.NoError(t, err)
+
+	acc := accounts.Account{}
+	_ = accounts.DeserialiseV3(&acc, input)
+	fmt.Printf("input %x nonce %d balance %d codeHash %d\n", input, acc.Nonce, acc.Balance.Uint64(), acc.CodeHash.Value())
+}
+
+func TestAggregator_CheckDependencyHistoryII(t *testing.T) {
+	stepSize := uint64(10)
+	_, agg := testDbAndAggregatorv3(t, stepSize)
+
+	generateAccountsFile(t, agg.Dirs(), []testFileRange{{0, 1}, {1, 2}, {0, 2}})
+	generateCodeFile(t, agg.Dirs(), []testFileRange{{0, 1}, {1, 2}, {0, 2}})
+	generateStorageFile(t, agg.Dirs(), []testFileRange{{0, 1}, {1, 2}, {0, 2}})
+	generateCommitmentFile(t, agg.Dirs(), []testFileRange{{0, 1}, {1, 2}})
+
+	require.NoError(t, agg.OpenFolder())
+
+	aggTx := agg.BeginFilesRo()
+	defer aggTx.Close()
+
+	checkFn := func(files visibleFiles, merged bool) {
+		if merged {
+			require.Equal(t, 1, len(files))
+			require.Equal(t, uint64(0), files[0].startTxNum/stepSize)
+			require.Equal(t, uint64(2), files[0].endTxNum/stepSize)
+		} else {
+			require.Equal(t, 2, len(files))
+			require.Equal(t, uint64(0), files[0].startTxNum/stepSize)
+			require.Equal(t, uint64(1), files[0].endTxNum/stepSize)
+			require.Equal(t, uint64(1), files[1].startTxNum/stepSize)
+			require.Equal(t, uint64(2), files[1].endTxNum/stepSize)
+		}
+	}
+
+	checkFn(aggTx.d[kv.AccountsDomain].ht.files, true)
+	checkFn(aggTx.d[kv.CodeDomain].ht.files, true)
+	checkFn(aggTx.d[kv.StorageDomain].ht.files, true)
+	checkFn(aggTx.d[kv.AccountsDomain].ht.iit.files, true)
+	checkFn(aggTx.d[kv.CodeDomain].ht.iit.files, true)
+	checkFn(aggTx.d[kv.StorageDomain].ht.iit.files, true)
+
+	aggTx.Close()
+
+	// delete merged code history file
+	codeMergedFile := filepath.Join(agg.Dirs().SnapHistory, "v1.0-code.0-2.v")
+	exist, err := dir.FileExist(codeMergedFile)
+	require.NoError(t, err)
+	require.True(t, exist)
+	agg.closeDirtyFiles() // because windows
+
+	require.NoError(t, dir.RemoveFile(codeMergedFile))
+
+	require.NoError(t, agg.OpenFolder())
+	aggTx = agg.BeginFilesRo()
+	defer aggTx.Close()
+
+	checkFn(aggTx.d[kv.AccountsDomain].ht.files, true)
+	checkFn(aggTx.d[kv.CodeDomain].ht.files, false)
+	checkFn(aggTx.d[kv.StorageDomain].ht.files, true)
+	checkFn(aggTx.d[kv.AccountsDomain].ht.iit.files, true)
+	checkFn(aggTx.d[kv.CodeDomain].ht.iit.files, false)
+	checkFn(aggTx.d[kv.StorageDomain].ht.iit.files, true)
+}
+
+func TestAggregator_CheckDependencyBtwnDomains(t *testing.T) {
+	stepSize := uint64(10)
+	// testDbAggregatorWithNoFiles(t,  stepSize * 32, &testAggConfig{
+	// 	stepSize:                         10,
+	// 	disableCommitmentBranchTransform: false,
+	// })
+	_, agg := testDbAndAggregatorv3(t, stepSize)
+
+	require.NotNil(t, agg.d[kv.AccountsDomain].checker)
+	require.NotNil(t, agg.d[kv.StorageDomain].checker)
+	require.NotNil(t, agg.checker)
+	require.Nil(t, agg.d[kv.CommitmentDomain].checker)
+
+	generateAccountsFile(t, agg.Dirs(), []testFileRange{{0, 1}, {1, 2}, {0, 2}})
+	generateCodeFile(t, agg.Dirs(), []testFileRange{{0, 1}, {1, 2}, {0, 2}})
+	generateStorageFile(t, agg.Dirs(), []testFileRange{{0, 1}, {1, 2}, {0, 2}})
+	generateCommitmentFile(t, agg.Dirs(), []testFileRange{{0, 1}, {1, 2}})
+
+	require.NoError(t, agg.OpenFolder())
+
+	aggTx := agg.BeginFilesRo()
+	defer aggTx.Close()
+
+	checkFn := func(files visibleFiles, merged bool) {
+		if merged {
+			require.Equal(t, 1, len(files))
+			require.Equal(t, uint64(0), files[0].startTxNum/stepSize)
+			require.Equal(t, uint64(2), files[0].endTxNum/stepSize)
+		} else {
+			require.Equal(t, 2, len(files))
+			require.Equal(t, uint64(0), files[0].startTxNum/stepSize)
+			require.Equal(t, uint64(1), files[0].endTxNum/stepSize)
+			require.Equal(t, uint64(1), files[1].startTxNum/stepSize)
+			require.Equal(t, uint64(2), files[1].endTxNum/stepSize)
+		}
+	}
+	checkFn(aggTx.d[kv.AccountsDomain].files, false)
+	checkFn(aggTx.d[kv.CodeDomain].files, true)
+	checkFn(aggTx.d[kv.StorageDomain].files, false)
+	checkFn(aggTx.d[kv.CommitmentDomain].files, false)
+}
+
+func TestReceiptFilesVersionAdjust(t *testing.T) {
+	touchFn := func(t *testing.T, dirs datadir.Dirs, file string) {
+		t.Helper()
+		fullpath := filepath.Join(dirs.SnapDomain, file)
+		ofile, err := os.Create(fullpath)
+		require.NoError(t, err)
+		ofile.Close()
+	}
+
+	t.Run("v1.0 files", func(t *testing.T) {
+		// Schema is global and edited by subtests
+		backup := statecfg.Schema
+		t.Cleanup(func() {
+			statecfg.Schema = backup
+		})
+		require, logger := require.New(t), log.New()
+		dirs := datadir.New(t.TempDir())
+
+		db := mdbx.New(dbcfg.ChainDB, logger).InMem(t, dirs.Chaindata).GrowthStep(32 * datasize.MB).MapSize(2 * datasize.GB).MustOpen()
+		t.Cleanup(db.Close)
+
+		touchFn(t, dirs, "v1.0-receipt.0-2048.kv")
+		touchFn(t, dirs, "v1.0-receipt.2048-2049.kv")
+
+		agg := NewTest(dirs).Logger(logger).MustOpen(t.Context(), db)
+		t.Cleanup(agg.Close)
+
+		kv_versions := agg.d[kv.ReceiptDomain].FileVersion.DataKV
+		v_versions := agg.d[kv.ReceiptDomain].Hist.FileVersion.DataV
+
+		require.Equal(kv_versions.Current, version.V1_1)
+		require.Equal(kv_versions.MinSupported, version.V1_0)
+		require.Equal(v_versions.Current, version.V1_1)
+		require.Equal(v_versions.MinSupported, version.V1_0)
+	})
+
+	t.Run("v1.1 files", func(t *testing.T) {
+		backup := statecfg.Schema
+		t.Cleanup(func() {
+			statecfg.Schema = backup
+		})
+		require, logger := require.New(t), log.New()
+		dirs := datadir.New(t.TempDir())
+
+		db := mdbx.New(dbcfg.ChainDB, logger).InMem(t, dirs.Chaindata).GrowthStep(32 * datasize.MB).MapSize(2 * datasize.GB).MustOpen()
+		t.Cleanup(db.Close)
+
+		touchFn(t, dirs, "v1.1-receipt.0-2048.kv")
+		touchFn(t, dirs, "v1.1-receipt.2048-2049.kv")
+
+		agg := NewTest(dirs).Logger(logger).MustOpen(t.Context(), db)
+		t.Cleanup(agg.Close)
+
+		kv_versions := agg.d[kv.ReceiptDomain].FileVersion.DataKV
+		v_versions := agg.d[kv.ReceiptDomain].Hist.FileVersion.DataV
+
+		require.Equal(kv_versions.Current, version.V1_1)
+		require.Equal(kv_versions.MinSupported, version.V1_0)
+		require.Equal(v_versions.Current, version.V1_1)
+		require.Equal(v_versions.MinSupported, version.V1_0)
+	})
+
+	t.Run("v2.0 files", func(t *testing.T) {
+		backup := statecfg.Schema
+		t.Cleanup(func() {
+			statecfg.Schema = backup
+		})
+		require, logger := require.New(t), log.New()
+		dirs := datadir.New(t.TempDir())
+
+		db := mdbx.New(dbcfg.ChainDB, logger).InMem(t, dirs.Chaindata).GrowthStep(32 * datasize.MB).MapSize(2 * datasize.GB).MustOpen()
+		t.Cleanup(db.Close)
+
+		touchFn(t, dirs, "v2.0-receipt.0-2048.kv")
+		touchFn(t, dirs, "v2.0-receipt.2048-2049.kv")
+
+		agg := NewTest(dirs).Logger(logger).MustOpen(t.Context(), db)
+		t.Cleanup(agg.Close)
+
+		kv_versions := agg.d[kv.ReceiptDomain].FileVersion.DataKV
+		v_versions := agg.d[kv.ReceiptDomain].Hist.FileVersion.DataV
+
+		require.True(kv_versions.Current.Cmp(version.V2_1) >= 0)
+		require.Equal(kv_versions.MinSupported, version.V1_0)
+		require.True(v_versions.Current.Cmp(version.V2_1) >= 0)
+		require.Equal(v_versions.MinSupported, version.V1_0)
+	})
+
+	t.Run("empty files", func(t *testing.T) {
+		backup := statecfg.Schema
+		t.Cleanup(func() {
+			statecfg.Schema = backup
+		})
+		require, logger := require.New(t), log.New()
+		dirs := datadir.New(t.TempDir())
+
+		db := mdbx.New(dbcfg.ChainDB, logger).InMem(t, dirs.Chaindata).GrowthStep(32 * datasize.MB).MapSize(2 * datasize.GB).MustOpen()
+		t.Cleanup(db.Close)
+		agg := NewTest(dirs).Logger(logger).MustOpen(t.Context(), db)
+		t.Cleanup(agg.Close)
+
+		kv_versions := agg.d[kv.ReceiptDomain].FileVersion.DataKV
+		v_versions := agg.d[kv.ReceiptDomain].Hist.FileVersion.DataV
+
+		require.True(kv_versions.Current.Cmp(version.V2_1) >= 0)
+		require.Equal(kv_versions.MinSupported, version.V1_0)
+		require.True(v_versions.Current.Cmp(version.V2_1) >= 0)
+		require.Equal(v_versions.MinSupported, version.V1_0)
+	})
+
+}
+
+func generateDomainFiles(t *testing.T, name string, dirs datadir.Dirs, ranges []testFileRange) {
+	t.Helper()
+	ver := version.V1_0_standart
+	domainR := setupAggSnapRepo(t, dirs, func(stepSize uint64, dirs datadir.Dirs) (dn string, schema SnapNameSchema) {
+		accessors := statecfg.AccessorBTree | statecfg.AccessorExistence
+		schema = NewE3SnapSchemaBuilder(accessors, stepSize).
+			Data(dirs.SnapDomain, name, DataExtensionKv, seg.CompressNone, ver).
+			BtIndex(ver).Existence(ver).
+			Build()
+		return name, schema
+	})
+	defer domainR.Close()
+	populateFiles2(t, dirs, domainR, ranges)
+
+	domainHR := setupAggSnapRepo(t, dirs, func(stepSize uint64, dirs datadir.Dirs) (dn string, schema SnapNameSchema) {
+		accessors := statecfg.AccessorHashMap
+		schema = NewE3SnapSchemaBuilder(accessors, stepSize).
+			Data(dirs.SnapHistory, name, DataExtensionV, seg.CompressNone, ver).
+			Accessor(dirs.SnapAccessors, ver).
+			Build()
+		return name, schema
+	})
+	defer domainHR.Close()
+	populateFiles2(t, dirs, domainHR, ranges)
+
+	domainII := setupAggSnapRepo(t, dirs, func(stepSize uint64, dirs datadir.Dirs) (dn string, schema SnapNameSchema) {
+		accessors := statecfg.AccessorHashMap
+		schema = NewE3SnapSchemaBuilder(accessors, stepSize).
+			Data(dirs.SnapIdx, name, DataExtensionEf, seg.CompressNone, ver).
+			Accessor(dirs.SnapAccessors, ver).
+			Build()
+		return name, schema
+	})
+	defer domainII.Close()
+	populateFiles2(t, dirs, domainII, ranges)
+}
+
+func generateAccountsFile(t *testing.T, dirs datadir.Dirs, ranges []testFileRange) {
+	t.Helper()
+	generateDomainFiles(t, "accounts", dirs, ranges)
+}
+
+func generateCodeFile(t *testing.T, dirs datadir.Dirs, ranges []testFileRange) {
+	t.Helper()
+	generateDomainFiles(t, "code", dirs, ranges)
+}
+
+func generateStorageFile(t *testing.T, dirs datadir.Dirs, ranges []testFileRange) {
+	t.Helper()
+	generateDomainFiles(t, "storage", dirs, ranges)
+}
+
+func generateCommitmentFile(t *testing.T, dirs datadir.Dirs, ranges []testFileRange) {
+	t.Helper()
+	ver := version.V1_0_standart
+	commitmentR := setupAggSnapRepo(t, dirs, func(stepSize uint64, dirs datadir.Dirs) (name string, schema SnapNameSchema) {
+		accessors := statecfg.AccessorHashMap
+		name = "commitment"
+		schema = NewE3SnapSchemaBuilder(accessors, stepSize).
+			Data(dirs.SnapDomain, name, DataExtensionKv, seg.CompressNone, ver).
+			Accessor(dirs.SnapDomain, ver).
+			Build()
+		return name, schema
+	})
+	defer commitmentR.Close()
+	populateFiles2(t, dirs, commitmentR, ranges)
+}
+
+// generateCommitmentHistoryAndIndexFiles creates only the history (.v) and inverted-index (.ef)
+// files for the commitment domain, without touching the KV domain files. Use this when you want
+// commitment values to appear already-merged while history still needs merging.
+func generateCommitmentHistoryAndIndexFiles(t *testing.T, dirs datadir.Dirs, ranges []testFileRange) {
+	t.Helper()
+	ver := version.V1_0_standart
+	histRepo := setupAggSnapRepo(t, dirs, func(stepSize uint64, dirs datadir.Dirs) (string, SnapNameSchema) {
+		schema := NewE3SnapSchemaBuilder(statecfg.AccessorHashMap, stepSize).
+			Data(dirs.SnapHistory, "commitment", DataExtensionV, seg.CompressNone, ver).
+			Accessor(dirs.SnapAccessors, ver).
+			Build()
+		return "commitment", schema
+	})
+	defer histRepo.Close()
+	populateFiles2(t, dirs, histRepo, ranges)
+
+	idxRepo := setupAggSnapRepo(t, dirs, func(stepSize uint64, dirs datadir.Dirs) (string, SnapNameSchema) {
+		schema := NewE3SnapSchemaBuilder(statecfg.AccessorHashMap, stepSize).
+			Data(dirs.SnapIdx, "commitment", DataExtensionEf, seg.CompressNone, ver).
+			Accessor(dirs.SnapAccessors, ver).
+			Build()
+		return "commitment", schema
+	})
+	defer idxRepo.Close()
+	populateFiles2(t, dirs, idxRepo, ranges)
+}
+
+// TestAggregator_BuildFiles_GapRefuses verifies that buildFilesInBackground
+// refuses to aggregate when MDBX's earliest history entry lies strictly above
+// the next step to build AND snapshot files already cover the earlier range.
+// This is the scenario that silently corrupted state after a partial
+// OtterSync: the preverified set stopped at step S, MDBX only had history
+// for step S+k (from a short catch-up execution), and the aggregator produced
+// empty files for steps S..S+k-1 that the merge later combined with
+// preverified inputs to advertise phantom coverage.
+func TestAggregator_BuildFiles_GapRefuses(t *testing.T) {
+	t.Parallel()
+	// generate* helpers hardcode stepSize=10; keep our aggregator consistent.
+	const stepSize = uint64(10)
+	db, agg := testDbAndAggregatorv3(t, stepSize)
+
+	// Establish the "preverified snapshots cover [0,5)" side of the gap.
+	// Without this, the guard must not fire (a fresh datadir writing only to
+	// later steps is legitimate, not a bug).
+	dirs := agg.Dirs()
+	generateAccountsFile(t, dirs, []testFileRange{{0, 5}})
+	generateStorageFile(t, dirs, []testFileRange{{0, 5}})
+	generateCodeFile(t, dirs, []testFileRange{{0, 5}})
+	generateCommitmentFile(t, dirs, []testFileRange{{0, 5}})
+	require.NoError(t, agg.OpenFolder())
+
+	// Establish the "MDBX only has step 10" side of the gap.
+	putHistoryKey(t, db, agg.d[kv.AccountsDomain].History.KeysTable, 100, []byte("k"))
+
+	// Ask the aggregator to build up through step 11.
+	// With the guard, step=5 (files cover 0..5), firstInDB=10, firstInDB>step
+	// → refuse. No new accounts file gets produced.
+	require.NoError(t, agg.BuildFiles(11*stepSize))
+
+	// Only the pre-existing file v1.0-accounts.0-5.kv should be present.
+	files, err := dir.ListFiles(dirs.SnapDomain, ".kv")
+	require.NoError(t, err)
+	for _, f := range files {
+		if strings.Contains(f, "-accounts.") {
+			require.Contains(t, f, "0-5",
+				"only the pre-existing 0-5 accounts file should remain; got %s", f)
+		}
+	}
+}
+
+// TestAggregator_BuildFiles_EmptyStepOK verifies the corollary: on a fresh
+// datadir (no pre-existing snapshot files) where MDBX happens to have no
+// history at step 0 but does at a later step, the aggregator is allowed to
+// proceed. This is the false-positive case we had to distinguish from the
+// real gap-corruption scenario — there are no earlier files to silently
+// merge with, so nothing can be corrupted.
+func TestAggregator_BuildFiles_EmptyStepOK(t *testing.T) {
+	t.Parallel()
+	const stepSize = uint64(10)
+	db, agg := testDbAndAggregatorv3(t, stepSize)
+
+	// No pre-generated files. Insert history only at step 1 (not step 0).
+	putHistoryKey(t, db, agg.d[kv.AccountsDomain].History.KeysTable, 10, []byte("k"))
+
+	// BuildFiles must not refuse — the guard's `step > 0` clause should let
+	// this through.
+	require.NoError(t, agg.BuildFiles(2*stepSize))
+}
+
+// putHistoryKey inserts a single (txNumBE, key) pair into the domain's
+// History.KeysTable. The table is a DupSort table, but DupSort Put semantics
+// are equivalent to Put for a single value, which is all these tests need.
+func putHistoryKey(t *testing.T, db kv.RwDB, table string, txNum uint64, k []byte) {
+	t.Helper()
+	require.NoError(t, db.Update(t.Context(), func(tx kv.RwTx) error {
+		var key [8]byte
+		binary.BigEndian.PutUint64(key[:], txNum)
+		return tx.Put(table, key[:], k)
+	}))
+}
+
+func TestAggregator_CommitmentHistoryOnlyMerge(t *testing.T) {
+	// Regression: when commitment values are already merged (values.needMerge=false) but history
+	// is not, the old aggregator.mergeFiles called commitmentValTransformDomain with a zero
+	// MergeRange, causing "failed to create commitment value transformer: file
+	// v2.0-storage.0-0.kv was not found".
+	stepSize := uint64(10)
+	_, agg := testDbAndAggregatorv3(t, stepSize)
+	agg.ForTestReferencesInCommitmentBranches(kv.CommitmentDomain, true)
+	dirs := agg.Dirs()
+
+	// Accounts/storage/code: all files merged {0,2}, no further merge needed.
+	generateAccountsFile(t, dirs, []testFileRange{{0, 2}})
+	generateStorageFile(t, dirs, []testFileRange{{0, 2}})
+	generateCodeFile(t, dirs, []testFileRange{{0, 2}})
+	// Commitment KV: merged {0,2} — values.needMerge will be false.
+	generateCommitmentFile(t, dirs, []testFileRange{{0, 2}})
+	// Commitment history+index: unmerged {0,1},{1,2} — history.needMerge will be true.
+	generateCommitmentHistoryAndIndexFiles(t, dirs, []testFileRange{{0, 1}, {1, 2}})
+
+	require.NoError(t, agg.OpenFolder())
+
+	aggTx := agg.BeginFilesRo()
+	r := aggTx.findMergeRange(2*stepSize, stepSize, 32)
+	aggTx.Close()
+
+	// Precondition: confirm the exact scenario that triggers the bug.
+	require.False(t, r.domain[kv.CommitmentDomain].values.needMerge, "commitment values already merged")
+	require.True(t, r.domain[kv.CommitmentDomain].history.any(), "commitment history needs merging")
+	require.True(t, r.domain[kv.CommitmentDomain].any())
+
+	// Before fix: mergeFiles returned "failed to create commitment value transformer: file
+	// v2.0-storage.0-0.kv was not found" because the transformer was called with the
+	// zero-value MergeRange from values (needMerge=false, from=0, to=0).
+	_, err := agg.mergeLoopStep(t.Context(), 2*stepSize)
+	if err != nil {
+		assert.NotContains(t, err.Error(), "failed to create commitment value transformer",
+			"transformer must not be called when values.needMerge=false")
+	}
+}
+
+// TestCommitmentMergeInputsReferenced covers the resolved-inputs predicate that gates merge
+// transformer creation. With the write flag off, this predicate alone decides whether the merge
+// expands referenced inputs (creating the transformer) or takes the plain fast path (no transformer).
+func TestCommitmentMergeInputsReferenced(t *testing.T) {
+	t.Parallel()
+	const stepSize = uint64(10)
+	fi := func(fromStep, toStep uint64, v version.Version) *FilesItem {
+		return &FilesItem{startTxNum: fromStep * stepSize, endTxNum: toStep * stepSize, version: v}
+	}
+	cases := []struct {
+		name   string
+		inputs []*FilesItem
+		want   bool
+	}{
+		{"v2.0 at threshold is referenced", []*FilesItem{fi(0, 2, version.V2_0)}, true},
+		{"v1.0 at threshold is referenced", []*FilesItem{fi(0, 2, version.V1_0)}, true},
+		{"v2.1 at threshold is referenced", []*FilesItem{fi(0, 2, version.V2_1)}, true},
+		{"v2.0 below threshold is plain", []*FilesItem{fi(0, 1, version.V2_0)}, false},
+		{"v2.2 is plain", []*FilesItem{fi(0, 2, version.V2_2)}, false},
+		{"empty inputs", nil, false},
+		{"nil entries skipped", []*FilesItem{nil}, false},
+		{"any referenced input wins", []*FilesItem{fi(0, 2, version.V2_1), fi(2, 4, version.V2_0)}, true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			require.Equal(t, tc.want, commitmentMergeInputsReferenced(tc.inputs, stepSize))
+		})
+	}
+}
+
+// TestCommitmentMergeNeedsTransform covers the barrier gate: the commitment merge blocks on the
+// account/storage merges only when it needs the merged files — to expand referenced inputs or to
+// re-shorten the output. Plain inputs merged without re-shortening (flag off, or flag on below
+// threshold) need neither and must not block.
+func TestCommitmentMergeNeedsTransform(t *testing.T) {
+	t.Parallel()
+	const stepSize = uint64(10)
+	in := func(v version.Version) []*FilesItem {
+		return []*FilesItem{{startTxNum: 0, endTxNum: 2 * stepSize, version: v}}
+	}
+	const fromAbove, toAbove = uint64(0), uint64(20) // 2 steps -> threshold reached
+	const fromBelow, toBelow = uint64(0), uint64(10) // 1 step  -> below threshold
+	cases := []struct {
+		name        string
+		inputs      []*FilesItem
+		refsEnabled bool
+		from, to    uint64
+		want        bool
+	}{
+		{"plain inputs, flag off -> no transform, no block", in(version.V2_2), false, fromAbove, toAbove, false},
+		{"plain inputs, flag on, below threshold -> no transform, no block", in(version.V2_2), true, fromBelow, toBelow, false},
+		{"plain inputs, flag on, at threshold -> reshorten, block", in(version.V2_2), true, fromAbove, toAbove, true},
+		{"referenced input, flag off -> expand, block", in(version.V2_0), false, fromAbove, toAbove, true},
+		{"referenced input, flag on -> block", in(version.V2_0), true, fromAbove, toAbove, true},
+		{"no inputs -> no transform", nil, true, fromBelow, toBelow, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			require.Equal(t, tc.want, commitmentMergeNeedsTransform(tc.inputs, tc.refsEnabled, stepSize, tc.from, tc.to))
+		})
+	}
+}
+
+// TestCommitmentVisibleFilesReferenced covers the planning-time over-approximation that gates the
+// range-alignment hold. It reads each file's version through the visible-files layer and must
+// report referencing independently of the live write flag (set off here on purpose).
+func TestCommitmentVisibleFilesReferenced(t *testing.T) {
+	check := func(t *testing.T, ver version.Version, want bool) {
+		t.Helper()
+		stepSize := uint64(10)
+		_, agg := testDbAndAggregatorv3(t, stepSize)
+		agg.ForTestReferencesInCommitmentBranches(kv.CommitmentDomain, false)
+		dirs := agg.Dirs()
+		ranges := []testFileRange{{0, 2}}
+		generateAccountsFile(t, dirs, ranges)
+		generateStorageFile(t, dirs, ranges)
+		generateCodeFile(t, dirs, ranges)
+		generateCommitmentFile(t, dirs, ranges)
+		require.NoError(t, agg.OpenFolder())
+
+		// Drive the verdict by version+range: set the version directly on the dirty FilesItem
+		// (visibleFile.Version reads it live through src), independent of the generated file name.
+		var found int
+		agg.d[kv.CommitmentDomain].dirtyFiles.Scan(func(it *FilesItem) bool {
+			it.version = ver
+			found++
+			return true
+		})
+		require.Positive(t, found, "setup must produce a dirty commitment file")
+
+		aggTx := agg.BeginFilesRo()
+		got := aggTx.commitmentVisibleFilesReferenced()
+		aggTx.Close()
+		require.Equal(t, want, got)
+	}
+
+	t.Run("v2.0 at-threshold file reports referencing with flag off", func(t *testing.T) {
+		check(t, version.V2_0, true)
+	})
+	t.Run("v2.1 at-threshold file reports referencing with flag off", func(t *testing.T) {
+		check(t, version.V2_1, true)
+	})
+	t.Run("v2.2 file does not report referencing", func(t *testing.T) {
+		check(t, version.V2_2, false)
+	})
+}
+
+func setupAggSnapRepo(t *testing.T, dirs datadir.Dirs, genRepo func(stepSize uint64, dirs datadir.Dirs) (name string, schema SnapNameSchema)) *SnapshotRepo {
+	t.Helper()
+	stepSize := uint64(10)
+	name, schema := genRepo(stepSize, dirs)
+
+	createConfig := SnapshotCreationConfig{
+		RootNumPerStep: stepSize,
+		MergeStages:    []uint64{20, 40, 80},
+		MinimumSize:    10,
+		SafetyMargin:   5,
+	}
+	d, err := kv.String2Domain(name)
+	require.NoError(t, err)
+	return NewSnapshotRepo(name, FromDomain(d), &SnapshotConfig{
+		SnapshotCreationConfig: &createConfig,
+		Schema:                 schema,
+	}, log.New())
+}

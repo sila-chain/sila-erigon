@@ -1,0 +1,562 @@
+// Copyright 2024 The Erigon Authors
+// This file is part of Erigon.
+//
+// Erigon is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Lesser General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Erigon is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU Lesser General Public License for more details.
+//
+// You should have received a copy of the GNU Lesser General Public License
+// along with Erigon. If not, see <http://www.gnu.org/licenses/>.
+
+package freezeblocks
+
+import (
+	"context"
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/holiman/uint256"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/sila-chain/sila-erigon/common"
+	"github.com/sila-chain/sila-erigon/common/dir"
+	"github.com/sila-chain/sila-erigon/common/log/v3"
+	"github.com/sila-chain/sila-erigon/db/datadir"
+	"github.com/sila-chain/sila-erigon/db/kv/temporal/temporaltest"
+	"github.com/sila-chain/sila-erigon/db/rawdb"
+	"github.com/sila-chain/sila-erigon/db/recsplit"
+	"github.com/sila-chain/sila-erigon/db/seg"
+	"github.com/sila-chain/sila-erigon/db/snapshotsync/blocksnapshots"
+	"github.com/sila-chain/sila-erigon/db/snaptype"
+	"github.com/sila-chain/sila-erigon/db/snaptype2"
+	"github.com/sila-chain/sila-erigon/db/version"
+	"github.com/sila-chain/sila-erigon/execution/chain/networkname"
+	"github.com/sila-chain/sila-erigon/execution/rlp"
+	"github.com/sila-chain/sila-erigon/execution/types"
+	"github.com/sila-chain/sila-erigon/node/silconfig"
+)
+
+// createTestSegmentFile creates a minimal snapshot segment file for testing
+func createTestSegmentFile(t *testing.T, from, to uint64, name snaptype.Enum, dir string, ver snaptype.Version, logger log.Logger) {
+	compressCfg := seg.DefaultCfg
+	compressCfg.MinPatternScore = 100
+	c, err := seg.NewCompressor(t.Context(), "test", filepath.Join(dir, snaptype.SegmentFileName(ver, from, to, name)), dir, compressCfg, log.LvlDebug, logger)
+	require.NoError(t, err)
+	defer c.Close()
+	c.DisableFsync()
+	err = c.AddWord([]byte{1})
+	require.NoError(t, err)
+	err = c.Compress()
+	require.NoError(t, err)
+	idx, err := recsplit.NewRecSplit(recsplit.RecSplitArgs{
+		KeyCount:   1,
+		BucketSize: 10,
+		TmpDir:     dir,
+		IndexFile:  filepath.Join(dir, snaptype.IdxFileName(ver, from, to, name.String())),
+		LeafSize:   8,
+	}, logger)
+	require.NoError(t, err)
+	defer idx.Close()
+	idx.DisableFsync()
+	err = idx.AddKey([]byte{1}, 0)
+	require.NoError(t, err)
+	err = idx.Build(t.Context())
+	require.NoError(t, err)
+	if name == snaptype2.Transactions.Enum() {
+		idx, err := recsplit.NewRecSplit(recsplit.RecSplitArgs{
+			KeyCount:   1,
+			BucketSize: 10,
+			TmpDir:     dir,
+			IndexFile:  filepath.Join(dir, snaptype.IdxFileName(ver, from, to, snaptype2.Indexes.TxnHash2BlockNum.Name)),
+			LeafSize:   8,
+		}, logger)
+		require.NoError(t, err)
+		err = idx.AddKey([]byte{1}, 0)
+		require.NoError(t, err)
+		err = idx.Build(t.Context())
+		require.NoError(t, err)
+		defer idx.Close()
+	}
+}
+
+func createTestSegmentOnlyFile(t *testing.T, from, to uint64, name snaptype.Enum, dir string, ver snaptype.Version, logger log.Logger) {
+	compressCfg := seg.DefaultCfg
+	compressCfg.MinPatternScore = 100
+	c, err := seg.NewCompressor(t.Context(), "test", filepath.Join(dir, snaptype.SegmentFileName(ver, from, to, name)), dir, compressCfg, log.LvlDebug, logger)
+	require.NoError(t, err)
+	defer c.Close()
+	c.DisableFsync()
+	require.NoError(t, c.AddWord([]byte{1}))
+	require.NoError(t, c.Compress())
+}
+
+func requireSegmentFilesExist(t *testing.T, dir string, ver snaptype.Version, from, to uint64, names ...snaptype.Enum) {
+	t.Helper()
+	for _, name := range names {
+		_, err := os.Stat(filepath.Join(dir, snaptype.SegmentFileName(ver, from, to, name)))
+		require.NoError(t, err)
+	}
+}
+
+// TestBlockRetireSkipsOnGap verifies that the block retirement
+// logic correctly prevents freezing when there is a gap between the last block available
+// in the snapshots and the first block still present in the database. If this gap exists,
+// we cannot retire blocks because the history is not contiguous.
+func TestBlockRetireSkipsOnGap(t *testing.T) {
+	dirs := datadir.New(t.TempDir())
+	db := temporaltest.NewTestDB(t, dirs)
+	logger := log.New()
+
+	ver := version.V1_0
+	createTestSegmentFile(t, 1, 1000, snaptype2.Enums.Headers, dirs.Snap, ver, logger)
+	createTestSegmentFile(t, 1, 1000, snaptype2.Enums.Bodies, dirs.Snap, ver, logger)
+	createTestSegmentFile(t, 1, 1000, snaptype2.Enums.Transactions, dirs.Snap, ver, logger)
+
+	snapshots := db.(HasBlockFiles).DebugBlockFiles()
+	require.NoError(t, snapshots.OpenFolder())
+	require.Equal(t, uint64(999), snapshots.SegmentsMax())
+
+	rwTx, err := db.BeginRw(t.Context())
+	require.NoError(t, err)
+	defer rwTx.Rollback()
+
+	genesisHeader := &types.Header{}
+	require.NoError(t, rawdb.WriteHeader(rwTx, genesisHeader))
+	prunedBoundaryHeader := &types.Header{Number: *uint256.NewInt(1001)}
+	require.NoError(t, rawdb.WriteHeader(rwTx, prunedBoundaryHeader))
+	require.NoError(t, rwTx.Commit())
+
+	blockReader := NewBlockReader(snapshots, nil)
+	br := &BlockRetire{
+		db:          db,
+		blockReader: blockReader,
+		logger:      logger,
+	}
+
+	hasEnough, err := br.dbHasEnoughDataForBlocksRetire(t.Context())
+	require.NoError(t, err)
+	require.False(t, hasEnough)
+}
+
+// TestBlockRetireContiguous ensures that block retirement is allowed
+// to proceed when the database block history starts exactly where the snapshots end.
+// This is the correct, contiguous state where we can transition retired blocks.
+func TestBlockRetireContiguous(t *testing.T) {
+	dirs := datadir.New(t.TempDir())
+	db := temporaltest.NewTestDB(t, dirs)
+	logger := log.New()
+
+	ver := version.V1_0
+	createTestSegmentFile(t, 1, 1000, snaptype2.Enums.Headers, dirs.Snap, ver, logger)
+	createTestSegmentFile(t, 1, 1000, snaptype2.Enums.Bodies, dirs.Snap, ver, logger)
+	createTestSegmentFile(t, 1, 1000, snaptype2.Enums.Transactions, dirs.Snap, ver, logger)
+	snapshots := db.(HasBlockFiles).DebugBlockFiles()
+	require.NoError(t, snapshots.OpenFolder())
+	require.Equal(t, uint64(999), snapshots.SegmentsMax())
+
+	rwTx, err := db.BeginRw(t.Context())
+	require.NoError(t, err)
+	defer rwTx.Rollback()
+
+	genesisHeader := &types.Header{}
+	require.NoError(t, rawdb.WriteHeader(rwTx, genesisHeader))
+	nextHeader := &types.Header{Number: *uint256.NewInt(1000)}
+	require.NoError(t, rawdb.WriteHeader(rwTx, nextHeader))
+	require.NoError(t, rwTx.Commit())
+
+	blockReader := NewBlockReader(snapshots, nil)
+	br := &BlockRetire{
+		db:          db,
+		blockReader: blockReader,
+		logger:      logger,
+	}
+
+	hasEnough, err := br.dbHasEnoughDataForBlocksRetire(t.Context())
+	require.NoError(t, err)
+	require.True(t, hasEnough)
+}
+
+// TestBlockRetireFallback verifies that if a merged segment is written
+// to disk but its index is not generated yet, the node restart will not hide the smaller
+// subsegments. These subsegments must remain visible so that block retirement can keep
+// running without getting stuck (fixes issue #21472). Once the unindexed covering segment
+// is deleted or indexed, the visibility should remain stable.
+func TestBlockRetireFallback(t *testing.T) {
+	dirs := datadir.New(t.TempDir())
+	db := temporaltest.NewTestDB(t, dirs)
+	logger := log.New()
+
+	ver := version.V1_0
+	createTestSegmentFile(t, 1, 1000, snaptype2.Enums.Headers, dirs.Snap, ver, logger)
+	createTestSegmentFile(t, 1, 1000, snaptype2.Enums.Bodies, dirs.Snap, ver, logger)
+	createTestSegmentFile(t, 1, 1000, snaptype2.Enums.Transactions, dirs.Snap, ver, logger)
+	createTestSegmentFile(t, 1000, 2000, snaptype2.Enums.Headers, dirs.Snap, ver, logger)
+	createTestSegmentFile(t, 1000, 2000, snaptype2.Enums.Bodies, dirs.Snap, ver, logger)
+	createTestSegmentFile(t, 1000, 2000, snaptype2.Enums.Transactions, dirs.Snap, ver, logger)
+
+	snapshots := db.(HasBlockFiles).DebugBlockFiles()
+	require.NoError(t, snapshots.OpenFolder())
+	require.Equal(t, uint64(1999), snapshots.SegmentsMax())
+
+	requireSegmentFilesExist(t, dirs.Snap, ver, 1, 1000, snaptype2.Enums.Headers, snaptype2.Enums.Bodies, snaptype2.Enums.Transactions)
+	requireSegmentFilesExist(t, dirs.Snap, ver, 1000, 2000, snaptype2.Enums.Headers, snaptype2.Enums.Bodies, snaptype2.Enums.Transactions)
+
+	rwTx, err := db.BeginRw(t.Context())
+	require.NoError(t, err)
+	defer rwTx.Rollback()
+
+	genesisHeader := &types.Header{}
+	require.NoError(t, rawdb.WriteHeader(rwTx, genesisHeader))
+	nextHeader := &types.Header{Number: *uint256.NewInt(2000)}
+	require.NoError(t, rawdb.WriteHeader(rwTx, nextHeader))
+	require.NoError(t, rwTx.Commit())
+
+	// DB starts right after snapshots, retirement should be allowed.
+	blockReader := NewBlockReader(snapshots, nil)
+	br := &BlockRetire{
+		db:          db,
+		blockReader: blockReader,
+		logger:      logger,
+	}
+	hasEnough, err := br.dbHasEnoughDataForBlocksRetire(t.Context())
+	require.NoError(t, err)
+	require.True(t, hasEnough)
+
+	// Simulate a restart after a merged transaction segment landed on disk but before
+	// its indexes were built: the smaller indexed subsegments must stay visible until
+	// the covering segment is indexed. reopenedSnapshots below is the fresh open.
+	createTestSegmentOnlyFile(t, 1, 2000, snaptype2.Enums.Transactions, dirs.Snap, ver, logger)
+
+	reopenedSnapshots := blocksnapshots.NewRoSnapshots(snapshots.Cfg(), dirs.Snap, logger)
+	defer reopenedSnapshots.Close() // fallback safety guard in case of early test failure
+	require.NoError(t, reopenedSnapshots.OpenFolder())
+	require.Equal(t, uint64(1999), reopenedSnapshots.SegmentsMax())
+	requireSegmentFilesExist(t, dirs.Snap, ver, 1, 1000, snaptype2.Enums.Transactions)
+	requireSegmentFilesExist(t, dirs.Snap, ver, 1000, 2000, snaptype2.Enums.Transactions)
+
+	blockReader = NewBlockReader(reopenedSnapshots, nil)
+	br = &BlockRetire{
+		db:          db,
+		blockReader: blockReader,
+		logger:      logger,
+	}
+	hasEnough, err = br.dbHasEnoughDataForBlocksRetire(t.Context())
+	require.NoError(t, err)
+	require.True(t, hasEnough)
+	// Close reopenedSnapshots before removing the unindexed overlap to start the restore phase.
+	reopenedSnapshots.Close()
+
+	// Removing the unindexed overlap leaves the same indexed subsegments visible.
+	unindexedOverlap := filepath.Join(dirs.Snap, snaptype.SegmentFileName(ver, 1, 2000, snaptype2.Enums.Transactions))
+	require.NoError(t, dir.RemoveFile(unindexedOverlap))
+
+	restoredSnapshots := blocksnapshots.NewRoSnapshots(snapshots.Cfg(), dirs.Snap, logger)
+	require.NoError(t, restoredSnapshots.OpenFolder())
+	defer restoredSnapshots.Close()
+	require.Equal(t, uint64(1999), restoredSnapshots.SegmentsMax())
+
+	blockReader = NewBlockReader(restoredSnapshots, nil)
+	br = &BlockRetire{
+		db:          db,
+		blockReader: blockReader,
+		logger:      logger,
+	}
+	hasEnough, err = br.dbHasEnoughDataForBlocksRetire(t.Context())
+	require.NoError(t, err)
+	require.True(t, hasEnough)
+}
+
+// TestBlockRetireAllOverlapped tests a scenario where all block
+// snapshot types (Headers, Bodies, and Transactions) have unindexed covering segments
+// on disk. Under the alignMin setting, we must verify that all three types correctly
+// fall back to their indexed subsegments and maintain the correct visible range, allowing
+// block retirement to proceed (related to issue #21472).
+func TestBlockRetireAllOverlapped(t *testing.T) {
+	dirs := datadir.New(t.TempDir())
+	db := temporaltest.NewTestDB(t, dirs)
+	logger := log.New()
+
+	cfg := silconfig.Defaults.Snapshot
+	cfg.ChainName = networkname.SilaMainnet
+	ver := version.V1_0
+
+	// Create indexed subsegments for all types.
+	for _, enum := range []snaptype.Enum{snaptype2.Enums.Headers, snaptype2.Enums.Bodies, snaptype2.Enums.Transactions} {
+		createTestSegmentFile(t, 1, 1000, enum, dirs.Snap, ver, logger)
+		createTestSegmentFile(t, 1000, 2000, enum, dirs.Snap, ver, logger)
+	}
+
+	snapshots := db.(HasBlockFiles).DebugBlockFiles()
+	require.NoError(t, snapshots.OpenFolder())
+	require.Equal(t, uint64(1999), snapshots.SegmentsMax())
+
+	rwTx, err := db.BeginRw(t.Context())
+	require.NoError(t, err)
+	defer rwTx.Rollback()
+
+	genesisHeader := &types.Header{}
+	require.NoError(t, rawdb.WriteHeader(rwTx, genesisHeader))
+	nextHeader := &types.Header{Number: *uint256.NewInt(2000)}
+	require.NoError(t, rawdb.WriteHeader(rwTx, nextHeader))
+	require.NoError(t, rwTx.Commit())
+
+	// Add unindexed covering segments for ALL types. With alignMin=true,
+	// RecalcVisibleSegments must fall back to indexed subsegments for every
+	// type, and SegmentsMax must take the correct minimum.
+	for _, enum := range []snaptype.Enum{snaptype2.Enums.Headers, snaptype2.Enums.Bodies, snaptype2.Enums.Transactions} {
+		createTestSegmentOnlyFile(t, 1, 2000, enum, dirs.Snap, ver, logger)
+	}
+
+	reopened := blocksnapshots.NewRoSnapshots(cfg, dirs.Snap, logger)
+	require.NoError(t, reopened.OpenFolder())
+	defer reopened.Close()
+	require.Equal(t, uint64(1999), reopened.SegmentsMax())
+
+	blockReader := NewBlockReader(reopened, nil)
+	br := &BlockRetire{
+		db:          db,
+		blockReader: blockReader,
+		logger:      logger,
+	}
+	hasEnough, err := br.dbHasEnoughDataForBlocksRetire(t.Context())
+	require.NoError(t, err)
+	require.True(t, hasEnough)
+}
+
+// TestBlockReaderGenesisBlockWithSnapshots tests that the genesis block is always read from the database, even when snapshots exist
+func TestBlockReaderGenesisBlockWithSnapshots(t *testing.T) {
+	dirs := datadir.New(t.TempDir())
+	logger := log.New()
+
+	// Snapshot segments (blocks 1..1000) must exist before the temporal DB opens
+	// them, so its block-files view (shared with the reader) includes them.
+	ver := version.V1_0
+	createTestSegmentFile(t, 1, 1000, snaptype2.Enums.Headers, dirs.Snap, ver, logger)
+	createTestSegmentFile(t, 1, 1000, snaptype2.Enums.Bodies, dirs.Snap, ver, logger)
+	createTestSegmentFile(t, 1, 1000, snaptype2.Enums.Transactions, dirs.Snap, ver, logger)
+
+	db := temporaltest.NewTestDB(t, dirs)
+	snapshots := db.(HasBlockFiles).DebugBlockFiles()
+	blockReader := NewBlockReader(snapshots, nil)
+	require.Greater(t, snapshots.BlocksAvailable(), uint64(0))
+
+	tx, err := db.BeginRo(t.Context())
+	require.NoError(t, err)
+	defer tx.Rollback()
+	genesisHash, err := rawdb.ReadCanonicalHash(tx, 0)
+	require.NoError(t, err)
+	assert.Equal(t, genesisHash, common.Hash{}) // genesis hash should be empty
+	tx.Rollback()
+
+	// create minimal genesis block for testing
+	rwTx, err := db.BeginRw(t.Context())
+	require.NoError(t, err)
+	defer rwTx.Rollback()
+	genesisHeader := &types.Header{}
+	genesisHash = genesisHeader.Hash()
+	require.NoError(t, rawdb.WriteHeader(rwTx, genesisHeader))
+	require.NoError(t, rawdb.WriteCanonicalHash(rwTx, genesisHash, 0))
+	require.NoError(t, rawdb.WriteHeadHeaderHash(rwTx, genesisHash))
+	require.NoError(t, rwTx.Commit())
+
+	// Read genesis (block 0) with snapshots present: must come from the DB, not snapshots.
+	tx, err = db.BeginRo(t.Context())
+	require.NoError(t, err)
+	defer tx.Rollback()
+
+	hash, ok, err := blockReader.CanonicalHash(t.Context(), tx, 0)
+	assert.NoError(t, err)
+	assert.True(t, ok)
+	assert.Equal(t, genesisHash, hash)
+
+	block, senders, err := blockReader.BlockWithSenders(t.Context(), tx, genesisHash, 0)
+	assert.NoError(t, err)
+	// should be nil because genesis block does not have transactions
+	assert.Nil(t, block)
+	assert.Nil(t, senders)
+
+	header, err := blockReader.Header(t.Context(), tx, genesisHash, 0)
+	require.NoError(t, err)
+	assert.NotNil(t, header)
+	assert.Equal(t, uint64(0), header.Number.Uint64())
+
+	// HasSenders should work for genesis
+	hasSenders, err := blockReader.HasSenders(t.Context(), tx, genesisHash, 0)
+	assert.NoError(t, err)
+	assert.False(t, hasSenders) // should be false because genesis block does not have senders
+}
+
+func TestCanonicalHashCache_DBHit(t *testing.T) {
+	db := temporaltest.NewTestDB(t, datadir.New(t.TempDir()))
+	blockReader := NewBlockReader(db.(HasBlockFiles).DebugBlockFiles(), nil)
+
+	// Write a canonical hash to the DB
+	rwTx, err := db.BeginRw(context.Background())
+	require.NoError(t, err)
+	defer rwTx.Rollback()
+	header := &types.Header{Number: *uint256.NewInt(0)}
+	expectedHash := header.Hash()
+	require.NoError(t, rawdb.WriteCanonicalHash(rwTx, expectedHash, 0))
+	require.NoError(t, rwTx.Commit())
+
+	tx, err := db.BeginRo(context.Background())
+	require.NoError(t, err)
+	defer tx.Rollback()
+
+	// First call: should read from DB (DB results are not cached, only snapshot results are)
+	hash, ok, err := blockReader.CanonicalHash(context.Background(), tx, 0)
+	require.NoError(t, err)
+	assert.True(t, ok)
+	assert.Equal(t, expectedHash, hash)
+
+	// DB results should NOT be cached (only snapshot data is immutable and cacheable)
+	_, found := blockReader.canonicalHashCache.Get(uint64(0))
+	assert.False(t, found)
+
+	// Second call: should still return correct result from DB
+	hash2, ok2, err := blockReader.CanonicalHash(context.Background(), tx, 0)
+	require.NoError(t, err)
+	assert.True(t, ok2)
+	assert.Equal(t, expectedHash, hash2)
+}
+
+func TestCanonicalHashCache_Miss(t *testing.T) {
+	db := temporaltest.NewTestDB(t, datadir.New(t.TempDir()))
+	blockReader := NewBlockReader(db.(HasBlockFiles).DebugBlockFiles(), nil)
+
+	tx, err := db.BeginRo(context.Background())
+	require.NoError(t, err)
+	defer tx.Rollback()
+
+	// Block 999 doesn't exist in DB or snapshots
+	hash, ok, err := blockReader.CanonicalHash(context.Background(), tx, 999)
+	require.NoError(t, err)
+	assert.False(t, ok)
+	assert.Equal(t, common.Hash{}, hash)
+
+	// Should not be cached
+	_, found := blockReader.canonicalHashCache.Get(uint64(999))
+	assert.False(t, found)
+}
+
+func TestCanonicalHashCache_MultipleBlocks(t *testing.T) {
+	db := temporaltest.NewTestDB(t, datadir.New(t.TempDir()))
+	blockReader := NewBlockReader(db.(HasBlockFiles).DebugBlockFiles(), nil)
+
+	// Write multiple canonical hashes
+	rwTx, err := db.BeginRw(context.Background())
+	require.NoError(t, err)
+	defer rwTx.Rollback()
+
+	hashes := make([]common.Hash, 5)
+	for i := uint64(0); i < 5; i++ {
+		header := &types.Header{Number: *uint256.NewInt(i)}
+		hashes[i] = header.Hash()
+		require.NoError(t, rawdb.WriteCanonicalHash(rwTx, hashes[i], i))
+	}
+	require.NoError(t, rwTx.Commit())
+	tx, err := db.BeginRo(context.Background())
+	require.NoError(t, err)
+	defer tx.Rollback()
+
+	// Read all blocks — results come from DB, not snapshots, so the cache stays empty.
+	for i := uint64(0); i < 5; i++ {
+		hash, ok, err := blockReader.CanonicalHash(context.Background(), tx, i)
+		require.NoError(t, err)
+		assert.True(t, ok)
+		assert.Equal(t, hashes[i], hash)
+	}
+
+	// DB results should NOT be cached (only snapshot data is immutable and cacheable)
+	for i := uint64(0); i < 5; i++ {
+		_, found := blockReader.canonicalHashCache.Get(i)
+		assert.False(t, found, "block %d should not be cached (DB data)", i)
+	}
+}
+
+// TestCanonicalHashCache_SnapshotPath verifies that CanonicalHash populates
+// canonicalHashCache when the hash is read from a snapshot segment (not from DB),
+// and that subsequent calls are served from the cache without touching the snapshot.
+func TestCanonicalHashCache_SnapshotPath(t *testing.T) {
+	// Use the same from/to range as the other snapshot tests so OpenFolder
+	// recognises the segment (naming convention: v1.0-000000-000001-headers.seg).
+	const (
+		from     = uint64(1)
+		to       = uint64(1000)
+		blockNum = from // first block in the segment; OrdinalLookup(from-from)=OrdinalLookup(0)
+	)
+	dirs := datadir.New(t.TempDir())
+	logger := log.New()
+	ver := version.V1_0
+
+	// Build a header and RLP-encode it.
+	// Snapshot word format: 1 prefix byte (skipped by the decoder) + RLP bytes.
+	header := &types.Header{Number: *uint256.NewInt(blockNum)}
+	rlpBytes, err := rlp.EncodeToBytes(header)
+	require.NoError(t, err)
+	word := append([]byte{0}, rlpBytes...)
+
+	// Write the headers segment with a single valid entry.
+	segPath := filepath.Join(dirs.Snap, snaptype.SegmentFileName(ver, from, to, snaptype2.Enums.Headers))
+	compressCfg := seg.DefaultCfg
+	compressCfg.MinPatternScore = 100
+	c, err := seg.NewCompressor(t.Context(), "test", segPath, dirs.Snap, compressCfg, log.LvlDebug, logger)
+	require.NoError(t, err)
+	c.DisableFsync()
+	require.NoError(t, c.AddWord(word))
+	require.NoError(t, c.Compress())
+	c.Close()
+
+	// Build index with BaseDataID=from so OrdinalLookup(blockNum-from)=OrdinalLookup(0).
+	idxPath := filepath.Join(dirs.Snap, snaptype.IdxFileName(ver, from, to, snaptype2.Enums.Headers.String()))
+	idx, err := recsplit.NewRecSplit(recsplit.RecSplitArgs{
+		KeyCount:   1,
+		BucketSize: 10,
+		TmpDir:     dirs.Snap,
+		IndexFile:  idxPath,
+		LeafSize:   8,
+		BaseDataID: from,
+		Enums:      true,
+	}, logger)
+	require.NoError(t, err)
+	idx.DisableFsync()
+	require.NoError(t, idx.AddKey([]byte{0}, 0))
+	require.NoError(t, idx.Build(t.Context()))
+	idx.Close()
+
+	// Bodies and Transactions segments are required for OpenFolder to recognise the range.
+	createTestSegmentFile(t, from, to, snaptype2.Enums.Bodies, dirs.Snap, ver, logger)
+	createTestSegmentFile(t, from, to, snaptype2.Enums.Transactions, dirs.Snap, ver, logger)
+
+	db := temporaltest.NewTestDB(t, dirs)
+	blockReader := NewBlockReader(db.(HasBlockFiles).DebugBlockFiles(), nil)
+
+	// No canonical hash written to DB → CanonicalHash must fall through to snapshot path.
+	tx, err := db.BeginRo(context.Background())
+	require.NoError(t, err)
+	defer tx.Rollback()
+
+	// First call: DB miss → snapshot read → cache populated.
+	hash1, ok, err := blockReader.CanonicalHash(context.Background(), tx, blockNum)
+	require.NoError(t, err)
+	require.True(t, ok)
+	assert.Equal(t, header.Hash(), hash1)
+
+	cached, found := blockReader.canonicalHashCache.Get(blockNum)
+	assert.True(t, found, "canonicalHashCache must be populated after a snapshot read")
+	assert.Equal(t, header.Hash(), cached)
+
+	// Second call: must be served from cache (no snapshot I/O).
+	hash2, ok2, err := blockReader.CanonicalHash(context.Background(), tx, blockNum)
+	require.NoError(t, err)
+	assert.True(t, ok2)
+	assert.Equal(t, header.Hash(), hash2)
+}

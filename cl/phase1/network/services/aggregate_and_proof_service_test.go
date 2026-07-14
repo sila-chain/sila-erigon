@@ -1,0 +1,711 @@
+// Copyright 2024 The Erigon Authors
+// This file is part of Erigon.
+//
+// Erigon is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Lesser General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Erigon is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU Lesser General Public License for more details.
+//
+// You should have received a copy of the GNU Lesser General Public License
+// along with Erigon. If not, see <http://www.gnu.org/licenses/>.
+
+package services
+
+import (
+	"context"
+	"sync"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+	"go.uber.org/mock/gomock"
+
+	"github.com/sila-chain/sila-erigon/cl/antiquary/tests"
+	"github.com/sila-chain/sila-erigon/cl/beacon/synced_data"
+	"github.com/sila-chain/sila-erigon/cl/clparams"
+	"github.com/sila-chain/sila-erigon/cl/cltypes"
+	"github.com/sila-chain/sila-erigon/cl/cltypes/solid"
+	"github.com/sila-chain/sila-erigon/cl/phase1/core/state"
+	"github.com/sila-chain/sila-erigon/cl/phase1/execution_client"
+	"github.com/sila-chain/sila-erigon/cl/phase1/forkchoice"
+	"github.com/sila-chain/sila-erigon/cl/phase1/forkchoice/mock_services"
+	"github.com/sila-chain/sila-erigon/cl/pool"
+	"github.com/sila-chain/sila-erigon/cl/validator/validator_params"
+	"github.com/sila-chain/sila-erigon/common"
+)
+
+func getAggregateAndProofAndState(t *testing.T) (*SignedAggregateAndProofForGossip, *state.CachingBeaconState) {
+	_, _, s := tests.GetBellatrixRandom()
+	br, _ := s.BlockRoot()
+	checkpoint := s.CurrentJustifiedCheckpoint()
+	a := &SignedAggregateAndProofForGossip{
+		SignedAggregateAndProof: &cltypes.SignedAggregateAndProof{
+			Message: &cltypes.AggregateAndProof{
+				AggregatorIndex: 141,
+				// Aggregate: solid.NewAttestionFromParameters([]byte{1, 2}, solid.NewAttestionDataFromParameters(
+				// 	s.Slot(),
+				// 	0,
+				// 	br,
+				// 	checkpoint,
+				// 	checkpoint,
+				// ), common.Bytes96{}),
+				// SelectionProof: common.Bytes96{},
+				Aggregate: &solid.Attestation{
+					AggregationBits: solid.BitlistFromBytes([]byte{1, 2}, 2048),
+					Data: &solid.AttestationData{
+						Slot:            s.Slot(),
+						BeaconBlockRoot: br,
+						Source:          checkpoint,
+						Target:          checkpoint,
+					},
+				},
+			},
+		},
+	}
+
+	a.SignedAggregateAndProof.Message.Aggregate.Data.Target.Epoch = s.Slot() / 32
+	return a, s
+
+}
+
+func setupAggregateAndProofTest(t *testing.T) (AggregateAndProofService, *synced_data.SyncedDataManager, *mock_services.ForkChoiceStorageMock) {
+	ctx, cn := context.WithCancel(context.Background())
+	cn()
+	cfg := &clparams.SilaMainnetBeaconConfig
+	syncedDataManager := synced_data.NewSyncedDataManager(cfg, true)
+	forkchoiceMock := mock_services.NewForkChoiceStorageMock(t)
+	p := pool.OperationsPool{}
+	p.AttestationsPool = pool.NewOperationPool[common.Bytes96, *solid.Attestation](100, "test")
+	verifierCtx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
+	batchSignatureVerifier := NewBatchSignatureVerifier(verifierCtx, nil)
+	go batchSignatureVerifier.Start()
+	blockService := NewAggregateAndProofService(ctx, syncedDataManager, forkchoiceMock, cfg, p, true, batchSignatureVerifier, validator_params.NewValidatorParams())
+	return blockService, syncedDataManager, forkchoiceMock
+}
+
+func TestAggregateAndProofServiceUnsynced(t *testing.T) {
+	ctrl := gomock.NewController(t)
+	defer ctrl.Finish()
+
+	agg, _ := getAggregateAndProofAndState(t)
+
+	aggService, _, _ := setupAggregateAndProofTest(t)
+	require.Error(t, aggService.ProcessMessage(context.Background(), nil, agg))
+}
+
+func TestAggregateAndProofServiceHighSlot(t *testing.T) {
+	ctrl := gomock.NewController(t)
+	defer ctrl.Finish()
+
+	agg, s := getAggregateAndProofAndState(t)
+	agg.SignedAggregateAndProof.Message.Aggregate.Data.Slot = 9998898
+
+	aggService, sd, _ := setupAggregateAndProofTest(t)
+	sd.OnHeadState(s)
+	require.Error(t, aggService.ProcessMessage(context.Background(), nil, agg))
+}
+
+func TestAggregateAndProofServiceBadEpoch(t *testing.T) {
+	ctrl := gomock.NewController(t)
+	defer ctrl.Finish()
+
+	agg, s := getAggregateAndProofAndState(t)
+	agg.SignedAggregateAndProof.Message.Aggregate.Data.Slot = 0
+
+	aggService, sd, _ := setupAggregateAndProofTest(t)
+	sd.OnHeadState(s)
+	require.Error(t, aggService.ProcessMessage(context.Background(), nil, agg))
+}
+
+func TestAggregateAndProofServiceNotAncestor(t *testing.T) {
+	ctrl := gomock.NewController(t)
+	defer ctrl.Finish()
+
+	agg, s := getAggregateAndProofAndState(t)
+
+	aggService, sd, fcu := setupAggregateAndProofTest(t)
+	sd.OnHeadState(s)
+	fcu.FinalizedCheckpointVal = s.FinalizedCheckpoint()
+	require.Error(t, aggService.ProcessMessage(context.Background(), nil, agg))
+}
+
+func TestAggregateAndProofServiceNoHeader(t *testing.T) {
+	ctrl := gomock.NewController(t)
+	defer ctrl.Finish()
+
+	agg, s := getAggregateAndProofAndState(t)
+
+	aggService, sd, fcu := setupAggregateAndProofTest(t)
+	sd.OnHeadState(s)
+	fcu.FinalizedCheckpointVal = s.FinalizedCheckpoint()
+	fcu.Ancestors[s.FinalizedCheckpoint().Epoch*32] = forkchoice.ForkChoiceNode{Root: s.FinalizedCheckpoint().Root}
+	require.Error(t, aggService.ProcessMessage(context.Background(), nil, agg))
+}
+
+func TestAggregateAndProofInvalidEpoch(t *testing.T) {
+	ctrl := gomock.NewController(t)
+	defer ctrl.Finish()
+
+	agg, s := getAggregateAndProofAndState(t)
+
+	aggService, sd, fcu := setupAggregateAndProofTest(t)
+	sd.OnHeadState(s)
+	fcu.FinalizedCheckpointVal = s.FinalizedCheckpoint()
+	fcu.Ancestors[s.FinalizedCheckpoint().Epoch*32] = forkchoice.ForkChoiceNode{Root: s.FinalizedCheckpoint().Root}
+	fcu.Headers[agg.SignedAggregateAndProof.Message.Aggregate.Data.BeaconBlockRoot] = &cltypes.BeaconBlockHeader{}
+	agg.SignedAggregateAndProof.Message.Aggregate.Data.Target.Epoch = 999999
+	require.Error(t, aggService.ProcessMessage(context.Background(), nil, agg))
+}
+
+func TestAggregateAndProofInvalidCommittee(t *testing.T) {
+	ctrl := gomock.NewController(t)
+	defer ctrl.Finish()
+
+	agg, s := getAggregateAndProofAndState(t)
+
+	aggService, sd, fcu := setupAggregateAndProofTest(t)
+	sd.OnHeadState(s)
+	fcu.FinalizedCheckpointVal = s.FinalizedCheckpoint()
+	fcu.Ancestors[s.FinalizedCheckpoint().Epoch*32] = forkchoice.ForkChoiceNode{Root: s.FinalizedCheckpoint().Root}
+	fcu.Headers[agg.SignedAggregateAndProof.Message.Aggregate.Data.BeaconBlockRoot] = &cltypes.BeaconBlockHeader{}
+	agg.SignedAggregateAndProof.Message.AggregatorIndex = 12453224
+	require.Error(t, aggService.ProcessMessage(context.Background(), nil, agg))
+}
+
+func TestAggregateAndProofAllowsNextEpochWhenForkchoiceHasSeenIt(t *testing.T) {
+	ctrl := gomock.NewController(t)
+	defer ctrl.Finish()
+
+	agg, s := getAggregateAndProofAndState(t)
+	nextEpochSlot := s.Slot() + clparams.SilaMainnetBeaconConfig.SlotsPerEpoch
+	nextEpoch := nextEpochSlot / clparams.SilaMainnetBeaconConfig.SlotsPerEpoch
+	agg.SignedAggregateAndProof.Message.Aggregate.Data.Slot = nextEpochSlot
+	agg.SignedAggregateAndProof.Message.Aggregate.Data.Source.Epoch = nextEpoch - 1
+	agg.SignedAggregateAndProof.Message.Aggregate.Data.Target.Epoch = nextEpoch
+
+	aggService, sd, fcu := setupAggregateAndProofTest(t)
+	sd.OnHeadState(s)
+	fcu.HighestSeenVal = nextEpochSlot
+	fcu.FinalizedCheckpointVal = s.FinalizedCheckpoint()
+	fcu.Ancestors[s.FinalizedCheckpoint().Epoch*clparams.SilaMainnetBeaconConfig.SlotsPerEpoch] = forkchoice.ForkChoiceNode{Root: s.FinalizedCheckpoint().Root}
+	fcu.Ancestors[nextEpochSlot] = forkchoice.ForkChoiceNode{Root: agg.SignedAggregateAndProof.Message.Aggregate.Data.Target.Root}
+	fcu.Headers[agg.SignedAggregateAndProof.Message.Aggregate.Data.BeaconBlockRoot] = &cltypes.BeaconBlockHeader{}
+	committee, err := s.GetBeaconCommitee(nextEpochSlot, agg.SignedAggregateAndProof.Message.Aggregate.Data.CommitteeIndex)
+	require.NoError(t, err)
+	require.NotEmpty(t, committee)
+	agg.SignedAggregateAndProof.Message.AggregatorIndex = committee[0]
+
+	err = aggService.ProcessMessage(context.Background(), nil, agg)
+	require.NoError(t, err)
+}
+
+func TestAggregateAndProofRejectsNextEpochBeforeForkchoiceHasSeenIt(t *testing.T) {
+	ctrl := gomock.NewController(t)
+	defer ctrl.Finish()
+
+	agg, s := getAggregateAndProofAndState(t)
+	nextEpochSlot := s.Slot() + clparams.SilaMainnetBeaconConfig.SlotsPerEpoch
+	nextEpoch := nextEpochSlot / clparams.SilaMainnetBeaconConfig.SlotsPerEpoch
+	agg.SignedAggregateAndProof.Message.Aggregate.Data.Slot = nextEpochSlot
+	agg.SignedAggregateAndProof.Message.Aggregate.Data.Source.Epoch = nextEpoch - 1
+	agg.SignedAggregateAndProof.Message.Aggregate.Data.Target.Epoch = nextEpoch
+
+	aggService, sd, fcu := setupAggregateAndProofTest(t)
+	sd.OnHeadState(s)
+	fcu.HighestSeenVal = s.Slot()
+
+	err := aggService.ProcessMessage(context.Background(), nil, agg)
+	require.Error(t, err)
+	require.Contains(t, err.Error(), "epoch outside validation range")
+}
+
+func TestAggregateAndProofRejectsBeyondNextEpochDespiteForkchoiceHavingSeenIt(t *testing.T) {
+	ctrl := gomock.NewController(t)
+	defer ctrl.Finish()
+
+	agg, s := getAggregateAndProofAndState(t)
+	beyondNextEpochSlot := s.Slot() + 2*clparams.SilaMainnetBeaconConfig.SlotsPerEpoch
+	beyondNextEpoch := beyondNextEpochSlot / clparams.SilaMainnetBeaconConfig.SlotsPerEpoch
+	agg.SignedAggregateAndProof.Message.Aggregate.Data.Slot = beyondNextEpochSlot
+	agg.SignedAggregateAndProof.Message.Aggregate.Data.Source.Epoch = beyondNextEpoch - 1
+	agg.SignedAggregateAndProof.Message.Aggregate.Data.Target.Epoch = beyondNextEpoch
+
+	aggService, sd, fcu := setupAggregateAndProofTest(t)
+	sd.OnHeadState(s)
+	fcu.HighestSeenVal = beyondNextEpochSlot
+
+	err := aggService.ProcessMessage(context.Background(), nil, agg)
+	require.Error(t, err)
+	require.Contains(t, err.Error(), "epoch outside validation range")
+}
+
+func TestAggregateAndProofAncestorMissing(t *testing.T) {
+	ctrl := gomock.NewController(t)
+	defer ctrl.Finish()
+
+	agg, s := getAggregateAndProofAndState(t)
+
+	aggService, sd, fcu := setupAggregateAndProofTest(t)
+	sd.OnHeadState(s)
+	fcu.FinalizedCheckpointVal = s.FinalizedCheckpoint()
+	fcu.Ancestors[s.FinalizedCheckpoint().Epoch*32] = forkchoice.ForkChoiceNode{Root: s.FinalizedCheckpoint().Root}
+	fcu.Headers[agg.SignedAggregateAndProof.Message.Aggregate.Data.BeaconBlockRoot] = &cltypes.BeaconBlockHeader{}
+	require.Error(t, aggService.ProcessMessage(context.Background(), nil, agg))
+}
+
+func TestAggregateAndProofSuccess(t *testing.T) {
+	ctrl := gomock.NewController(t)
+	defer ctrl.Finish()
+
+	agg, s := getAggregateAndProofAndState(t)
+
+	aggService, sd, fcu := setupAggregateAndProofTest(t)
+	sd.OnHeadState(s)
+	fcu.FinalizedCheckpointVal = s.FinalizedCheckpoint()
+	fcu.Ancestors[s.FinalizedCheckpoint().Epoch*32] = forkchoice.ForkChoiceNode{Root: s.FinalizedCheckpoint().Root}
+	fcu.Ancestors[agg.SignedAggregateAndProof.Message.Aggregate.Data.Slot] = forkchoice.ForkChoiceNode{Root: agg.SignedAggregateAndProof.Message.Aggregate.Data.Target.Root}
+	fcu.Headers[agg.SignedAggregateAndProof.Message.Aggregate.Data.BeaconBlockRoot] = &cltypes.BeaconBlockHeader{}
+	require.NoError(t, aggService.ProcessMessage(context.Background(), nil, agg))
+}
+
+func TestSyncMapRangeDeadlock(t *testing.T) {
+	var m sync.Map
+	m.Store(1, 1)
+	m.Store(2, 2)
+	m.Store(3, 3)
+
+	m.Range(func(key, value any) bool {
+		m.Store(4, 5)
+		return true
+	})
+}
+
+// getAggregateAndProofAndStateForVersion creates test data for a specific version.
+// For Electra+, it sets up CommitteeBits properly.
+func getAggregateAndProofAndStateForVersion(t *testing.T, version clparams.StateVersion) (*SignedAggregateAndProofForGossip, *state.CachingBeaconState) {
+	_, _, s := tests.GetBellatrixRandom()
+	br, _ := s.BlockRoot()
+	checkpoint := s.CurrentJustifiedCheckpoint()
+
+	a := &SignedAggregateAndProofForGossip{
+		SignedAggregateAndProof: &cltypes.SignedAggregateAndProof{
+			Message: &cltypes.AggregateAndProof{
+				AggregatorIndex: 141,
+				Aggregate: &solid.Attestation{
+					AggregationBits: solid.BitlistFromBytes([]byte{1, 2}, 2048),
+					Data: &solid.AttestationData{
+						Slot:            s.Slot(),
+						BeaconBlockRoot: br,
+						Source:          checkpoint,
+						Target:          checkpoint,
+					},
+				},
+			},
+		},
+	}
+
+	// For Electra+, set up CommitteeBits with exactly one bit set
+	if version >= clparams.ElectraVersion {
+		committeeBits := solid.NewBitVector(64)
+		committeeBits.SetBitAt(0, true) // Set committee index 0
+		a.SignedAggregateAndProof.Message.Aggregate.CommitteeBits = committeeBits
+	}
+
+	a.SignedAggregateAndProof.Message.Aggregate.Data.Target.Epoch = s.Slot() / 32
+	return a, s
+}
+
+// setupAggregateAndProofTestWithConfig creates a test setup with custom config
+func setupAggregateAndProofTestWithConfig(t *testing.T, cfg *clparams.BeaconChainConfig) (AggregateAndProofService, *synced_data.SyncedDataManager, *mock_services.ForkChoiceStorageMock) {
+	ctx, cn := context.WithCancel(context.Background())
+	cn()
+	syncedDataManager := synced_data.NewSyncedDataManager(cfg, true)
+	forkchoiceMock := mock_services.NewForkChoiceStorageMock(t)
+	p := pool.OperationsPool{}
+	p.AttestationsPool = pool.NewOperationPool[common.Bytes96, *solid.Attestation](100, "test")
+	verifierCtx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
+	batchSignatureVerifier := NewBatchSignatureVerifier(verifierCtx, nil)
+	go batchSignatureVerifier.Start()
+	blockService := NewAggregateAndProofService(ctx, syncedDataManager, forkchoiceMock, cfg, p, true, batchSignatureVerifier, validator_params.NewValidatorParams())
+	return blockService, syncedDataManager, forkchoiceMock
+}
+
+// TestAggregateAndProofGloasRejectIndexGte2 tests that GLOAS rejects aggregate.data.index >= 2
+func TestAggregateAndProofGloasRejectIndexGte2(t *testing.T) {
+	ctrl := gomock.NewController(t)
+	defer ctrl.Finish()
+
+	// Create a config with all forks at epoch 0 so any slot is GLOAS
+	cfg := clparams.SilaMainnetBeaconConfig
+	cfg.AltairForkEpoch = 0
+	cfg.BellatrixForkEpoch = 0
+	cfg.CapellaForkEpoch = 0
+	cfg.SilaDenebForkEpoch = 0
+	cfg.ElectraForkEpoch = 0
+	cfg.SilaFuluForkEpoch = 0
+	cfg.GloasForkEpoch = 0
+
+	agg, s := getAggregateAndProofAndStateForVersion(t, clparams.GloasVersion)
+
+	// Set CommitteeIndex to 2 (invalid for GLOAS, must be < 2)
+	agg.SignedAggregateAndProof.Message.Aggregate.Data.CommitteeIndex = 2
+
+	aggService, sd, _ := setupAggregateAndProofTestWithConfig(t, &cfg)
+	sd.OnHeadState(s)
+
+	err := aggService.ProcessMessage(context.Background(), nil, agg)
+	require.Error(t, err)
+	require.Contains(t, err.Error(), "must be < 2")
+}
+
+// TestAggregateAndProofGloasRejectIndexNot0WhenSlotsMatch tests that GLOAS rejects
+// aggregate.data.index != 0 when block.slot == aggregate.data.slot
+// Per spec: [REJECT] aggregate.data.index == 0 if block.slot == aggregate.data.slot
+// This means: when same slot, index MUST be 0
+func TestAggregateAndProofGloasRejectIndexNot0WhenSlotsMatch(t *testing.T) {
+	ctrl := gomock.NewController(t)
+	defer ctrl.Finish()
+
+	// Create a config with all forks at epoch 0
+	cfg := clparams.SilaMainnetBeaconConfig
+	cfg.AltairForkEpoch = 0
+	cfg.BellatrixForkEpoch = 0
+	cfg.CapellaForkEpoch = 0
+	cfg.SilaDenebForkEpoch = 0
+	cfg.ElectraForkEpoch = 0
+	cfg.SilaFuluForkEpoch = 0
+	cfg.GloasForkEpoch = 0
+
+	agg, s := getAggregateAndProofAndStateForVersion(t, clparams.GloasVersion)
+
+	// Set CommitteeIndex to 1 (will be rejected if slots match, must be 0)
+	agg.SignedAggregateAndProof.Message.Aggregate.Data.CommitteeIndex = 1
+
+	aggService, sd, fcu := setupAggregateAndProofTestWithConfig(t, &cfg)
+	sd.OnHeadState(s)
+	fcu.FinalizedCheckpointVal = s.FinalizedCheckpoint()
+	fcu.Ancestors[s.FinalizedCheckpoint().Epoch*32] = forkchoice.ForkChoiceNode{Root: s.FinalizedCheckpoint().Root}
+
+	// Set the block header with same slot as aggregate.data.slot
+	blockSlot := agg.SignedAggregateAndProof.Message.Aggregate.Data.Slot
+	fcu.Headers[agg.SignedAggregateAndProof.Message.Aggregate.Data.BeaconBlockRoot] = &cltypes.BeaconBlockHeader{
+		Slot: blockSlot, // Same slot as aggregate
+	}
+
+	err := aggService.ProcessMessage(context.Background(), nil, agg)
+	require.Error(t, err)
+	require.Contains(t, err.Error(), "must be 0 when block.slot == aggregate.data.slot")
+}
+
+// TestAggregateAndProofGloasAllowIndex0WhenSlotsDiffer tests that GLOAS allows
+// aggregate.data.index == 0 when block.slot != aggregate.data.slot
+func TestAggregateAndProofGloasAllowIndex0WhenSlotsDiffer(t *testing.T) {
+	ctrl := gomock.NewController(t)
+	defer ctrl.Finish()
+
+	// Create a config with all forks at epoch 0
+	cfg := clparams.SilaMainnetBeaconConfig
+	cfg.AltairForkEpoch = 0
+	cfg.BellatrixForkEpoch = 0
+	cfg.CapellaForkEpoch = 0
+	cfg.SilaDenebForkEpoch = 0
+	cfg.ElectraForkEpoch = 0
+	cfg.SilaFuluForkEpoch = 0
+	cfg.GloasForkEpoch = 0
+
+	agg, s := getAggregateAndProofAndStateForVersion(t, clparams.GloasVersion)
+
+	// Set CommitteeIndex to 0 (allowed when slots differ - signals payload not present)
+	agg.SignedAggregateAndProof.Message.Aggregate.Data.CommitteeIndex = 0
+
+	aggService, sd, fcu := setupAggregateAndProofTestWithConfig(t, &cfg)
+	sd.OnHeadState(s)
+	fcu.FinalizedCheckpointVal = s.FinalizedCheckpoint()
+	fcu.Ancestors[s.FinalizedCheckpoint().Epoch*32] = forkchoice.ForkChoiceNode{Root: s.FinalizedCheckpoint().Root}
+	fcu.Ancestors[agg.SignedAggregateAndProof.Message.Aggregate.Data.Slot] = forkchoice.ForkChoiceNode{Root: agg.SignedAggregateAndProof.Message.Aggregate.Data.Target.Root}
+
+	// Set the block header with DIFFERENT slot than aggregate.data.slot
+	blockSlot := agg.SignedAggregateAndProof.Message.Aggregate.Data.Slot - 1
+	fcu.Headers[agg.SignedAggregateAndProof.Message.Aggregate.Data.BeaconBlockRoot] = &cltypes.BeaconBlockHeader{
+		Slot: blockSlot, // Different slot from aggregate
+	}
+
+	// Should pass (index=0 is allowed when slots differ)
+	err := aggService.ProcessMessage(context.Background(), nil, agg)
+	require.NoError(t, err)
+}
+
+// TestAggregateAndProofGloasAllowIndex1WhenSlotsDiffer tests that GLOAS allows
+// aggregate.data.index == 1 when block.slot != aggregate.data.slot AND envelope exists
+func TestAggregateAndProofGloasAllowIndex1WhenSlotsDiffer(t *testing.T) {
+	ctrl := gomock.NewController(t)
+	defer ctrl.Finish()
+
+	// Create a config with all forks at epoch 0
+	cfg := clparams.SilaMainnetBeaconConfig
+	cfg.AltairForkEpoch = 0
+	cfg.BellatrixForkEpoch = 0
+	cfg.CapellaForkEpoch = 0
+	cfg.SilaDenebForkEpoch = 0
+	cfg.ElectraForkEpoch = 0
+	cfg.SilaFuluForkEpoch = 0
+	cfg.GloasForkEpoch = 0
+
+	agg, s := getAggregateAndProofAndStateForVersion(t, clparams.GloasVersion)
+
+	// Set CommitteeIndex to 1 (allowed when slots differ - signals payload present)
+	agg.SignedAggregateAndProof.Message.Aggregate.Data.CommitteeIndex = 1
+
+	aggService, sd, fcu := setupAggregateAndProofTestWithConfig(t, &cfg)
+	sd.OnHeadState(s)
+	fcu.FinalizedCheckpointVal = s.FinalizedCheckpoint()
+	fcu.Ancestors[s.FinalizedCheckpoint().Epoch*32] = forkchoice.ForkChoiceNode{Root: s.FinalizedCheckpoint().Root}
+	fcu.Ancestors[agg.SignedAggregateAndProof.Message.Aggregate.Data.Slot] = forkchoice.ForkChoiceNode{Root: agg.SignedAggregateAndProof.Message.Aggregate.Data.Target.Root}
+
+	// Set the block header with DIFFERENT slot than aggregate.data.slot
+	blockSlot := agg.SignedAggregateAndProof.Message.Aggregate.Data.Slot - 1
+	blockRoot := agg.SignedAggregateAndProof.Message.Aggregate.Data.BeaconBlockRoot
+	fcu.Headers[blockRoot] = &cltypes.BeaconBlockHeader{
+		Slot: blockSlot, // Different slot from aggregate
+	}
+
+	// Set envelope as seen/validated (required for index=1)
+	fcu.Envelopes[blockRoot] = &cltypes.SignedExecutionPayloadEnvelope{}
+	fcu.VerifiedPayloads = map[common.Hash]bool{blockRoot: true}
+
+	// Should pass (index=1 is allowed when slots differ and envelope exists)
+	err := aggService.ProcessMessage(context.Background(), nil, agg)
+	require.NoError(t, err)
+}
+
+// TestAggregateAndProofGloasAllowIndex0WhenSlotsMatch tests that GLOAS allows
+// aggregate.data.index == 0 when block.slot == aggregate.data.slot
+// Per spec: [REJECT] aggregate.data.index == 0 if block.slot == aggregate.data.slot
+// This means: when same slot, index MUST be 0 (index=0 is allowed/required)
+func TestAggregateAndProofGloasAllowIndex0WhenSlotsMatch(t *testing.T) {
+	ctrl := gomock.NewController(t)
+	defer ctrl.Finish()
+
+	// Create a config with all forks at epoch 0
+	cfg := clparams.SilaMainnetBeaconConfig
+	cfg.AltairForkEpoch = 0
+	cfg.BellatrixForkEpoch = 0
+	cfg.CapellaForkEpoch = 0
+	cfg.SilaDenebForkEpoch = 0
+	cfg.ElectraForkEpoch = 0
+	cfg.SilaFuluForkEpoch = 0
+	cfg.GloasForkEpoch = 0
+
+	agg, s := getAggregateAndProofAndStateForVersion(t, clparams.GloasVersion)
+
+	// Set aggregate.data.CommitteeIndex to 0 (required when slots match)
+	agg.SignedAggregateAndProof.Message.Aggregate.Data.CommitteeIndex = 0
+
+	aggService, sd, fcu := setupAggregateAndProofTestWithConfig(t, &cfg)
+	sd.OnHeadState(s)
+	fcu.FinalizedCheckpointVal = s.FinalizedCheckpoint()
+	fcu.Ancestors[s.FinalizedCheckpoint().Epoch*32] = forkchoice.ForkChoiceNode{Root: s.FinalizedCheckpoint().Root}
+	fcu.Ancestors[agg.SignedAggregateAndProof.Message.Aggregate.Data.Slot] = forkchoice.ForkChoiceNode{Root: agg.SignedAggregateAndProof.Message.Aggregate.Data.Target.Root}
+
+	// Set the block header with SAME slot as aggregate.data.slot
+	blockSlot := agg.SignedAggregateAndProof.Message.Aggregate.Data.Slot
+	fcu.Headers[agg.SignedAggregateAndProof.Message.Aggregate.Data.BeaconBlockRoot] = &cltypes.BeaconBlockHeader{
+		Slot: blockSlot,
+	}
+
+	// Should pass (index=0 is required when slots match)
+	err := aggService.ProcessMessage(context.Background(), nil, agg)
+	require.NoError(t, err)
+}
+
+// TestAggregateAndProofGloasIgnoreIndex1NoEnvelope tests that GLOAS ignores
+// aggregate.data.index == 1 when the execution payload has not been verified.
+func TestAggregateAndProofGloasIgnoreIndex1NoEnvelope(t *testing.T) {
+	ctrl := gomock.NewController(t)
+	defer ctrl.Finish()
+
+	// Create a config with all forks at epoch 0
+	cfg := clparams.SilaMainnetBeaconConfig
+	cfg.AltairForkEpoch = 0
+	cfg.BellatrixForkEpoch = 0
+	cfg.CapellaForkEpoch = 0
+	cfg.SilaDenebForkEpoch = 0
+	cfg.ElectraForkEpoch = 0
+	cfg.SilaFuluForkEpoch = 0
+	cfg.GloasForkEpoch = 0
+
+	agg, s := getAggregateAndProofAndStateForVersion(t, clparams.GloasVersion)
+
+	// Set CommitteeIndex to 1 (payload present attestation)
+	agg.SignedAggregateAndProof.Message.Aggregate.Data.CommitteeIndex = 1
+
+	aggService, sd, fcu := setupAggregateAndProofTestWithConfig(t, &cfg)
+	sd.OnHeadState(s)
+	fcu.FinalizedCheckpointVal = s.FinalizedCheckpoint()
+	fcu.Ancestors[s.FinalizedCheckpoint().Epoch*32] = forkchoice.ForkChoiceNode{Root: s.FinalizedCheckpoint().Root}
+
+	// Set the block header with DIFFERENT slot than aggregate.data.slot
+	blockSlot := agg.SignedAggregateAndProof.Message.Aggregate.Data.Slot - 1
+	fcu.Headers[agg.SignedAggregateAndProof.Message.Aggregate.Data.BeaconBlockRoot] = &cltypes.BeaconBlockHeader{
+		Slot: blockSlot,
+	}
+
+	// Do NOT set envelope — simulate payload not yet seen
+	// fcu.Envelopes is empty
+
+	err := aggService.ProcessMessage(context.Background(), nil, agg)
+	require.Error(t, err)
+	require.ErrorIs(t, err, ErrIgnore)
+	require.Contains(t, err.Error(), "execution payload not verified")
+}
+
+func TestAggregateAndProofGloasIgnoreIndex1EnvelopeNotVerified(t *testing.T) {
+	ctrl := gomock.NewController(t)
+	defer ctrl.Finish()
+
+	cfg := clparams.SilaMainnetBeaconConfig
+	cfg.AltairForkEpoch = 0
+	cfg.BellatrixForkEpoch = 0
+	cfg.CapellaForkEpoch = 0
+	cfg.SilaDenebForkEpoch = 0
+	cfg.ElectraForkEpoch = 0
+	cfg.SilaFuluForkEpoch = 0
+	cfg.GloasForkEpoch = 0
+
+	agg, s := getAggregateAndProofAndStateForVersion(t, clparams.GloasVersion)
+	agg.SignedAggregateAndProof.Message.Aggregate.Data.CommitteeIndex = 1
+	blockRoot := agg.SignedAggregateAndProof.Message.Aggregate.Data.BeaconBlockRoot
+
+	aggService, sd, fcu := setupAggregateAndProofTestWithConfig(t, &cfg)
+	sd.OnHeadState(s)
+	fcu.FinalizedCheckpointVal = s.FinalizedCheckpoint()
+	fcu.Ancestors[s.FinalizedCheckpoint().Epoch*32] = forkchoice.ForkChoiceNode{Root: s.FinalizedCheckpoint().Root}
+	fcu.Headers[blockRoot] = &cltypes.BeaconBlockHeader{
+		Slot: agg.SignedAggregateAndProof.Message.Aggregate.Data.Slot - 1,
+	}
+	fcu.Envelopes[blockRoot] = &cltypes.SignedExecutionPayloadEnvelope{
+		Message: &cltypes.ExecutionPayloadEnvelope{
+			BeaconBlockRoot: blockRoot,
+			Payload:         &cltypes.Sil1Block{BlockHash: common.HexToHash("0x1234")},
+		},
+	}
+	fcu.VerifiedPayloads = map[common.Hash]bool{blockRoot: false}
+	fcu.ExecutionPayloadStatusMap[common.HexToHash("0x1234")] = execution_client.PayloadStatusInvalidated
+
+	err := aggService.ProcessMessage(context.Background(), nil, agg)
+	require.Error(t, err)
+	require.ErrorIs(t, err, ErrIgnore)
+	require.Contains(t, err.Error(), "execution payload not verified")
+}
+
+func TestAggregateAndProofGloasRejectIndex1InvalidPayload(t *testing.T) {
+	ctrl := gomock.NewController(t)
+	defer ctrl.Finish()
+
+	cfg := clparams.SilaMainnetBeaconConfig
+	cfg.AltairForkEpoch = 0
+	cfg.BellatrixForkEpoch = 0
+	cfg.CapellaForkEpoch = 0
+	cfg.SilaDenebForkEpoch = 0
+	cfg.ElectraForkEpoch = 0
+	cfg.SilaFuluForkEpoch = 0
+	cfg.GloasForkEpoch = 0
+
+	agg, s := getAggregateAndProofAndStateForVersion(t, clparams.GloasVersion)
+	agg.SignedAggregateAndProof.Message.Aggregate.Data.CommitteeIndex = 1
+	blockRoot := agg.SignedAggregateAndProof.Message.Aggregate.Data.BeaconBlockRoot
+	execHash := common.HexToHash("0x1234")
+
+	aggService, sd, fcu := setupAggregateAndProofTestWithConfig(t, &cfg)
+	sd.OnHeadState(s)
+	fcu.FinalizedCheckpointVal = s.FinalizedCheckpoint()
+	fcu.Ancestors[s.FinalizedCheckpoint().Epoch*32] = forkchoice.ForkChoiceNode{Root: s.FinalizedCheckpoint().Root}
+	fcu.Headers[blockRoot] = &cltypes.BeaconBlockHeader{
+		Slot: agg.SignedAggregateAndProof.Message.Aggregate.Data.Slot - 1,
+	}
+	fcu.Envelopes[blockRoot] = &cltypes.SignedExecutionPayloadEnvelope{
+		Message: &cltypes.ExecutionPayloadEnvelope{
+			BeaconBlockRoot: blockRoot,
+			Payload:         &cltypes.Sil1Block{BlockHash: execHash},
+		},
+	}
+	fcu.VerifiedPayloads = map[common.Hash]bool{blockRoot: false}
+	fcu.PayloadStatusByRootMap[blockRoot] = execution_client.PayloadStatusInvalidated
+
+	err := aggService.ProcessMessage(context.Background(), nil, agg)
+	require.Error(t, err)
+	require.NotErrorIs(t, err, ErrIgnore)
+	require.Contains(t, err.Error(), "execution payload is invalid")
+}
+
+// TestAggregateAndProofGloasIndex0NoEnvelopeOk tests that GLOAS does NOT require
+// an envelope when index=0 (beacon block attestation, not payload attestation).
+func TestAggregateAndProofGloasIndex0NoEnvelopeOk(t *testing.T) {
+	ctrl := gomock.NewController(t)
+	defer ctrl.Finish()
+
+	// Create a config with all forks at epoch 0
+	cfg := clparams.SilaMainnetBeaconConfig
+	cfg.AltairForkEpoch = 0
+	cfg.BellatrixForkEpoch = 0
+	cfg.CapellaForkEpoch = 0
+	cfg.SilaDenebForkEpoch = 0
+	cfg.ElectraForkEpoch = 0
+	cfg.SilaFuluForkEpoch = 0
+	cfg.GloasForkEpoch = 0
+
+	agg, s := getAggregateAndProofAndStateForVersion(t, clparams.GloasVersion)
+
+	// Set CommitteeIndex to 0 (beacon block attestation — no envelope required)
+	agg.SignedAggregateAndProof.Message.Aggregate.Data.CommitteeIndex = 0
+
+	aggService, sd, fcu := setupAggregateAndProofTestWithConfig(t, &cfg)
+	sd.OnHeadState(s)
+	fcu.FinalizedCheckpointVal = s.FinalizedCheckpoint()
+	fcu.Ancestors[s.FinalizedCheckpoint().Epoch*32] = forkchoice.ForkChoiceNode{Root: s.FinalizedCheckpoint().Root}
+	fcu.Ancestors[agg.SignedAggregateAndProof.Message.Aggregate.Data.Slot] = forkchoice.ForkChoiceNode{Root: agg.SignedAggregateAndProof.Message.Aggregate.Data.Target.Root}
+
+	// Set the block header with DIFFERENT slot than aggregate.data.slot
+	blockSlot := agg.SignedAggregateAndProof.Message.Aggregate.Data.Slot - 1
+	fcu.Headers[agg.SignedAggregateAndProof.Message.Aggregate.Data.BeaconBlockRoot] = &cltypes.BeaconBlockHeader{
+		Slot: blockSlot,
+	}
+
+	// No envelope set — should still pass for index=0
+	err := aggService.ProcessMessage(context.Background(), nil, agg)
+	require.NoError(t, err)
+}
+
+// TestAggregateAndProofElectraRejectIndexNot0 tests that Electra/SilaFulu still rejects index != 0
+func TestAggregateAndProofElectraRejectIndexNot0(t *testing.T) {
+	ctrl := gomock.NewController(t)
+	defer ctrl.Finish()
+
+	// Create a config with Electra fork but GLOAS far in the future
+	cfg := clparams.SilaMainnetBeaconConfig
+	cfg.AltairForkEpoch = 0
+	cfg.BellatrixForkEpoch = 0
+	cfg.CapellaForkEpoch = 0
+	cfg.SilaDenebForkEpoch = 0
+	cfg.ElectraForkEpoch = 0
+	cfg.SilaFuluForkEpoch = 0
+	cfg.GloasForkEpoch = 999999 // Far in the future, so we stay in SilaFulu
+
+	agg, s := getAggregateAndProofAndStateForVersion(t, clparams.ElectraVersion)
+
+	// Set CommitteeIndex to 1 (invalid for Electra/SilaFulu, must be 0)
+	agg.SignedAggregateAndProof.Message.Aggregate.Data.CommitteeIndex = 1
+
+	aggService, sd, _ := setupAggregateAndProofTestWithConfig(t, &cfg)
+	sd.OnHeadState(s)
+
+	err := aggService.ProcessMessage(context.Background(), nil, agg)
+	require.Error(t, err)
+	require.Contains(t, err.Error(), "invalid committee_index in aggregate and proof")
+}

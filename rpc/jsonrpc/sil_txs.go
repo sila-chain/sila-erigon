@@ -1,0 +1,370 @@
+// Copyright 2024 The Erigon Authors
+// This file is part of Erigon.
+//
+// Erigon is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Lesser General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Erigon is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU Lesser General Public License for more details.
+//
+// You should have received a copy of the GNU Lesser General Public License
+// along with Erigon. If not, see <http://www.gnu.org/licenses/>.
+
+package jsonrpc
+
+import (
+	"bytes"
+	"context"
+	"errors"
+
+	"github.com/holiman/uint256"
+
+	"github.com/sila-chain/sila-erigon/common"
+	"github.com/sila-chain/sila-erigon/common/hexutil"
+	"github.com/sila-chain/sila-erigon/db/rawdb"
+	"github.com/sila-chain/sila-erigon/execution/types"
+	"github.com/sila-chain/sila-erigon/node/gointerfaces"
+	"github.com/sila-chain/sila-erigon/node/gointerfaces/txpoolproto"
+	"github.com/sila-chain/sila-erigon/node/gointerfaces/typesproto"
+	bortypes "github.com/sila-chain/sila-erigon/polygon/bor/types"
+	"github.com/sila-chain/sila-erigon/rpc"
+	"github.com/sila-chain/sila-erigon/rpc/silapi"
+	"github.com/sila-chain/sila-erigon/rpc/rpchelper"
+)
+
+// GetTransactionByHash implements sil_getTransactionByHash. Returns information about a transaction given the transaction's hash.
+func (api *APIImpl) GetTransactionByHash(ctx context.Context, txnHash common.Hash) (*silapi.RPCTransaction, error) {
+	tx, err := api.db.BeginTemporalRo(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
+	chainConfig, err := api.chainConfig(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
+
+	// https://www.quicknode.com/docs/sila/sil_getTransactionByHash
+	blockNum, txNum, isBorStateSyncTx, ok, err := api.txnLookupWithBorFallback(ctx, tx, txnHash, chainConfig)
+	if err != nil {
+		return nil, err
+	}
+	if ok {
+		err = api.BaseAPI.checkPruneBlocks(ctx, tx, blockNum)
+		if err != nil {
+			return nil, err
+		}
+
+		overlayTx := api.filters.WithOverlay(tx)
+		txnIndex, err := api.txnIndexInBlock(ctx, overlayTx, blockNum, txNum, isBorStateSyncTx)
+		if err != nil {
+			return nil, err
+		}
+
+		header, err := api._blockReader.HeaderByNumber(ctx, overlayTx, blockNum)
+		if err != nil {
+			return nil, err
+		}
+		if header == nil {
+			return nil, nil
+		}
+
+		blockHash := header.Hash()
+		blockTime := header.Time
+
+		// Add GasPrice for the DynamicFeeTransaction
+		var baseFee *uint256.Int
+		if chainConfig.IsLondon(blockNum) && blockHash != (common.Hash{}) {
+			baseFee = header.BaseFee
+		}
+
+		// if no transaction was found then we return nil
+		if isBorStateSyncTx {
+			borTx := bortypes.NewBorTransaction()
+			_, txCount, err := api._blockReader.Body(ctx, tx, blockHash, blockNum)
+			if err != nil {
+				return nil, err
+			}
+			return silapi.NewRPCBorTransaction(borTx, txnHash, blockHash, blockNum, uint64(txCount), chainConfig.ChainID), nil
+		}
+
+		txn, err := api._txnReader.TxnByIdxInBlock(ctx, tx, blockNum, txnIndex)
+		if err != nil {
+			return nil, err
+		}
+
+		return silapi.NewRPCTransaction(txn, blockHash, blockTime, blockNum, uint64(txnIndex), baseFee), nil
+	}
+
+	curHeader := rawdb.ReadCurrentHeader(api.filters.WithOverlay(tx))
+	if curHeader == nil {
+		return nil, nil
+	}
+
+	// No finalized transaction, try to retrieve it from the pool
+	reply, err := api.txPool.Transactions(ctx, &txpoolproto.TransactionsRequest{Hashes: []*typesproto.H256{gointerfaces.ConvertHashToH256(txnHash)}})
+	if err != nil {
+		return nil, err
+	}
+	if len(reply.RlpTxs[0]) > 0 {
+		txn, err := types.DecodeWrappedTransaction(reply.RlpTxs[0])
+		if err != nil {
+			return nil, err
+		}
+
+		// if no transaction was found in the txpool then we return nil and an error warning that we didn't find the transaction by the hash
+		if txn == nil {
+			return nil, nil
+		}
+
+		return newRPCPendingTransaction(txn, curHeader, chainConfig), nil
+	}
+
+	// Transaction unknown, return as such
+	return nil, nil
+}
+
+// GetRawTransactionByHash returns the bytes of the transaction for the given hash.
+func (api *APIImpl) GetRawTransactionByHash(ctx context.Context, hash common.Hash) (hexutil.Bytes, error) {
+	tx, err := api.db.BeginTemporalRo(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
+
+	// https://www.quicknode.com/docs/sila/sil_getTransactionByHash
+	blockNum, txNum, ok, err := api.txnLookup(ctx, tx, hash)
+	if err != nil {
+		return nil, err
+	}
+	if !ok {
+		return nil, nil
+	}
+
+	err = api.BaseAPI.checkPruneBlocks(ctx, tx, blockNum)
+	if err != nil {
+		return nil, err
+	}
+
+	txnIndex, err := api.txnIndexInBlock(ctx, tx, blockNum, txNum, false)
+	if err != nil {
+		return nil, err
+	}
+	txn, err := api._txnReader.TxnByIdxInBlock(ctx, tx, blockNum, txnIndex)
+	if err != nil {
+		return nil, err
+	}
+
+	if txn != nil {
+		var buf bytes.Buffer
+		err = txn.MarshalBinary(&buf)
+		return buf.Bytes(), err
+	}
+
+	// No finalized transaction, try to retrieve it from the pool
+	reply, err := api.txPool.Transactions(ctx, &txpoolproto.TransactionsRequest{Hashes: []*typesproto.H256{gointerfaces.ConvertHashToH256(hash)}})
+	if err != nil {
+		return nil, err
+	}
+	if len(reply.RlpTxs[0]) > 0 {
+		return reply.RlpTxs[0], nil
+	}
+	return nil, nil
+}
+
+// GetTransactionByBlockHashAndIndex implements sil_getTransactionByBlockHashAndIndex. Returns information about a transaction given the block's hash and a transaction index.
+func (api *APIImpl) GetTransactionByBlockHashAndIndex(ctx context.Context, blockHash common.Hash, txIndex hexutil.Uint64) (*silapi.RPCTransaction, error) {
+	tx, err := api.db.BeginTemporalRo(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
+	chainConfig, err := api.chainConfig(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
+
+	blockNum, _, _, err := rpchelper.GetBlockNumber(ctx, rpc.BlockNumberOrHashWithHash(blockHash, true), tx, api._blockReader, api.filters)
+	if err != nil {
+		return nil, nil
+	}
+
+	err = api.BaseAPI.checkPruneBlocks(ctx, tx, blockNum)
+	if err != nil {
+		return nil, err
+	}
+
+	// https://www.quicknode.com/docs/sila/sil_getTransactionByBlockHashAndIndex
+	block, err := api.blockByHashWithSenders(ctx, tx, blockHash)
+	if err != nil {
+		return nil, err
+	}
+	if block == nil {
+		return nil, nil // not error, see https://github.com/sila-chain/sila-erigon/issues/1645
+	}
+
+	txs := block.Transactions()
+	idx := uint64(txIndex)
+	n := uint64(len(txs))
+	if idx > n {
+		return nil, nil // not error
+	} else if idx == n {
+		borTx, borTxHash, err := api.lookupBorTx(ctx, chainConfig, block.NumberU64(), block.Hash())
+		if err != nil {
+			return nil, err
+		}
+		if borTx == nil {
+			return nil, nil // not error
+		}
+		return silapi.NewRPCBorTransaction(borTx, borTxHash, block.Hash(), block.NumberU64(), idx, chainConfig.ChainID), nil
+	}
+
+	return silapi.NewRPCTransaction(txs[txIndex], block.Hash(), block.Time(), block.NumberU64(), idx, block.BaseFee()), nil
+}
+
+// GetRawTransactionByBlockHashAndIndex returns the bytes of the transaction for the given block hash and index.
+func (api *APIImpl) GetRawTransactionByBlockHashAndIndex(ctx context.Context, blockHash common.Hash, index hexutil.Uint) (hexutil.Bytes, error) {
+	tx, err := api.db.BeginTemporalRo(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
+
+	blockNum, _, _, err := rpchelper.GetBlockNumber(ctx, rpc.BlockNumberOrHashWithHash(blockHash, true), tx, api._blockReader, api.filters)
+	if err != nil {
+		return nil, nil
+	}
+
+	err = api.BaseAPI.checkPruneBlocks(ctx, tx, blockNum)
+	if err != nil {
+		return nil, err
+	}
+
+	block, err := api.blockByHashWithSenders(ctx, tx, blockHash)
+	if err != nil {
+		return nil, err
+	}
+	if block == nil {
+		return nil, nil // not error, see https://github.com/sila-chain/sila-erigon/issues/1645
+	}
+
+	return newRPCRawTransactionFromBlockIndex(block, uint64(index))
+}
+
+// GetTransactionByBlockNumberAndIndex implements sil_getTransactionByBlockNumberAndIndex. Returns information about a transaction given a block number and transaction index.
+func (api *APIImpl) GetTransactionByBlockNumberAndIndex(ctx context.Context, blockNr rpc.BlockNumber, txIndex hexutil.Uint) (*silapi.RPCTransaction, error) {
+	tx, err := api.db.BeginTemporalRo(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
+	chainConfig, err := api.chainConfig(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
+
+	if blockNr == rpc.PendingBlockNumber {
+		b, err := api.blockByNumber(ctx, blockNr, tx)
+		if err != nil {
+			return nil, err
+		}
+		if b == nil {
+			return nil, errors.New("pending block is not available")
+		}
+		txs := b.Transactions()
+		if uint64(txIndex) >= uint64(len(txs)) {
+			return nil, nil
+		}
+		return silapi.NewRPCTransaction(txs[txIndex], common.Hash{}, b.Time(), 0, uint64(txIndex), b.BaseFee()), nil
+	}
+
+	// https://www.quicknode.com/docs/sila/sil_getTransactionByBlockNumberAndIndex
+	blockNum, hash, _, err := rpchelper.GetBlockNumber(ctx, rpc.BlockNumberOrHashWithNumber(blockNr), tx, api._blockReader, api.filters)
+	if err != nil {
+		if errors.As(err, &rpc.BlockNotFoundErr{}) {
+			return nil, nil // not error, see https://github.com/sila-chain/sila-erigon/issues/1645
+		}
+		return nil, err
+	}
+
+	err = api.BaseAPI.checkPruneBlocks(ctx, tx, blockNum)
+	if err != nil {
+		return nil, err
+	}
+
+	block, err := api.blockWithSenders(ctx, tx, hash, blockNum)
+	if err != nil {
+		return nil, err
+	}
+	if block == nil {
+		return nil, nil // not error, see https://github.com/sila-chain/sila-erigon/issues/1645
+	}
+
+	txs := block.Transactions()
+	idx := uint64(txIndex)
+	n := uint64(len(txs))
+	if idx > n {
+		return nil, nil // not error
+	} else if idx == n {
+		borTx, borTxHash, err := api.lookupBorTx(ctx, chainConfig, blockNum, hash)
+		if err != nil {
+			return nil, err
+		}
+		if borTx == nil {
+			return nil, nil
+		}
+		return silapi.NewRPCBorTransaction(borTx, borTxHash, hash, blockNum, idx, chainConfig.ChainID), nil
+	}
+
+	return silapi.NewRPCTransaction(txs[txIndex], hash, block.Time(), blockNum, idx, block.BaseFee()), nil
+}
+
+// GetRawTransactionByBlockNumberAndIndex returns the bytes of the transaction for the given block number and index.
+func (api *APIImpl) GetRawTransactionByBlockNumberAndIndex(ctx context.Context, blockNr rpc.BlockNumber, index hexutil.Uint) (hexutil.Bytes, error) {
+	tx, err := api.db.BeginTemporalRo(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
+
+	if blockNr == rpc.PendingBlockNumber {
+		b, err := api.blockByNumber(ctx, blockNr, tx)
+		if err != nil {
+			return nil, err
+		}
+		if b == nil {
+			return nil, errors.New("pending block is not available")
+		}
+		return newRPCRawTransactionFromBlockIndex(b, uint64(index))
+	}
+
+	blockNum, _, _, err := rpchelper.GetBlockNumber(ctx, rpc.BlockNumberOrHashWithNumber(blockNr), tx, api._blockReader, api.filters)
+	if err != nil {
+		if errors.As(err, &rpc.BlockNotFoundErr{}) {
+			return nil, nil // not error, see https://github.com/sila-chain/sila-erigon/issues/1645
+		}
+		return nil, err
+	}
+
+	err = api.BaseAPI.checkPruneBlocks(ctx, tx, blockNum)
+	if err != nil {
+		return nil, err
+	}
+
+	block, err := api.blockByNumberWithSenders(ctx, tx, blockNum)
+	if err != nil {
+		if errors.As(err, &rpc.BlockNotFoundErr{}) {
+			return nil, nil // not error, see https://github.com/sila-chain/sila-erigon/issues/1645
+		}
+		return nil, err
+	}
+	if block == nil {
+		return nil, nil // not error, see https://github.com/sila-chain/sila-erigon/issues/1645
+	}
+
+	return newRPCRawTransactionFromBlockIndex(block, uint64(index))
+}

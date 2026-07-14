@@ -1,0 +1,490 @@
+// Copyright 2024 The Erigon Authors
+// This file is part of Erigon.
+//
+// Erigon is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Lesser General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Erigon is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU Lesser General Public License for more details.
+//
+// You should have received a copy of the GNU Lesser General Public License
+// along with Erigon. If not, see <http://www.gnu.org/licenses/>.
+
+package consensus_tests
+
+import (
+	"context"
+	"fmt"
+	"io/fs"
+	"math"
+	"math/big"
+	"testing"
+
+	"github.com/spf13/afero"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/sila-chain/sila-erigon/cl/abstract"
+	"github.com/sila-chain/sila-erigon/cl/beacon/beacon_router_configuration"
+	"github.com/sila-chain/sila-erigon/cl/beacon/beaconevents"
+	"github.com/sila-chain/sila-erigon/cl/beacon/synced_data"
+	"github.com/sila-chain/sila-erigon/cl/clparams"
+	"github.com/sila-chain/sila-erigon/cl/clparams/initial_state"
+	"github.com/sila-chain/sila-erigon/cl/cltypes"
+	"github.com/sila-chain/sila-erigon/cl/cltypes/solid"
+	"github.com/sila-chain/sila-erigon/cl/das"
+	peerdasstate "github.com/sila-chain/sila-erigon/cl/das/state"
+	"github.com/sila-chain/sila-erigon/cl/persistence/blob_storage"
+	"github.com/sila-chain/sila-erigon/cl/phase1/execution_client"
+	"github.com/sila-chain/sila-erigon/cl/phase1/forkchoice"
+	"github.com/sila-chain/sila-erigon/cl/phase1/forkchoice/fork_graph"
+	"github.com/sila-chain/sila-erigon/cl/phase1/forkchoice/public_keys_registry"
+	"github.com/sila-chain/sila-erigon/cl/phase1/network/services"
+	"github.com/sila-chain/sila-erigon/cl/pool"
+	"github.com/sila-chain/sila-erigon/cl/spectest/spectest"
+	"github.com/sila-chain/sila-erigon/cl/utils/sil_clock"
+	"github.com/sila-chain/sila-erigon/cl/validator/validator_params"
+	"github.com/sila-chain/sila-erigon/common"
+	"github.com/sila-chain/sila-erigon/common/hexutil"
+	"github.com/sila-chain/sila-erigon/db/kv/dbcfg"
+	"github.com/sila-chain/sila-erigon/db/kv/memdb"
+	chainspec "github.com/sila-chain/sila-erigon/execution/chain/spec"
+	"github.com/sila-chain/sila-erigon/execution/engineapi/engine_types"
+	"github.com/sila-chain/sila-erigon/execution/types"
+	"github.com/sila-chain/sila-erigon/node/gointerfaces/typesproto"
+	"github.com/sila-chain/sila-erigon/p2p/enode"
+)
+
+type forkChoiceSpectestEngine struct{}
+
+func (forkChoiceSpectestEngine) NewPayload(context.Context, *cltypes.Sil1Block, *common.Hash, []common.Hash, []hexutil.Bytes) (execution_client.PayloadStatus, error) {
+	return execution_client.PayloadStatusValidated, nil
+}
+
+func (forkChoiceSpectestEngine) ForkChoiceUpdate(context.Context, common.Hash, common.Hash, common.Hash, *engine_types.PayloadAttributes, clparams.StateVersion) ([]byte, error) {
+	return nil, nil
+}
+
+func (forkChoiceSpectestEngine) SupportInsertion() bool { return false }
+
+func (forkChoiceSpectestEngine) InsertBlocks(context.Context, []*types.Block, [][]byte) error {
+	return nil
+}
+
+func (forkChoiceSpectestEngine) InsertBlock(context.Context, *types.Block, []byte) error { return nil }
+
+func (forkChoiceSpectestEngine) CurrentHeader(context.Context) (*types.Header, error) {
+	return nil, nil
+}
+
+func (forkChoiceSpectestEngine) IsCanonicalHash(context.Context, common.Hash) (bool, error) {
+	return false, nil
+}
+
+func (forkChoiceSpectestEngine) Ready(context.Context) (bool, error) { return true, nil }
+
+func (forkChoiceSpectestEngine) GetBodiesByRange(context.Context, uint64, uint64) ([]*types.RawBody, error) {
+	return nil, nil
+}
+
+func (forkChoiceSpectestEngine) GetBodiesByHashes(context.Context, []common.Hash) ([]*types.RawBody, error) {
+	return nil, nil
+}
+
+func (forkChoiceSpectestEngine) HasBlock(context.Context, common.Hash) (bool, error) {
+	return false, nil
+}
+
+func (forkChoiceSpectestEngine) FrozenBlocks(context.Context) uint64 { return 0 }
+
+func (forkChoiceSpectestEngine) HasGapInSnapshots(context.Context) bool { return false }
+
+func (forkChoiceSpectestEngine) GetAssembledBlock(context.Context, []byte, clparams.StateVersion) (*cltypes.Sil1Block, *engine_types.BlobsBundle, *typesproto.RequestsBundle, *big.Int, error) {
+	return nil, nil, nil, nil, nil
+}
+
+func (forkChoiceSpectestEngine) GetBlobs(context.Context, []common.Hash, clparams.StateVersion) ([][]byte, [][][]byte, error) {
+	return nil, nil, nil
+}
+
+func (forkChoiceSpectestEngine) GetClientVersionV1(context.Context, *engine_types.ClientVersionV1) ([]engine_types.ClientVersionV1, error) {
+	return nil, nil
+}
+
+func (f *ForkChoiceStep) StepType() string {
+	if f.PayloadStatus != nil {
+		return "on_payload_info"
+	}
+	if f.AttesterSlashing != nil {
+		return "on_attester_slashing"
+	}
+	if f.PowBlock != nil {
+		return "on_merge_block"
+	}
+	if f.ExecutionPayload != nil {
+		return "on_execution_payload"
+	}
+	if f.Block != nil {
+		return "on_block"
+	}
+	if f.Attestation != nil {
+		return "attestation"
+	}
+	if f.Tick != nil {
+		return "on_tick"
+	}
+	if f.Checks != nil {
+		return "checks"
+	}
+	return "unknown"
+}
+
+type ForkChoiceStep struct {
+	Tick             *int                     `yaml:"tick,omitempty"`
+	Valid            *bool                    `yaml:"valid,omitempty"`
+	Attestation      *string                  `yaml:"attestation,omitempty"`
+	Block            *BlockData               `yaml:",inline"`
+	Blobs            *string                  `yaml:"blobs,omitempty"`
+	Proofs           []string                 `yaml:"proofs,omitempty"`
+	PowBlock         *string                  `yaml:"pow_block,omitempty"`
+	AttesterSlashing *string                  `yaml:"attester_slashing,omitempty"`
+	BlockHash        *string                  `yaml:"block_hash,omitempty"`
+	PayloadStatus    *ForkChoicePayloadStatus `yaml:"payload_status,omitempty"`
+	ExecutionPayload *string                  `yaml:"execution_payload,omitempty"`
+	Checks           *ForkChoiceChecks        `yaml:"checks,omitempty"`
+}
+
+type BlockData struct {
+	Block   string   `yaml:"block"`
+	Columns []string `yaml:"columns,omitempty"`
+}
+
+func (f *ForkChoiceStep) GetColumns() []string {
+	if f.Block == nil || f.Block.Columns == nil {
+		return nil
+	}
+	return f.Block.Columns
+}
+
+func (f *ForkChoiceStep) GetTick() int {
+	if f.Tick == nil {
+		return 0
+	}
+	return *f.Tick
+}
+func (f *ForkChoiceStep) GetValid() bool {
+	if f.Valid == nil {
+		return true
+	}
+	return *f.Valid
+}
+
+func (f *ForkChoiceStep) GetAttestation() string {
+	if f.Attestation == nil {
+		return ""
+	}
+	return *f.Attestation
+}
+func (f *ForkChoiceStep) GetBlock() string {
+	if f.Block == nil {
+		return ""
+	}
+	return f.Block.Block
+}
+
+func (f *ForkChoiceStep) GetBlobs() string {
+	if f.Blobs == nil {
+		return ""
+	}
+	return *f.Blobs
+}
+
+func (f *ForkChoiceStep) GetPowBlock() string {
+	if f.PowBlock == nil {
+		return ""
+	}
+	return *f.PowBlock
+}
+func (f *ForkChoiceStep) GetAttesterSlashing() string {
+	if f.AttesterSlashing == nil {
+		return ""
+	}
+	return *f.AttesterSlashing
+}
+func (f *ForkChoiceStep) GetBlockHash() string {
+	if f.BlockHash == nil {
+		return ""
+	}
+	return *f.BlockHash
+}
+func (f *ForkChoiceStep) GetPayloadStatus() *ForkChoicePayloadStatus {
+	if f.PayloadStatus == nil {
+		return nil
+	}
+	return f.PayloadStatus
+}
+func (f *ForkChoiceStep) GetExecutionPayload() string {
+	if f.ExecutionPayload == nil {
+		return ""
+	}
+	return *f.ExecutionPayload
+}
+func (f *ForkChoiceStep) GetChecks() *ForkChoiceChecks {
+	if f.Checks == nil {
+		return nil
+	}
+	return f.Checks
+}
+
+type ForkChoiceChecks struct {
+	Head *struct {
+		Slot *int         `yaml:"slot,omitempty"`
+		Root *common.Hash `yaml:"root,omitempty"`
+	} `yaml:"head,omitempty"`
+	Time                *int `yaml:"time,omitempty"`
+	GenesisTime         *int `yaml:"genesis_time,omitempty"`
+	JustifiedCheckpoint *struct {
+		Epoch *int         `yaml:"epoch,omitempty"`
+		Root  *common.Hash `yaml:"root,omitempty"`
+	} `yaml:"justified_checkpoint,omitempty"`
+
+	FinalizedCheckpoint *struct {
+		Epoch *int         `yaml:"epoch,omitempty"`
+		Root  *common.Hash `yaml:"root,omitempty"`
+	} `yaml:"finalized_checkpoint,omitempty"`
+	ProposerBoostRoot *common.Hash `yaml:"proposer_boost_root,omitempty"`
+	HeadPayloadStatus *int         `yaml:"head_payload_status,omitempty"`
+}
+
+type ForkChoicePayloadStatus struct {
+	Status          string `yaml:"status"`
+	LatestValidHash string `yaml:"latest_valid_hash"`
+	ValidationError string `yaml:"validation_error"`
+}
+
+type ForkChoice struct {
+}
+
+func NewForkChoice(fn func(s abstract.BeaconState) error) *ForkChoice {
+	return &ForkChoice{}
+}
+
+func (b *ForkChoice) Run(t *testing.T, root fs.FS, c spectest.TestCase) (err error) {
+	// Skip GLOAS wrong_withdrawals fork choice test: the Python test generator modifies
+	// block_state.payload_expected_withdrawals at runtime (injecting a fake withdrawal)
+	// before applying the envelope, but this state modification is not captured in the
+	// serialized SSZ fixtures. The test uses identical fixtures to the valid test case,
+	// so there is no way to reproduce the expected mismatch from fixture data alone.
+	// TODO: remove if consensus-specs adds explicit fixture support for runtime state mutations.
+	if c.ForkPhaseName == "gloas" && c.HandlerName == "on_execution_payload_envelope" &&
+		c.CaseName == "on_execution_payload_envelope__wrong_withdrawals" {
+		t.Skip("fixture limitation: Python test modifies block_state.payload_expected_withdrawals at runtime; not representable in SSZ fixtures")
+	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel) // cancel PeerDas worker goroutines when the test finishes
+
+	anchorBlock, err := spectest.ReadAnchorBlock(root, c.Version(), "anchor_block.ssz_snappy")
+	require.NoError(t, err)
+
+	// TODO: what to do with anchor block ?
+	_ = anchorBlock
+
+	anchorState, err := spectest.ReadBeaconState(root, c.Version(), "anchor_state.ssz_snappy")
+	require.NoError(t, err)
+
+	genesisState, err := initial_state.GetGenesisState(chainspec.SilaMainnetChainID)
+	require.NoError(t, err)
+
+	emitters := beaconevents.NewEventEmitter()
+	_, beaconConfig := clparams.GetConfigsByNetwork(chainspec.SilaMainnetChainID)
+	silClock := sil_clock.NewSilaClock(genesisState.GenesisTime(), genesisState.GenesisValidatorsRoot(), beaconConfig)
+	blobStorage := blob_storage.NewBlobStore(memdb.New(t, "/tmp", dbcfg.ChainDB), afero.NewMemMapFs(), math.MaxUint64, &clparams.SilaMainnetBeaconConfig, silClock)
+	columnStorage := blob_storage.NewDataColumnStore(afero.NewMemMapFs(), 1000, &clparams.SilaMainnetBeaconConfig, silClock, emitters)
+	peerDasState := peerdasstate.NewPeerDasState(&clparams.SilaMainnetBeaconConfig, &clparams.NetworkConfig{})
+	peerDas := das.NewPeerDas(ctx, nil, &clparams.SilaMainnetBeaconConfig, &clparams.CaplinConfig{}, columnStorage, blobStorage, nil, enode.ID{}, silClock, peerDasState, nil, nil, nil)
+	localValidators := validator_params.NewValidatorParams()
+
+	forkStore, err := forkchoice.NewForkChoiceStore(
+		silClock, anchorState, forkChoiceSpectestEngine{}, pool.NewOperationsPool(&clparams.SilaMainnetBeaconConfig),
+		fork_graph.NewForkGraphDisk(anchorState, nil, afero.NewMemMapFs(), beacon_router_configuration.RouterConfiguration{}),
+		emitters, synced_data.NewSyncedDataManager(&clparams.SilaMainnetBeaconConfig, true), blobStorage, public_keys_registry.NewInMemoryPublicKeysRegistry(),
+		localValidators, false, nil)
+	require.NoError(t, err)
+	forkStore.SetSynced(true)
+	forkStore.InitPeerDas(peerDas)
+
+	var steps []ForkChoiceStep
+	err = spectest.ReadYml(root, "steps.yaml", &steps)
+	require.NoError(t, err)
+
+	for stepIdx, step := range steps {
+		stepstr := fmt.Sprintf("step %d: %s", stepIdx, step.StepType())
+		switch step.StepType() {
+		case "on_payload_info":
+			// we are not doing engine level mocking, so simply return the test when this is received
+			return nil
+		case "on_attester_slashing":
+			data := &cltypes.AttesterSlashing{}
+			err := spectest.ReadSsz(root, c.Version(), step.GetAttesterSlashing()+".ssz_snappy", data)
+			require.NoError(t, err, stepstr)
+			err = forkStore.OnAttesterSlashing(data, false)
+			if step.GetValid() {
+				require.NoError(t, err, stepstr)
+			} else {
+				require.Error(t, err, stepstr)
+			}
+		case "on_merge_block":
+			return nil
+		case "on_block":
+			blk := cltypes.NewSignedBeaconBlock(anchorState.BeaconConfig(), c.Version())
+			err := spectest.ReadSsz(root, c.Version(), step.GetBlock()+".ssz_snappy", blk)
+			require.NoError(t, err, stepstr)
+			blobs := solid.NewStaticListSSZ[*cltypes.Blob](6, len(cltypes.Blob{}))
+			if step.GetBlobs() != "" {
+				err := spectest.ReadSsz(root, c.Version(), step.GetBlobs()+".ssz_snappy", blobs)
+				require.NoError(t, err, stepstr)
+				if step.GetValid() {
+					require.False(t, len(step.Proofs) != blobs.Len() || len(step.Proofs) != blk.Block.Body.GetBlobKzgCommitments().Len(), "invalid number of proofs")
+				} else {
+					if len(step.Proofs) != blobs.Len() || len(step.Proofs) != blk.Block.Body.GetBlobKzgCommitments().Len() {
+						continue
+					}
+				}
+				blobSidecarService := services.NewBlobSidecarService(ctx, &clparams.SilaMainnetBeaconConfig, forkStore, nil, silClock, emitters, true)
+
+				blobs.Range(func(index int, value *cltypes.Blob, length int) bool {
+					var proof common.Bytes48
+					proofStr := step.Proofs[index]
+					proofBytes := common.Hex2Bytes(proofStr[2:])
+					copy(proof[:], proofBytes)
+					err = blobSidecarService.ProcessMessage(ctx, nil, &cltypes.BlobSidecar{
+						Index:             uint64(index),
+						SignedBlockHeader: blk.SignedBeaconBlockHeader(),
+						Blob:              *value,
+						KzgCommitment:     common.Bytes48(*blk.Block.Body.GetBlobKzgCommitments().Get(index)),
+						KzgProof:          proof,
+					})
+					return true
+				})
+			}
+			if step.GetColumns() != nil {
+				allok := true
+				for _, filename := range step.GetColumns() {
+					column := cltypes.NewDataColumnSidecar()
+					err := spectest.ReadSsz(root, c.Version(), filename+".ssz_snappy", column)
+					require.NoError(t, err, stepstr)
+					if das.VerifyDataColumnSidecar(column) && das.VerifyDataColumnSidecarInclusionProof(column) && das.VerifyDataColumnSidecarKZGProofs(column) {
+						// write to columnStorage
+						blockRoot, err := blk.Block.HashSSZ()
+						require.NoError(t, err)
+						err = columnStorage.WriteColumnSidecars(ctx, blockRoot, int64(column.Index), column)
+						require.NoError(t, err)
+					} else {
+						allok = false
+					}
+				}
+				if !allok {
+					// check if the test is invalid
+					require.Equal(t, step.GetValid(), allok, stepstr)
+					continue
+				}
+			}
+
+			err = forkStore.OnBlock(ctx, blk, true, true, true)
+			if step.GetValid() {
+				require.NoError(t, err, stepstr)
+			} else {
+				require.Error(t, err, stepstr)
+			}
+		case "attestation":
+			att := &solid.Attestation{}
+			err := spectest.ReadSsz(root, c.Version(), step.GetAttestation()+".ssz_snappy", att)
+			require.NoError(t, err, stepstr)
+			err = forkStore.OnAttestation(att, false, false)
+			if step.GetValid() {
+				require.NoError(t, err, stepstr)
+			} else {
+				require.Error(t, err, stepstr)
+			}
+		case "on_execution_payload":
+			envelope := &cltypes.SignedExecutionPayloadEnvelope{
+				Message: cltypes.NewExecutionPayloadEnvelope(&clparams.SilaMainnetBeaconConfig),
+			}
+			err := spectest.ReadSsz(root, c.Version(), step.GetExecutionPayload()+".ssz_snappy", envelope)
+			require.NoError(t, err, stepstr)
+			err = forkStore.OnExecutionPayload(ctx, envelope, false, true)
+			if step.GetValid() {
+				require.NoError(t, err, stepstr)
+			} else {
+				require.Error(t, err, stepstr)
+			}
+		case "on_tick":
+			forkStore.OnTick(uint64(step.GetTick()))
+			//TODO: onTick needs to be able to return error
+		//	if step.GetValid() {
+		//		require.NoError(t, err)
+		//	} else {
+		//		require.Error(t, err)
+		//	}
+		case "checks":
+			chk := step.GetChecks()
+			doCheck(t, stepstr, forkStore, chk)
+		default:
+		}
+	}
+
+	return nil
+}
+
+func doCheck(t *testing.T, stepstr string, store *forkchoice.ForkChoiceStore, e *ForkChoiceChecks) {
+	if e.Head != nil {
+		root, v, err := store.GetHead(nil)
+		require.NoError(t, err, stepstr)
+		if e.Head.Root != nil {
+			assert.Equal(t, *e.Head.Root, root, stepstr)
+		}
+		if e.Head.Slot != nil {
+			assert.Equal(t, *e.Head.Slot, int(v), stepstr)
+		}
+	}
+	if e.Time != nil {
+		assert.EqualValues(t, *e.Time, store.Time(), stepstr)
+	}
+	/*if e.GenesisTime != nil {
+		// TODO:  what value to use here??
+		//assert.EqualValues(t, e.Time, store.GenesisTime())
+	}*/
+	if e.ProposerBoostRoot != nil {
+		assert.Equal(t, *e.ProposerBoostRoot, store.ProposerBoostRoot(), stepstr)
+	}
+
+	if e.FinalizedCheckpoint != nil {
+		cp := store.FinalizedCheckpoint()
+		if e.FinalizedCheckpoint.Root != nil {
+			assert.Equal(t, *e.FinalizedCheckpoint.Root, cp.Root, stepstr)
+		}
+		if e.FinalizedCheckpoint.Epoch != nil {
+			assert.EqualValues(t, *e.FinalizedCheckpoint.Epoch, cp.Epoch, stepstr)
+		}
+	}
+	if e.JustifiedCheckpoint != nil {
+		cp := store.JustifiedCheckpoint()
+		if e.JustifiedCheckpoint.Root != nil {
+			assert.Equal(t, *e.JustifiedCheckpoint.Root, cp.Root, stepstr)
+		}
+		if e.JustifiedCheckpoint.Epoch != nil {
+			assert.EqualValues(t, *e.JustifiedCheckpoint.Epoch, cp.Epoch, stepstr)
+		}
+	}
+	if e.HeadPayloadStatus != nil {
+		// Ensure head is computed so GetHeadPayloadStatus returns a fresh value.
+		_, _, err := store.GetHead(nil)
+		assert.NoError(t, err, stepstr)
+		assert.EqualValues(t, *e.HeadPayloadStatus, int(store.GetHeadPayloadStatus()), stepstr)
+	}
+}

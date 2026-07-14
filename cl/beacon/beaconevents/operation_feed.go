@@ -1,0 +1,105 @@
+package beaconevents
+
+import silevent "github.com/sila-chain/sila-erigon/common/event"
+
+type operationFeed struct {
+	feed *silevent.Feed
+}
+
+func newOpFeed() *operationFeed {
+	return &operationFeed{
+		feed: &silevent.Feed{},
+	}
+}
+
+func (f *operationFeed) Subscribe(channel chan *EventStream) silevent.Subscription {
+	return f.feed.Subscribe(channel)
+}
+
+func (f *operationFeed) SendAttestation(value *AttestationData) int {
+	return f.feed.Send(&EventStream{
+		Event: OpAttestation,
+		Data:  value,
+	})
+}
+
+func (f *operationFeed) SendSingleAttestation(value *SingleAttestationData) int {
+	return f.feed.Send(&EventStream{
+		Event: OpSingleAttestation,
+		Data:  value,
+	})
+}
+
+func (f *operationFeed) SendVoluntaryExit(value *VoluntaryExitData) int {
+	return f.feed.Send(&EventStream{
+		Event: OpVoluntaryExit,
+		Data:  value,
+	})
+}
+
+func (f *operationFeed) SendProposerSlashing(value *ProposerSlashingData) int {
+	return f.feed.Send(&EventStream{
+		Event: OpProposerSlashing,
+		Data:  value,
+	})
+
+}
+
+func (f *operationFeed) SendAttesterSlashing(value *AttesterSlashingData) int {
+	return f.feed.Send(&EventStream{
+		Event: OpAttesterSlashing,
+		Data:  value,
+	})
+}
+
+func (f *operationFeed) SendBlsToExecution(value *BlsToExecutionChangesData) int {
+	return f.feed.Send(&EventStream{
+		Event: OpBlsToExecution,
+		Data:  value,
+	})
+}
+
+func (f *operationFeed) SendContributionProof(value *ContributionAndProofData) int {
+	return f.feed.Send(&EventStream{
+		Event: OpContributionProof,
+		Data:  value,
+	})
+}
+
+func (f *operationFeed) SendBlobSidecar(value *BlobSidecarData) int {
+	return f.feed.Send(&EventStream{
+		Event: OpBlobSidecar,
+		Data:  value,
+	})
+}
+
+func (f *operationFeed) SendDataColumnSidecar(value *DataColumnSidecarData) int {
+	return f.feed.Send(&EventStream{
+		Event: OpDataColumnSidecar,
+		Data:  value,
+	})
+}
+
+// SendPayloadAttestationMessage emits a payload_attestation_message event. [New in Gloas:SIP7732]
+func (f *operationFeed) SendPayloadAttestationMessage(value *PayloadAttestationMessageData) int {
+	return f.feed.Send(&EventStream{
+		Event: OpPayloadAttestationMessage,
+		Data:  value,
+	})
+}
+
+// SendExecutionPayloadBid emits an execution_payload_bid event. [New in Gloas:SIP7732]
+func (f *operationFeed) SendExecutionPayloadBid(value *SignedExecutionPayloadBidData) int {
+	return f.feed.Send(&EventStream{
+		Event: OpExecutionPayloadBid,
+		Data:  value,
+	})
+}
+
+// SendExecutionPayloadAvailable emits an execution_payload_available event. [New in Gloas:SIP7732]
+func (f *operationFeed) SendExecutionPayloadAvailable(value *ExecutionPayloadAvailableData) int {
+	return f.feed.Send(&EventStream{
+		Event: OpExecutionPayloadAvailable,
+		Data:  value,
+	})
+}

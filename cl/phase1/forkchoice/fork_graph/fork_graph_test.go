@@ -1,0 +1,89 @@
+// Copyright 2024 The Erigon Authors
+// This file is part of Erigon.
+//
+// Erigon is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Lesser General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Erigon is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU Lesser General Public License for more details.
+//
+// You should have received a copy of the GNU Lesser General Public License
+// along with Erigon. If not, see <http://www.gnu.org/licenses/>.
+
+package fork_graph
+
+import (
+	_ "embed"
+	"testing"
+
+	"github.com/sila-chain/sila-erigon/cl/beacon/beacon_router_configuration"
+	"github.com/sila-chain/sila-erigon/cl/phase1/core/state"
+	"github.com/spf13/afero"
+
+	"github.com/sila-chain/sila-erigon/cl/clparams"
+	"github.com/sila-chain/sila-erigon/cl/cltypes"
+	"github.com/sila-chain/sila-erigon/cl/utils"
+	"github.com/sila-chain/sila-erigon/common"
+	"github.com/stretchr/testify/require"
+)
+
+//go:embed test_data/block_0xe2a37a22d208ebe969c50e9d44bb3f1f63c5404787b9c214a5f2f28fb9835feb.ssz_snappy
+var block1 []byte
+
+//go:embed test_data/block_0xbf1a9ba2d349f6b5a5095bff40bd103ae39177e36018fb1f589953b9eeb0ca9d.ssz_snappy
+var block2 []byte
+
+//go:embed test_data/anchor_state.ssz_snappy
+var anchor []byte
+
+func TestForkGraphInDisk(t *testing.T) {
+	blockA, blockB, blockC := cltypes.NewSignedBeaconBlock(&clparams.SilaMainnetBeaconConfig, clparams.SilaDenebVersion),
+		cltypes.NewSignedBeaconBlock(&clparams.SilaMainnetBeaconConfig, clparams.SilaDenebVersion),
+		cltypes.NewSignedBeaconBlock(&clparams.SilaMainnetBeaconConfig, clparams.SilaDenebVersion)
+	anchorState := state.New(&clparams.SilaMainnetBeaconConfig)
+	require.NoError(t, utils.DecodeSSZSnappy(blockA, block1, int(clparams.Phase0Version)))
+	require.NoError(t, utils.DecodeSSZSnappy(blockB, block2, int(clparams.Phase0Version)))
+	require.NoError(t, utils.DecodeSSZSnappy(blockC, block2, int(clparams.Phase0Version)))
+	require.NoError(t, utils.DecodeSSZSnappy(anchorState, anchor, int(clparams.Phase0Version)))
+	graph := NewForkGraphDisk(anchorState, nil, afero.NewMemMapFs(), beacon_router_configuration.RouterConfiguration{})
+	_, status, err := graph.AddChainSegment(blockA, true)
+	require.NoError(t, err)
+	require.Equal(t, Success, status)
+	// Now make blockC a bad block
+	blockC.Block.ProposerIndex = 81214459 // some invalid thing
+	_, status, err = graph.AddChainSegment(blockC, true)
+	require.Error(t, err)
+	require.Equal(t, InvalidBlock, status)
+	// Save current state hash
+	_, status, err = graph.AddChainSegment(blockB, true)
+	require.NoError(t, err)
+	require.Equal(t, Success, status)
+	// Try again with same should yield success
+	_, status, err = graph.AddChainSegment(blockB, true)
+	require.NoError(t, err)
+	require.Equal(t, PreValidated, status)
+}
+
+// A prune for an already-covered slot (e.g. from a concurrent lock-free drain)
+// must not move the lowest-available marker backward past deleted data.
+func TestPruneKeepsLowestAvailableBlockMonotonic(t *testing.T) {
+	f := &forkGraphDisk{fs: afero.NewMemMapFs(), beaconCfg: &clparams.SilaMainnetBeaconConfig}
+	addBlockWithState := func(slot uint64, root common.Hash) {
+		b := cltypes.NewSignedBeaconBlock(&clparams.SilaMainnetBeaconConfig, clparams.SilaDenebVersion)
+		b.Block.Slot = slot
+		f.blocks.Store(root, b)
+		require.NoError(t, afero.WriteFile(f.fs, getBeaconStateFilename(root), []byte{1}, 0o644))
+	}
+	addBlockWithState(100, common.Hash{1})
+	addBlockWithState(200, common.Hash{2})
+
+	require.NoError(t, f.Prune(150))
+	require.Equal(t, uint64(151), f.LowestAvailableSlot())
+
+	require.NoError(t, f.Prune(120))
+	require.Equal(t, uint64(151), f.LowestAvailableSlot())
+}

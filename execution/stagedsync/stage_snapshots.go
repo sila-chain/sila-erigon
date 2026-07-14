@@ -1,0 +1,542 @@
+// Copyright 2024 The Erigon Authors
+// This file is part of Erigon.
+//
+// Erigon is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Lesser General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Erigon is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU Lesser General Public License for more details.
+//
+// You should have received a copy of the GNU Lesser General Public License
+// along with Erigon. If not, see <http://www.gnu.org/licenses/>.
+
+package stagedsync
+
+import (
+	"context"
+	"encoding/binary"
+	"fmt"
+	"time"
+
+	"github.com/sila-chain/sila-erigon/common/dbg"
+	"github.com/sila-chain/sila-erigon/common/estimate"
+	"github.com/sila-chain/sila-erigon/common/log/v3"
+	"github.com/sila-chain/sila-erigon/db/datadir"
+	"github.com/sila-chain/sila-erigon/db/dbservices"
+	"github.com/sila-chain/sila-erigon/db/downloader/downloadsrcfg"
+	"github.com/sila-chain/sila-erigon/db/kv"
+	"github.com/sila-chain/sila-erigon/db/kv/prune"
+	"github.com/sila-chain/sila-erigon/db/kv/rawdbv3"
+	"github.com/sila-chain/sila-erigon/db/kv/temporal"
+	"github.com/sila-chain/sila-erigon/db/snapshotsync"
+	"github.com/sila-chain/sila-erigon/db/snaptype"
+	"github.com/sila-chain/sila-erigon/db/snaptype2"
+	"github.com/sila-chain/sila-erigon/db/state"
+	"github.com/sila-chain/sila-erigon/db/state/stats"
+	"github.com/sila-chain/sila-erigon/execution/chain"
+	"github.com/sila-chain/sila-erigon/execution/commitment/commitmentdb"
+	"github.com/sila-chain/sila-erigon/execution/stagedsync/rawdbreset"
+	"github.com/sila-chain/sila-erigon/execution/stagedsync/stages"
+	"github.com/sila-chain/sila-erigon/node/silconfig"
+	"github.com/sila-chain/sila-erigon/node/shards"
+)
+
+type SnapshotsCfg struct {
+	db                 kv.TemporalRwDB
+	chainConfig        *chain.Config
+	dirs               datadir.Dirs
+	blockRetire        dbservices.BlockRetire
+	snapshotDownloader dbservices.DownloaderClient
+	blockReader        dbservices.FullBlockReader
+	notifier           *shards.Notifications
+	caplin             bool
+	blobs              bool
+	caplinState        bool
+	syncConfig         silconfig.Sync
+	prune              prune.Mode
+	// Called once after snapshot downloads complete on the first sync cycle.
+	afterDownload func(ctx context.Context) error
+	// manifestReady is closed when P2P manifest discovery completes (--snap.p2p-manifest).
+	// Nil when P2P manifest mode is not enabled.
+	manifestReady <-chan struct{}
+}
+
+// Returns a seeder client for block management, a noop implementation if no downloader is attached.
+func (me *SnapshotsCfg) getSeederClient() dbservices.SeederClient {
+	if me.snapshotDownloader == nil {
+		return dbservices.NoopSeederClient{}
+	}
+	return me.snapshotDownloader
+}
+
+func StageSnapshotsCfg(db kv.TemporalRwDB,
+	chainConfig *chain.Config,
+	syncConfig silconfig.Sync,
+	dirs datadir.Dirs,
+	blockRetire dbservices.BlockRetire,
+	snapshotDownloader dbservices.DownloaderClient,
+	blockReader dbservices.FullBlockReader,
+	notifier *shards.Notifications,
+	caplin bool,
+	blobs bool,
+	caplinState bool,
+	prune prune.Mode,
+	afterDownload func(ctx context.Context) error,
+	manifestReady <-chan struct{},
+) SnapshotsCfg {
+	cfg := SnapshotsCfg{
+		db:                 db,
+		chainConfig:        chainConfig,
+		dirs:               dirs,
+		blockRetire:        blockRetire,
+		snapshotDownloader: snapshotDownloader,
+		blockReader:        blockReader,
+		notifier:           notifier,
+		caplin:             caplin,
+		syncConfig:         syncConfig,
+		blobs:              blobs,
+		prune:              prune,
+		caplinState:        caplinState,
+		afterDownload:      afterDownload,
+		manifestReady:      manifestReady,
+	}
+
+	return cfg
+}
+
+func SpawnStageSnapshots(s *StageState, ctx context.Context, tx kv.RwTx, cfg SnapshotsCfg, logger log.Logger) (err error) {
+	if err := DownloadAndIndexSnapshotsIfNeed(s, ctx, tx, cfg, logger); err != nil {
+		return err
+	}
+	var minProgress uint64
+	for _, stage := range []stages.SyncStage{stages.Headers, stages.Bodies, stages.Senders, stages.TxLookup} {
+		progress, err := stages.GetStageProgress(tx, stage)
+		if err != nil {
+			return err
+		}
+		if minProgress == 0 || progress < minProgress {
+			minProgress = progress
+		}
+
+		if stage == stages.SyncStage(cfg.syncConfig.BreakAfterStage) {
+			break
+		}
+	}
+
+	if minProgress > s.BlockNumber {
+		if err = s.Update(tx, minProgress); err != nil {
+			return err
+		}
+	}
+
+	// call this after the tx is commited otherwise observing
+	// components see an inconsistent db view
+	if !cfg.blockReader.Snapshots().DownloadReady() {
+		cfg.blockReader.Snapshots().DownloadComplete()
+	}
+	if cfg.chainConfig.Bor != nil && !cfg.blockReader.BorSnapshots().DownloadReady() {
+		cfg.blockReader.BorSnapshots().DownloadComplete()
+	}
+
+	return nil
+}
+
+func DownloadAndIndexSnapshotsIfNeed(s *StageState, ctx context.Context, tx kv.RwTx, cfg SnapshotsCfg, logger log.Logger) error {
+	if !s.CurrentSyncCycle.IsFirstCycle {
+		return nil
+	}
+
+	cstate := snapshotsync.NoCaplin
+	if cfg.caplin {
+		cstate = snapshotsync.AlsoCaplin
+	}
+
+	log.Info("[OtterSync] Starting Ottersync")
+
+	// If P2P manifest mode is enabled, wait for chain.toml discovery before
+	// building download requests. Without this, the preverified registry is
+	// empty and OtterSync would complete instantly with nothing to download.
+	//
+	// Bounded wait: if discovery never succeeds (no peers with chain-toml ENR,
+	// unreachable info-hash, etc.) we fall through to the centralized preverified
+	// registry rather than stalling the sync indefinitely.
+	const manifestReadyTimeout = 5 * time.Minute
+	if cfg.manifestReady != nil {
+		log.Info(fmt.Sprintf("[%s] Waiting for P2P manifest discovery (timeout %s)...", s.LogPrefix(), manifestReadyTimeout))
+		select {
+		case <-cfg.manifestReady:
+			log.Info(fmt.Sprintf("[%s] P2P manifest ready, proceeding with download", s.LogPrefix()))
+		case <-time.After(manifestReadyTimeout):
+			log.Warn(fmt.Sprintf("[%s] P2P manifest discovery timed out after %s — falling back to preverified registry", s.LogPrefix(), manifestReadyTimeout))
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+	}
+
+	agg := cfg.db.(*temporal.DB).Agg().(*state.Aggregator)
+	// Download only the snapshots that are for the header chain.
+
+	// How do we get to the real Downloader if we need? Get the stack trace.
+	//panic("here")
+
+	if err := snapshotsync.SyncSnapshots(
+		ctx,
+		s.LogPrefix(),
+		"header-chain",
+		true, /*headerChain=*/
+		cfg.blobs,
+		cfg.caplinState,
+		cfg.prune,
+		cstate,
+		tx,
+		cfg.blockReader,
+		cfg.chainConfig,
+		cfg.snapshotDownloader,
+		cfg.syncConfig,
+		agg.StepSize(),
+	); err != nil {
+		return err
+	}
+
+	// Reload erigondb settings: the downloader should have provided the real erigondb.toml
+	// during header-chain phase, which may have a different stepSize than the default.
+	if err := agg.ReloadErigonDBSettings(cfg.snapshotDownloader == nil); err != nil {
+		return err
+	}
+
+	// Erigon can start on datadir with broken files `transactions.seg` files and Downloader will
+	// fix them, but only if Erigon call `.Add()` for broken files. But `headsrchain` feature
+	// calling `.Add()` only for header/body files (not for `transactions.seg`) and `.OpenFolder()` will fail
+	if err := cfg.blockReader.Snapshots().OpenSegments([]snaptype.Type{snaptype2.Headers, snaptype2.Bodies}, false); err != nil {
+		err = fmt.Errorf("error opening segments after syncing header chain: %w", err)
+		return err
+	}
+
+	if err := snapshotsync.SyncSnapshots(
+		ctx,
+		s.LogPrefix(),
+		"remaining snapshots",
+		false, /*headerChain=*/
+		cfg.blobs,
+		cfg.caplinState,
+		cfg.prune,
+		cstate,
+		tx,
+		cfg.blockReader,
+		cfg.chainConfig,
+		cfg.snapshotDownloader,
+		cfg.syncConfig,
+		agg.StepSize(),
+	); err != nil {
+		return err
+	}
+
+	if cfg.afterDownload != nil {
+		if err := cfg.afterDownload(ctx); err != nil {
+			return fmt.Errorf("after snapshot download: %w", err)
+		}
+	}
+
+	{ // Now can open all files
+		if err := cfg.blockReader.Snapshots().OpenFolder(); err != nil {
+			return err
+		}
+
+		if cfg.chainConfig.Bor != nil {
+			if err := cfg.blockReader.BorSnapshots().OpenFolder(); err != nil {
+				return err
+			}
+		}
+		if err := agg.OpenFolder(); err != nil {
+			return err
+		}
+
+		if err := firstNonGenesisCheck(tx, cfg.blockReader.Snapshots(), s.LogPrefix(), cfg.dirs); err != nil {
+			return err
+		}
+	}
+
+	// All snapshots are downloaded. Now commit the preverified.toml file so we load the same set of
+	// hashes next time.
+	err := downloadsrcfg.SaveSnapshotHashes(cfg.dirs, cfg.chainConfig.ChainName)
+	if err != nil {
+		err = fmt.Errorf("saving snapshot hashes: %w", err)
+		return err
+	}
+
+	if cfg.notifier.Events != nil {
+		cfg.notifier.Events.OnNewSnapshot()
+	}
+
+	headersProgress, err := stages.GetStageProgress(tx, stages.Headers)
+	if err != nil {
+		return fmt.Errorf("getting headers progress for indexing decision: %w", err)
+	}
+
+	if err := buildOrDeferE2Indices(ctx, s, cfg, headersProgress); err != nil {
+		return err
+	}
+
+	if err := buildOrDeferE3Accessors(ctx, s, cfg, agg, headersProgress); err != nil {
+		return err
+	}
+
+	if temporal, ok := tx.(*temporal.RwTx); ok {
+		temporal.ForceReopenUnderlyingFilesTx() // otherwise next stages will not see just-indexed-files
+	}
+
+	// It's ok to notify before tx.Commit(), because RPCDaemon does read list of files by gRPC (not by reading from db)
+	if cfg.notifier.Events != nil {
+		cfg.notifier.Events.OnNewSnapshot()
+	}
+
+	frozenBlocks := cfg.blockReader.FrozenBlocks()
+	if s.BlockNumber < frozenBlocks { // allow genesis
+		if err := s.Update(tx, frozenBlocks); err != nil {
+			return err
+		}
+		s.BlockNumber = frozenBlocks
+	}
+
+	if err := rawdbreset.FillDBFromSnapshots(s.LogPrefix(), ctx, tx, cfg.dirs, cfg.blockReader, logger); err != nil {
+		return fmt.Errorf("FillDBFromSnapshots: %w", err)
+	}
+
+	if temporal, ok := tx.(*temporal.RwTx); ok {
+		temporal.ForceReopenUnderlyingFilesTx() // otherwise next stages will not see just-indexed-files
+	}
+
+	// In E3, the post-execution state is in domain files. After FillDBFromSnapshots,
+	// snapshot domain state may be ahead of the Execution stage progress (which is 0
+	// on a fresh node until ExecV3 runs and self-corrects via SeekCommitment). During
+	// that startup window the RPC layer can resolve `latest` to genesis (exec=0) while
+	// the cached state reader serves snapshot-tip state — a state-vs-rules mismatch
+	// that crashed sil_call on Gnosis with "invalid opcode: SHR" (#21066).
+	// Bump Execution stage progress to the snapshot commitment block so RPC sees a
+	// consistent view immediately, matching what ExecV3 would set on its first run.
+	if commitBlock := readCommitmentBlockFromDB(ctx, cfg.db); commitBlock > 0 {
+		execProgress, err := stages.GetStageProgress(tx, stages.Execution)
+		if err != nil {
+			return fmt.Errorf("get Execution stage progress: %w", err)
+		}
+		if execProgress < commitBlock {
+			if err := stages.SaveStageProgress(tx, stages.Execution, commitBlock); err != nil {
+				return fmt.Errorf("advance Execution stage to snapshot commitment block: %w", err)
+			}
+		}
+	}
+
+	{
+		cfg.blockReader.Snapshots().LogStat("download")
+		txNumsReader := cfg.blockReader.TxnumReader()
+		aggtx := state.AggTx(tx)
+		stats.LogStats(aggtx, tx, logger, func(endTxNumMinimax uint64) (uint64, error) {
+			histBlockNumProgress, _, err := txNumsReader.FindBlockNum(ctx, tx, endTxNumMinimax)
+			return histBlockNumProgress, err
+		})
+	}
+
+	return nil
+}
+
+// buildOrDeferE2Indices decides whether to build E2 block snapshot indices synchronously
+// or defer them to background processing.
+// On restart (headersProgress > 0), E2 indexing is skipped at startup. Missing indices
+// will be built in the background via BuildFilesInBackground (called from SnapshotsPrune
+// on every sync cycle).
+// Exception: Bor chains always index synchronously because BuildFiles has an early-exit
+// guard for Bor data readiness that may skip BuildMissedIndicesIfNeed.
+func buildOrDeferE2Indices(ctx context.Context, s *StageState, cfg SnapshotsCfg, headersProgress uint64) error {
+	isBor := cfg.chainConfig.Bor != nil
+	canDefer := headersProgress > 0 && !isBor
+
+	if !canDefer {
+		if err := cfg.blockRetire.BuildMissedIndicesIfNeed(ctx, s.LogPrefix(), cfg.notifier.Events); err != nil {
+			return err
+		}
+	} else {
+		log.Debug(fmt.Sprintf("[%s] Deferring E2 indexing to background", s.LogPrefix()), "reason", "restart", "headersProgress", headersProgress)
+	}
+	return nil
+}
+
+// buildOrDeferE3Accessors decides whether to build E3 state accessors synchronously
+// or defer them to background processing.
+// On restart (headersProgress > 0), E3 indexing is skipped at startup. Missing accessors
+// will be built in the background via BuildMissedAccessorsInBackground (called from
+// SnapshotsPrune on every sync cycle).
+// Unindexed state files are safely excluded from visible files by checkForVisibility
+// (which checks accessor presence), so queries correctly reflect only indexed data.
+// Note: unlike E2, there is no Bor exception — the background path calls
+// BuildMissedAccessors directly without any Bor-specific early-exit guards.
+func buildOrDeferE3Accessors(ctx context.Context, s *StageState, cfg SnapshotsCfg, agg *state.Aggregator, headersProgress uint64) error {
+	canDefer := headersProgress > 0
+
+	indexWorkers := estimate.IndexSnapshot.Workers()
+	if !canDefer {
+		if err := agg.BuildMissedAccessors(ctx, indexWorkers); err != nil {
+			return err
+		}
+	} else {
+		log.Debug(fmt.Sprintf("[%s] Deferring E3 indexing to background", s.LogPrefix()), "reason", "restart", "headersProgress", headersProgress)
+	}
+	return nil
+}
+
+func firstNonGenesisCheck(tx kv.RwTx, snapshots dbservices.BlockSnapshots, logPrefix string, dirs datadir.Dirs) error {
+	firstNonGenesis, err := rawdbv3.SecondKey(tx, kv.Headers)
+	if err != nil {
+		return err
+	}
+	if firstNonGenesis != nil {
+		firstNonGenesisBlockNumber := binary.BigEndian.Uint64(firstNonGenesis)
+		if snapshots.SegmentsMax()+1 < firstNonGenesisBlockNumber {
+			log.Warn(fmt.Sprintf("[%s] Some blocks are not in snapshots and not in db. This could have happened because the node was stopped at the wrong time; you can fix this with 'rm -rf %s' (this is not equivalent to a full resync)", logPrefix, dirs.Chaindata), "max_in_snapshots", snapshots.SegmentsMax(), "min_in_db", firstNonGenesisBlockNumber)
+			return fmt.Errorf("some blocks are not in snapshots and not in db. This could have happened because the node was stopped at the wrong time; you can fix this with 'rm -rf %s' (this is not equivalent to a full resync)", dirs.Chaindata)
+		}
+	}
+	return nil
+}
+
+func pruneCanonicalMarkers(ctx context.Context, tx kv.RwTx, blockReader dbservices.FullBlockReader) error {
+	pruneThreshold := rawdbreset.GetPruneMarkerSafeThreshold(blockReader)
+	if pruneThreshold == 0 {
+		return nil
+	}
+
+	c, err := tx.RwCursor(kv.HeaderCanonical) // Number -> Hash
+	if err != nil {
+		return err
+	}
+	defer c.Close()
+	var tdKey [40]byte
+	for k, v, err := c.First(); k != nil && err == nil; k, v, err = c.Next() {
+		blockNum := binary.BigEndian.Uint64(k)
+		if blockNum == 0 { // Do not prune genesis marker
+			continue
+		}
+		if blockNum >= pruneThreshold {
+			break
+		}
+		if err := tx.Delete(kv.HeaderNumber, v); err != nil {
+			return err
+		}
+		if dbg.PruneTotalDifficulty() {
+			copy(tdKey[:], k)
+			copy(tdKey[8:], v)
+			if err := tx.Delete(kv.HeaderTD, tdKey[:]); err != nil {
+				return err
+			}
+		}
+		if err := c.DeleteCurrent(); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// SnapshotsPrune moving block data from db into snapshots, removing old snapshots (if --prune.* enabled)
+func SnapshotsPrune(s *PruneState, cfg SnapshotsCfg, ctx context.Context, tx kv.RwTx, logger log.Logger) (err error) {
+	if dbg.NoPrune() {
+		return nil
+	}
+	freezingCfg := cfg.blockReader.FreezingCfg()
+	if freezingCfg.ProduceE2 && !dbg.NoBackgroundMaintenance() {
+		//TODO: initialSync maybe save files progress here
+
+		var minBlockNumber uint64
+
+		if s.CurrentSyncCycle.IsInitialCycle {
+			cfg.blockRetire.SetWorkers(estimate.CompressSnapshot.Workers())
+		} else {
+			cfg.blockRetire.SetWorkers(1)
+		}
+
+		started := cfg.blockRetire.BuildFilesInBackground(
+			ctx,
+			minBlockNumber,
+			s.ForwardProgress,
+			log.LvlDebug,
+			cfg.getSeederClient(),
+			func() error {
+				filesDeleted, err := retireBlockSnapshots(ctx, cfg, logger)
+				if filesDeleted && cfg.notifier != nil {
+					cfg.notifier.Events.OnNewSnapshot()
+				}
+				return err
+			},
+			func() {
+				if cfg.notifier != nil {
+					cfg.notifier.Events.OnRetirementDone()
+				}
+			})
+		if cfg.notifier != nil {
+			cfg.notifier.Events.OnRetirementStart(started)
+		}
+	}
+
+	pruneLimit := 10
+	pruneTimeout := 125 * time.Millisecond
+	if s.CurrentSyncCycle.IsInitialCycle {
+		pruneLimit = 10_000
+		pruneTimeout = time.Hour
+	}
+	if _, err := cfg.blockRetire.PruneAncientBlocks(tx, pruneLimit, pruneTimeout); err != nil {
+		return err
+	}
+	if err := pruneCanonicalMarkers(ctx, tx, cfg.blockReader); err != nil {
+		return err
+	}
+	return nil
+}
+
+func retireBlockSnapshots(ctx context.Context, cfg SnapshotsCfg, logger log.Logger) (bool, error) {
+	if dbg.NoRetire() {
+		return false, nil
+	}
+	tx, err := cfg.db.BeginRo(ctx)
+	if err != nil {
+		return false, err
+	}
+	defer tx.Rollback()
+	// Prune snapshots if necessary (remove .segs or idx files appropriately)
+	headNumber := cfg.blockReader.FrozenBlocks()
+	executionProgress, err := stages.GetStageProgress(tx, stages.Execution)
+	if err != nil {
+		return false, err
+	}
+	// If we are behind the execution stage, we should not prune snapshots
+	if headNumber > executionProgress || !cfg.prune.Blocks.Enabled() {
+		return false, nil
+	}
+
+	pruneTo := cfg.prune.Blocks.PruneTo(headNumber)
+	if pruneTo > executionProgress {
+		return false, nil
+	}
+
+	return cfg.blockRetire.RetireTransactionFiles(pruneTo, func(files []string) error {
+		return cfg.getSeederClient().Delete(ctx, files)
+	})
+}
+
+// readCommitmentBlockFromDB reads the commitment domain's "state" key via a
+// temporary RO tx. The RwTx from the snapshot stage is not temporal, so we
+// need a separate temporal RO tx to read domain data from snapshot files.
+// The value format: txNum(8 bytes) + blockNum(8 bytes) + trie state.
+func readCommitmentBlockFromDB(ctx context.Context, db kv.TemporalRwDB) uint64 {
+	roTx, err := db.BeginTemporalRo(ctx)
+	if err != nil {
+		return 0
+	}
+	defer roTx.Rollback()
+	v, _, err := roTx.GetLatest(kv.CommitmentDomain, commitmentdb.KeyCommitmentState)
+	if err != nil || len(v) < 16 {
+		return 0
+	}
+	return binary.BigEndian.Uint64(v[8:16])
+}

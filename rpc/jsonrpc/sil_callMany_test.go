@@ -1,0 +1,235 @@
+// Copyright 2024 The Erigon Authors
+// This file is part of Erigon.
+//
+// Erigon is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Lesser General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Erigon is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU Lesser General Public License for more details.
+//
+// You should have received a copy of the GNU Lesser General Public License
+// along with Erigon. If not, see <http://www.gnu.org/licenses/>.
+
+package jsonrpc
+
+import (
+	"bytes"
+	"context"
+	"encoding/hex"
+	"fmt"
+	"math/big"
+	"strconv"
+	"testing"
+	"time"
+
+	"github.com/holiman/uint256"
+	jsoniter "github.com/json-iterator/go"
+	"github.com/stretchr/testify/require"
+
+	"github.com/sila-chain/sila-erigon/cmd/rpcdaemon/rpcdaemontest"
+	"github.com/sila-chain/sila-erigon/common/crypto"
+	"github.com/sila-chain/sila-erigon/common/hexutil"
+	"github.com/sila-chain/sila-erigon/db/datadir"
+	"github.com/sila-chain/sila-erigon/db/kv/kvcache"
+	"github.com/sila-chain/sila-erigon/execution/abi/bind"
+	"github.com/sila-chain/sila-erigon/execution/abi/bind/backends"
+	"github.com/sila-chain/sila-erigon/execution/chain"
+	"github.com/sila-chain/sila-erigon/execution/types"
+	"github.com/sila-chain/sila-erigon/execution/vm"
+	"github.com/sila-chain/sila-erigon/execution/vm/savmtypes"
+	"github.com/sila-chain/sila-erigon/rpc"
+	"github.com/sila-chain/sila-erigon/rpc/silapi"
+	"github.com/sila-chain/sila-erigon/rpc/jsonrpc/contracts"
+	"github.com/sila-chain/sila-erigon/rpc/jsonstream"
+	"github.com/sila-chain/sila-erigon/rpc/rpccfg"
+)
+
+// Pins that an SAVM stored after the deadline has already fired is still cancelled.
+func TestSetupSAVMTimeoutCancelsSAVMStoredAfterExpiry(t *testing.T) {
+	parent, cancelParent := context.WithCancel(context.Background())
+	cancelParent()
+
+	_, storeSAVM, cleanup := setupSAVMTimeout(parent, time.Hour)
+	defer cleanup()
+
+	// let the one-shot AfterFunc fire before any SAVM is registered
+	time.Sleep(50 * time.Millisecond)
+
+	savm := vm.NewSAVM(savmtypes.BlockContext{}, savmtypes.TxContext{}, nil, chain.AllProtocolChanges, vm.Config{})
+	storeSAVM(savm)
+	require.True(t, savm.Cancelled())
+}
+
+func TestCallManyEmptyBundles(t *testing.T) {
+	m, _, _ := rpcdaemontest.CreateTestExecModule(t)
+	baseApi := newBaseApiForTest(m)
+	api := newSilApiForTest(baseApi, m.DB, nil, nil)
+	debugApi := NewPrivateDebugAPI(baseApi, m.DB, nil, 5000000, false)
+	ctx := context.Background()
+
+	txIndex := -1
+	stateCtx := StateContext{BlockNumber: rpc.BlockNumberOrHashWithNumber(rpc.LatestBlockNumber), TransactionIndex: &txIndex}
+
+	for name, bundles := range map[string][]Bundle{
+		"noBundles":         {},
+		"noTransactions":    {{}, {}},
+		"emptyTransactions": {{Transactions: []silapi.CallArgs{}}},
+	} {
+		_, err := api.CallMany(ctx, bundles, stateCtx, nil, nil)
+		require.EqualError(t, err, "empty bundles", name)
+
+		var buf bytes.Buffer
+		stream := jsonstream.New(jsoniter.NewStream(jsoniter.ConfigDefault, &buf, 4096))
+		err = debugApi.TraceCallMany(ctx, bundles, stateCtx, nil, stream)
+		require.EqualError(t, err, "empty bundles", name)
+	}
+}
+
+// block 1 contains 3 Transactions
+//	 1. deploy token A
+//	 2. mint address 2 100 token
+//	 3. transfer from address 2 to address 1
+
+// test 2 bundles
+// check balance of addr1 and addr 2 at the end of block and interblock
+
+func TestCallMany(t *testing.T) {
+	var (
+		key, _   = crypto.HexToECDSA("b71c71a67e1177ad4e901695e1b4b9ee17ae16c6668d313eac2f96dbcda3f291")
+		key1, _  = crypto.HexToECDSA("49a7b37aa6f6645917e7b807e9d1c00d4fa71f18343b0d4122a4d2df64dd6fee")
+		key2, _  = crypto.HexToECDSA("8a1f9a8f95be41cd7ccb6168179afb4504aefe388d1e14474d32c45c72ce7b7a")
+		address  = crypto.PubkeyToAddress(key.PublicKey)
+		address1 = crypto.PubkeyToAddress(key1.PublicKey)
+		address2 = crypto.PubkeyToAddress(key2.PublicKey)
+		gspec    = &types.Genesis{
+			Config: chain.TestChainBerlinConfig,
+			Alloc: types.GenesisAlloc{
+				address:  {Balance: big.NewInt(9000000000000000000)},
+				address1: {Balance: big.NewInt(200000000000000000)},
+				address2: {Balance: big.NewInt(300000000000000000)},
+			},
+			GasLimit: 10000000,
+		}
+		chainID = uint256.NewInt(1337)
+		ctx     = context.Background()
+
+		addr1BalanceCheck = "70a08231" + "000000000000000000000000" + address1.Hex()[2:]
+		addr2BalanceCheck = "70a08231" + "000000000000000000000000" + address2.Hex()[2:]
+		transferAddr2     = "70a08231" + "000000000000000000000000" + address1.Hex()[2:] + "0000000000000000000000000000000000000000000000000000000000000064"
+	)
+
+	hexBytes, _ := hex.DecodeString(addr2BalanceCheck)
+	balanceCallAddr2 := hexutil.Bytes(hexBytes)
+	hexBytes, _ = hex.DecodeString(addr1BalanceCheck)
+	balanceCallAddr1 := hexutil.Bytes(hexBytes)
+	hexBytes, _ = hex.DecodeString(transferAddr2)
+	transferCallData := hexutil.Bytes(hexBytes)
+
+	//submit 3 Transactions and commit the results
+	transactOpts, _ := bind.NewKeyedTransactorWithChainID(key, chainID)
+	transactOpts1, _ := bind.NewKeyedTransactorWithChainID(key1, chainID)
+	transactOpts2, _ := bind.NewKeyedTransactorWithChainID(key2, chainID)
+
+	contractBackend := backends.NewSimulatedBackend(t, gspec.Alloc, gspec.GasLimit)
+	defer contractBackend.Close()
+	stateCache := kvcache.New(kvcache.DefaultCoherentConfig)
+	tokenAddr, _, tokenContract, _ := contracts.DeployToken(transactOpts, contractBackend, address1)
+	tokenContract.Mint(transactOpts1, address2, big.NewInt(100))
+	tokenContract.Transfer(transactOpts2, address1, big.NewInt(100))
+	contractBackend.Commit()
+
+	// set up the callargs
+	var nonce hexutil.Uint64 = 1
+	var secondNonce hexutil.Uint64 = 2
+
+	db := contractBackend.DB()
+	engine := contractBackend.Engine()
+	api := newSilApiForTest(NewBaseApi(nil, stateCache, contractBackend.BlockReader(), false, rpccfg.DefaultSavmCallTimeout, engine, datadir.New(t.TempDir()), nil, 0, 0, 0), db, nil, nil)
+
+	callArgAddr1 := silapi.CallArgs{From: &address, To: &tokenAddr, Nonce: &nonce,
+		MaxPriorityFeePerGas: (*hexutil.Big)(big.NewInt(1e9)),
+		MaxFeePerGas:         (*hexutil.Big)(big.NewInt(1e10)),
+		Data:                 &balanceCallAddr1,
+	}
+	callArgAddr2 := silapi.CallArgs{From: &address, To: &tokenAddr, Nonce: &secondNonce,
+		MaxPriorityFeePerGas: (*hexutil.Big)(big.NewInt(1e9)),
+		MaxFeePerGas:         (*hexutil.Big)(big.NewInt(1e10)),
+		Data:                 &balanceCallAddr2,
+	}
+
+	callArgTransferAddr2 := silapi.CallArgs{From: &address2, To: &tokenAddr, Nonce: &nonce,
+		MaxPriorityFeePerGas: (*hexutil.Big)(big.NewInt(1e9)),
+		MaxFeePerGas:         (*hexutil.Big)(big.NewInt(1e10)),
+		Data:                 &transferCallData,
+	}
+
+	timeout := int64(50000)
+	txIndex := -1
+	res, err := api.CallMany(ctx, []Bundle{{
+		Transactions: []silapi.CallArgs{callArgAddr1, callArgAddr2}}}, StateContext{BlockNumber: rpc.BlockNumberOrHashWithNumber(rpc.LatestBlockNumber), TransactionIndex: &txIndex}, nil, &timeout)
+	if err != nil {
+		t.Errorf("sil_callMany: %v", err)
+	}
+
+	// parse the results and do balance checks
+	addr1CalRet := fmt.Sprintf("%v", res[0][0]["value"])[2:]
+	addr2CalRet := fmt.Sprintf("%v", res[0][1]["value"])[2:]
+	addr1Balance, err := strconv.ParseInt(addr1CalRet, 16, 64)
+	if err != nil {
+		t.Errorf("sil_callMany: %v", err)
+	}
+	addr2Balance, err := strconv.ParseInt(addr2CalRet, 16, 64)
+
+	if err != nil {
+		t.Errorf("sil_callMany: %v", err)
+	}
+	if addr1Balance != 100 || addr2Balance != 0 {
+		t.Errorf("sil_callMany: %v", "balanceUnmatch")
+	}
+
+	txIndex = 2
+	res, err = api.CallMany(ctx, []Bundle{{
+		Transactions: []silapi.CallArgs{callArgAddr1, callArgAddr2}}}, StateContext{BlockNumber: rpc.BlockNumberOrHashWithNumber(1), TransactionIndex: &txIndex}, nil, &timeout)
+	if err != nil {
+		t.Errorf("sil_callMany: %v", err)
+	}
+
+	addr1CalRet = fmt.Sprintf("%v", res[0][0]["value"])[2:]
+	addr2CalRet = fmt.Sprintf("%v", res[0][1]["value"])[2:]
+	addr1Balance, err = strconv.ParseInt(addr1CalRet, 16, 64)
+	if err != nil {
+		t.Errorf("%v", err)
+	}
+	addr2Balance, err = strconv.ParseInt(addr2CalRet, 16, 64)
+	if err != nil {
+		t.Errorf("%v", err)
+	}
+
+	if addr1Balance != 0 || addr2Balance != 100 {
+		t.Errorf("sil_callMany: %s", "balanceUnmatch")
+	}
+	txIndex = -1
+	res, err = api.CallMany(ctx, []Bundle{{Transactions: []silapi.CallArgs{callArgTransferAddr2, callArgAddr1, callArgAddr2}}}, StateContext{BlockNumber: rpc.BlockNumberOrHashWithNumber(rpc.LatestBlockNumber), TransactionIndex: &txIndex}, nil, &timeout)
+	if err != nil {
+		t.Errorf("%v", err)
+	}
+
+	addr1CalRet = fmt.Sprintf("%v", res[0][1]["value"])[2:]
+	addr2CalRet = fmt.Sprintf("%v", res[0][2]["value"])[2:]
+
+	addr1Balance, err = strconv.ParseInt(addr1CalRet, 16, 64)
+	if err != nil {
+		t.Errorf("%v", err)
+	}
+	addr2Balance, err = strconv.ParseInt(addr2CalRet, 16, 64)
+	if err != nil {
+		t.Errorf("%v", err)
+	}
+	if addr1Balance != 100 || addr2Balance != 0 {
+		t.Errorf("sil_callMany: %s", "balanceUnmatch")
+	}
+}

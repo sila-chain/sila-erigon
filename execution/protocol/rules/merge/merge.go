@@ -1,0 +1,516 @@
+// Copyright 2024 The Erigon Authors
+// This file is part of Erigon.
+//
+// Erigon is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Lesser General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Erigon is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU Lesser General Public License for more details.
+//
+// You should have received a copy of the GNU Lesser General Public License
+// along with Erigon. If not, see <http://www.gnu.org/licenses/>.
+
+package merge
+
+import (
+	"bytes"
+	"errors"
+	"fmt"
+	"sync"
+
+	"github.com/holiman/uint256"
+
+	"github.com/sila-chain/sila-erigon/common"
+	"github.com/sila-chain/sila-erigon/common/empty"
+	"github.com/sila-chain/sila-erigon/common/log/v3"
+	"github.com/sila-chain/sila-erigon/execution/chain"
+	"github.com/sila-chain/sila-erigon/execution/protocol/misc"
+	"github.com/sila-chain/sila-erigon/execution/protocol/params"
+	"github.com/sila-chain/sila-erigon/execution/protocol/rules"
+	"github.com/sila-chain/sila-erigon/execution/protocol/rules/aura"
+	"github.com/sila-chain/sila-erigon/execution/state"
+	"github.com/sila-chain/sila-erigon/execution/tracing"
+	"github.com/sila-chain/sila-erigon/execution/types"
+	"github.com/sila-chain/sila-erigon/execution/types/accounts"
+	"github.com/sila-chain/sila-erigon/execution/vm/savmtypes"
+	"github.com/sila-chain/sila-erigon/rpc"
+)
+
+// Constants for The Merge as specified by SIP-3675: Upgrade consensus to Proof-of-Stake
+var (
+	ProofOfStakeDifficulty = common.Num0        // PoS block's difficulty is always 0
+	ProofOfStakeNonce      = types.BlockNonce{} // PoS block's have all-zero nonces
+)
+
+var (
+	// errInvalidDifficulty is returned if the difficulty is non-zero.
+	errInvalidDifficulty = errors.New("invalid difficulty")
+
+	// errInvalidNonce is returned if the nonce is non-zero.
+	errInvalidNonce = errors.New("invalid nonce")
+
+	// errInvalidUncleHash is returned if a block contains a non-empty uncle list.
+	errInvalidUncleHash = errors.New("non empty uncle hash")
+
+	errOlderBlockTime = errors.New("timestamp older than parent")
+)
+
+// Merge rules engine for the Execution Layer.
+// Merge is a rules engine that combines the sil1 consensus and proof-of-stake
+// algorithm. The transition rule is described in the sil1/2 merge spec:
+// https://sips.sila.org/SIPS/sip-3675
+//
+// Note: After the Merge the work is mostly done on the Consensus Layer, so nothing much is to be added on this side.
+type Merge struct {
+	sil1Engine rules.Engine // Original rules engine used in sil1, e.g. silash
+
+	// Reusable buffer for collecting logs in Finalize - protected by logsBufMu
+	logsBufMu sync.Mutex
+	logsBuf   types.Logs
+}
+
+// New creates a new instance of the Merge Engine with the given embedded sil1 engine.
+func New(sil1Engine rules.Engine) *Merge {
+	if _, ok := sil1Engine.(*Merge); ok {
+		panic("nested rules engine")
+	}
+	return &Merge{sil1Engine: sil1Engine}
+}
+
+// InnerEngine returns the embedded sil1 rules engine.
+func (s *Merge) InnerEngine() rules.Engine {
+	return s.sil1Engine
+}
+
+// Type returns the type of the underlying rules engine.
+func (s *Merge) Type() chain.RulesName {
+	return s.sil1Engine.Type()
+}
+
+// Author implements rules.Engine, returning the header's coinbase as the
+// proof-of-stake verified author of the block.
+// This is thread-safe (only access the header.Coinbase or the underlying engine's thread-safe method)
+func (s *Merge) Author(header *types.Header) (accounts.Address, error) {
+	if !misc.IsPoSHeader(header) {
+		return s.sil1Engine.Author(header)
+	}
+	return accounts.InternAddress(header.Coinbase), nil
+}
+
+func (s *Merge) VerifyHeader(chain rules.ChainHeaderReader, header *types.Header, seal bool) error {
+	reached, err := IsTTDReached(chain, header.ParentHash, header.Number.Uint64()-1)
+	if err != nil {
+		return err
+	}
+	if !reached {
+		// Not verifying seals if the TTD is passed
+		return s.sil1Engine.VerifyHeader(chain, header, !chain.Config().TerminalTotalDifficultyPassed)
+	}
+	// Short circuit if the parent is not known
+	parent := chain.GetHeader(header.ParentHash, header.Number.Uint64()-1)
+	if parent == nil {
+		return rules.ErrUnknownAncestor
+	}
+
+	return s.verifyHeader(chain, header, parent)
+}
+
+// VerifyUncles implements rules.Engine, always returning an error for any
+// uncles as this consensus mechanism doesn't permit uncles.
+func (s *Merge) VerifyUncles(chain rules.ChainReader, header *types.Header, uncles []*types.Header) error {
+	if !misc.IsPoSHeader(header) {
+		return s.sil1Engine.VerifyUncles(chain, header, uncles)
+	}
+	if len(uncles) > 0 {
+		return errors.New("uncles not allowed")
+	}
+	return nil
+}
+
+// Prepare makes sure difficulty and nonce are correct
+func (s *Merge) Prepare(chain rules.ChainHeaderReader, header *types.Header, state *state.IntraBlockState) error {
+	reached, err := IsTTDReached(chain, header.ParentHash, header.Number.Uint64()-1)
+	if err != nil {
+		return err
+	}
+	if !reached {
+		return s.sil1Engine.Prepare(chain, header, state)
+	}
+	header.Difficulty = *ProofOfStakeDifficulty
+	header.Nonce = ProofOfStakeNonce
+	return nil
+}
+
+func (s *Merge) CalculateRewards(config *chain.Config, header *types.Header, uncles []*types.Header, syscall rules.SystemCall,
+) ([]rules.Reward, error) {
+	_, isAura := s.sil1Engine.(*aura.AuRa)
+	if !misc.IsPoSHeader(header) || isAura {
+		return s.sil1Engine.CalculateRewards(config, header, uncles, syscall)
+	}
+	return []rules.Reward{}, nil
+}
+
+func (s *Merge) Finalize(config *chain.Config, header *types.Header, state *state.IntraBlockState,
+	uncles []*types.Header, receipts types.Receipts, withdrawals []*types.Withdrawal,
+	chain rules.ChainReader, syscall rules.SystemCall, skipReceiptsEval bool, logger log.Logger,
+) (types.FlatRequests, error) {
+	if !misc.IsPoSHeader(header) {
+		return s.sil1Engine.Finalize(config, header, state, uncles, receipts, withdrawals, chain, syscall, skipReceiptsEval, logger)
+	}
+
+	rewards, err := s.CalculateRewards(config, header, uncles, syscall)
+	if err != nil {
+		return nil, err
+	}
+	for _, r := range rewards {
+		switch r.Kind {
+		case rules.RewardAuthor:
+			state.AddBalance(r.Beneficiary, r.Amount, tracing.BalanceIncreaseRewardMineBlock)
+		case rules.RewardUncle:
+			state.AddBalance(r.Beneficiary, r.Amount, tracing.BalanceIncreaseRewardMineUncle)
+		default:
+			state.AddBalance(r.Beneficiary, r.Amount, tracing.BalanceChangeUnspecified)
+		}
+	}
+
+	if withdrawals != nil {
+		if auraEngine, ok := s.sil1Engine.(*aura.AuRa); ok {
+			if err := auraEngine.ExecuteSystemWithdrawals(withdrawals, syscall); err != nil {
+				return nil, err
+			}
+		} else {
+			for _, w := range withdrawals {
+				amountInWei := new(uint256.Int).Mul(uint256.NewInt(w.Amount), uint256.NewInt(common.GWei))
+				state.AddBalance(accounts.InternAddress(w.Address), *amountInWei, tracing.BalanceIncreaseWithdrawal)
+			}
+		}
+	}
+
+	var rs types.FlatRequests
+	if config.IsSilaPrague(header.Time) && !skipReceiptsEval {
+		reqCap := 3
+		if config.IsSilaAmsterdam(header.Time) {
+			reqCap = 5
+		}
+		rs = make(types.FlatRequests, 0, reqCap) // deposit, withdrawal, consolidation, plus builder_deposit, builder_exit if SilaAmsterdam is active
+
+		// Try to reuse buffer, fall back to allocation if concurrent access
+		var allLogs types.Logs
+		reuseBuffer := s.logsBufMu.TryLock()
+		if reuseBuffer {
+			allLogs = s.logsBuf[:0]
+		} else {
+			allLogs = make(types.Logs, 0, len(receipts)*4)
+		}
+
+		for i, rec := range receipts {
+			if rec == nil {
+				if reuseBuffer {
+					s.logsBuf = allLogs
+					s.logsBufMu.Unlock()
+				}
+				return nil, fmt.Errorf("nil receipt: block %d, txId %d, receipts %s", header.Number, i, receipts)
+			}
+			allLogs = append(allLogs, rec.Logs...)
+		}
+		depositReqs, err := misc.ParseDepositLogs(allLogs, config.DepositContract)
+		if reuseBuffer {
+			s.logsBuf = allLogs // save back (might have grown)
+			s.logsBufMu.Unlock()
+		}
+		if err != nil {
+			return nil, fmt.Errorf("error: could not parse requests logs: %v", err)
+		}
+		if depositReqs != nil {
+			rs = append(rs, *depositReqs)
+		}
+		withdrawalReq, err := misc.DequeueWithdrawalRequests7002(syscall, state, config.GetWithdrawalRequestContract())
+		if err != nil {
+			return nil, err
+		}
+		if withdrawalReq != nil {
+			rs = append(rs, *withdrawalReq)
+		}
+		consolidations, err := misc.DequeueConsolidationRequests7251(syscall, state, config.GetConsolidationRequestContract())
+		if err != nil {
+			return nil, err
+		}
+		if consolidations != nil {
+			rs = append(rs, *consolidations)
+		}
+
+		if config.IsSilaAmsterdam(header.Time) {
+			// SIP-8282
+			builderDepositReq, err := misc.DequeueBuilderDepositRequests(syscall, state, config.GetBuilderDepositContract())
+			if err != nil {
+				return nil, err
+			}
+			if builderDepositReq != nil {
+				rs = append(rs, *builderDepositReq)
+			}
+
+			// SIP-8282
+			builderExitReq, err := misc.DequeueBuilderExitRequests(syscall, state, config.GetBuilderExitContract())
+			if err != nil {
+				return nil, err
+			}
+			if builderExitReq != nil {
+				rs = append(rs, *builderExitReq)
+			}
+		}
+		if header.RequestsHash != nil {
+			rh := rs.Hash()
+			if *header.RequestsHash != *rh {
+				return nil, fmt.Errorf("error: invalid requests root hash in header, expected: %v, got:%v", header.RequestsHash, rh)
+			}
+		}
+	}
+
+	return rs, nil
+}
+
+func (s *Merge) FinalizeAndAssemble(config *chain.Config, header *types.Header, state *state.IntraBlockState,
+	txs types.Transactions, uncles []*types.Header, receipts types.Receipts, withdrawals []*types.Withdrawal, chain rules.ChainReader, syscall rules.SystemCall, call rules.Call, logger log.Logger,
+) (*types.Block, types.FlatRequests, error) {
+	if !misc.IsPoSHeader(header) {
+		return s.sil1Engine.FinalizeAndAssemble(config, header, state, txs, uncles, receipts, withdrawals, chain, syscall, call, logger)
+	}
+	header.RequestsHash = nil
+	outRequests, err := s.Finalize(config, header, state, uncles, receipts, withdrawals, chain, syscall, false, logger)
+	if err != nil {
+		return nil, nil, err
+	}
+	if config.IsSilaPrague(header.Time) {
+		header.RequestsHash = outRequests.Hash()
+	}
+	return types.NewBlockForAsembling(header, txs, uncles, receipts, withdrawals), outRequests, nil
+}
+
+func (s *Merge) SealHash(header *types.Header) (hash common.Hash) {
+	return s.sil1Engine.SealHash(header)
+}
+
+func (s *Merge) CalcDifficulty(chain rules.ChainHeaderReader, time, parentTime uint64, parentDifficulty uint256.Int, parentNumber uint64, parentHash, parentUncleHash common.Hash, parentAuRaStep uint64) uint256.Int {
+	reached, err := IsTTDReached(chain, parentHash, parentNumber)
+	if err != nil {
+		return *ProofOfStakeDifficulty
+	}
+	if !reached {
+		return s.sil1Engine.CalcDifficulty(chain, time, parentTime, parentDifficulty, parentNumber, parentHash, parentUncleHash, parentAuRaStep)
+	}
+	return *ProofOfStakeDifficulty
+}
+
+func (c *Merge) TxDependencies(h *types.Header) [][]int {
+	return nil
+}
+
+// verifyHeader checks whether a Proof-of-Stake header conforms to the consensus rules of the
+// stock Sila rules engine with SIP-3675 modifications.
+func (s *Merge) verifyHeader(chain rules.ChainHeaderReader, header, parent *types.Header) error {
+
+	if uint64(len(header.Extra)) > params.MaximumExtraDataSize {
+		return fmt.Errorf("extra-data longer than %d bytes (%d)", params.MaximumExtraDataSize, len(header.Extra))
+	}
+
+	if header.Time <= parent.Time {
+		return errOlderBlockTime
+	}
+
+	if header.Difficulty.Cmp(ProofOfStakeDifficulty) != 0 {
+		return errInvalidDifficulty
+	}
+
+	if !bytes.Equal(header.Nonce[:], ProofOfStakeNonce[:]) {
+		return errInvalidNonce
+	}
+
+	// Verify that the gas limit is within cap
+	if header.GasLimit > params.MaxBlockGasLimit {
+		return fmt.Errorf("invalid gasLimit: have %v, max %v", header.GasLimit, params.MaxBlockGasLimit)
+	}
+	// Verify that the gasUsed is <= gasLimit
+	if header.GasUsed > header.GasLimit {
+		return fmt.Errorf("invalid gasUsed: have %d, gasLimit %d", header.GasUsed, header.GasLimit)
+	}
+
+	// Verify that the block number is parent's +1
+	if diff, overflow := new(uint256.Int).SubOverflow(&header.Number, &parent.Number); overflow || diff.CmpUint64(1) != 0 {
+		return rules.ErrInvalidNumber
+	}
+
+	if header.UncleHash != empty.UncleHash {
+		return errInvalidUncleHash
+	}
+
+	if err := misc.VerifySip1559Header(chain.Config(), parent, header); err != nil {
+		return err
+	}
+	if err := misc.VerifyParentGasLimit(chain.Config(), parent, header); err != nil {
+		return err
+	}
+
+	// Verify existence / non-existence of withdrawalsHash
+	shanghai := chain.Config().IsSilaShanghai(header.Time)
+	if shanghai && header.WithdrawalsHash == nil {
+		return errors.New("missing withdrawalsHash")
+	}
+	if !shanghai && header.WithdrawalsHash != nil {
+		return rules.ErrUnexpectedWithdrawals
+	}
+
+	if !chain.Config().IsSilaCancun(header.Time) {
+		return misc.VerifyAbsenceOfSilaCancunHeaderFields(header)
+	}
+	if err := misc.VerifyPresenceOfSilaCancunHeaderFields(header); err != nil {
+		return err
+	}
+	expectedExcessBlobGas := misc.CalcExcessBlobGas(chain.Config(), parent, header.Time)
+	if *header.ExcessBlobGas != expectedExcessBlobGas {
+		return fmt.Errorf("invalid excessBlobGas: have %d, want %d", *header.ExcessBlobGas, expectedExcessBlobGas)
+	}
+
+	// Verify existence / non-existence of requestsHash
+	prague := chain.Config().IsSilaPrague(header.Time)
+	if prague && header.RequestsHash == nil {
+		return errors.New("missing requestsHash")
+	}
+	if !prague && header.RequestsHash != nil {
+		return rules.ErrUnexpectedRequests
+	}
+
+	// Verify existence / non-existence of slotNumber & blockAccessListHash
+	amsterdam := chain.Config().IsSilaAmsterdam(header.Time)
+	if amsterdam {
+		if header.SlotNumber == nil {
+			// TODO: No Slot Error Yet - Treat it as optional for hive testing
+			//return rules.ErrMissingSlotNumber
+		}
+		if !chain.Config().IsSIPDisabled(7928) {
+			if header.BlockAccessListHash == nil {
+				return rules.ErrMissingBlockAccessListHash
+			}
+		}
+	} else {
+		if header.SlotNumber != nil {
+			return rules.ErrUnexpectedSlotNumber
+		}
+		if header.BlockAccessListHash != nil {
+			return rules.ErrUnexpectedBlockAccessListHash
+		}
+	}
+	return nil
+}
+
+func (s *Merge) Seal(chain rules.ChainHeaderReader, blockWithReceipts *types.BlockWithReceipts, results chan<- *types.BlockWithReceipts, stop <-chan struct{}) error {
+	block := blockWithReceipts.Block
+	receipts := blockWithReceipts.Receipts
+	requests := blockWithReceipts.Requests
+	blockAccessList := blockWithReceipts.BlockAccessList
+	if !misc.IsPoSHeader(block.HeaderNoCopy()) {
+		return s.sil1Engine.Seal(chain, blockWithReceipts, results, stop)
+	}
+
+	header := block.Header()
+	header.Nonce = ProofOfStakeNonce
+
+	select {
+	case results <- &types.BlockWithReceipts{Block: block.WithSeal(header), Receipts: receipts, Requests: requests, BlockAccessList: blockAccessList}:
+	default:
+		log.Warn("Sealing result is not read", "sealhash", block.Hash())
+	}
+
+	return nil
+}
+
+func (s *Merge) IsServiceTransaction(sender accounts.Address, syscall rules.SystemCall) bool {
+	return s.sil1Engine.IsServiceTransaction(sender, syscall)
+}
+
+func (s *Merge) Initialize(config *chain.Config, chain rules.ChainHeaderReader, header *types.Header,
+	state *state.IntraBlockState, syscall rules.SysCallCustom, logger log.Logger, tracer *tracing.Hooks,
+) error {
+	if !misc.IsPoSHeader(header) {
+		return s.sil1Engine.Initialize(config, chain, header, state, syscall, logger, tracer)
+	}
+
+	// See https://hackmd.io/@filoozom/rycoQITlWl
+	if config.BalancerTime != nil && header.Time >= *config.BalancerTime {
+		parent := chain.GetHeader(header.ParentHash, header.Number.Uint64()-1)
+		if parent == nil {
+			return rules.ErrUnknownAncestor
+		}
+		if parent.Time < *config.BalancerTime { // first Balancer HF block
+			for address, rewrittenCode := range config.BalancerRewriteBytecode {
+				state.SetCode(accounts.InternAddress(address), rewrittenCode, tracing.CodeChangeUnspecified)
+			}
+		}
+	}
+
+	if config.IsSilaCancun(header.Time) && header.ParentBeaconBlockRoot != nil {
+		// Only allocate VMContext when a tracer is attached; this avoids a
+		// heap allocation on every SilaCancun block during normal (un-traced) import.
+		var vmContext *tracing.VMContext
+		if tracer != nil {
+			random := header.MixDigest
+			// GasPrice is intentionally zero — system calls have no gas price.
+			vmContext = &tracing.VMContext{
+				Coinbase:        accounts.InternAddress(header.Coinbase),
+				BlockNumber:     header.Number.Uint64(),
+				Time:            header.Time,
+				Random:          &random,
+				ChainConfig:     config,
+				IntraBlockState: state,
+			}
+		}
+		misc.ApplyBeaconRootSip4788(header.ParentBeaconBlockRoot, func(addr accounts.Address, data []byte) ([]byte, error) {
+			return syscall(addr, data, state, header, false /* constCall */)
+		}, tracer, vmContext)
+	}
+	if config.IsSilaPrague(header.Time) {
+		if err := misc.StoreBlockHashesSip2935(header, state); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (s *Merge) APIs(chain rules.ChainHeaderReader) []rpc.API {
+	return s.sil1Engine.APIs(chain)
+}
+
+func (s *Merge) GetTransferFunc() savmtypes.TransferFunc {
+	return s.sil1Engine.GetTransferFunc()
+}
+
+func (s *Merge) GetPostApplyMessageFunc() savmtypes.PostApplyMessageFunc {
+	return misc.LogSelfDestructedAccounts // SIP-7708
+}
+
+func (s *Merge) ValidateBlockPostExecution(chainConfig *chain.Config, header *types.Header,
+	gasUsed, blobGasUsed uint64, checkReceipts, checkBloom bool,
+	receipts types.Receipts, txns types.Transactions, logger log.Logger) error {
+	return rules.DefaultBlockPostValidation(chainConfig, header, gasUsed, blobGasUsed, checkReceipts, checkBloom, receipts, txns, logger)
+}
+
+func (s *Merge) Close() error {
+	return s.sil1Engine.Close()
+}
+
+// IsTTDReached checks if the TotalTerminalDifficulty has been surpassed on the `parentHash` block.
+// It depends on the parentHash already being stored in the database.
+// If the total difficulty is not stored in the database a ErrUnknownAncestorTD error is returned.
+func IsTTDReached(chain rules.ChainHeaderReader, parentHash common.Hash, number uint64) (bool, error) {
+	if chain.Config().TerminalTotalDifficulty == nil {
+		return false, nil
+	}
+	td := chain.GetTd(parentHash, number)
+	if td == nil {
+		return false, rules.ErrUnknownAncestorTD
+	}
+	return td.Cmp(chain.Config().TerminalTotalDifficulty) >= 0, nil
+}

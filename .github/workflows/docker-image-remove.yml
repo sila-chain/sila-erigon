@@ -1,0 +1,46 @@
+name: Remove docker image
+run-name: Request to remove sila-chain/sila-erigon:${{ inputs.docker_image_tag }} by @${{ github.actor }}
+
+env:
+  DOCKERHUB_REPOSITORY: "sila-chain/sila-erigon"
+  API_URL: "https://hub.docker.com/v2/repositories/sila-chain/sila-erigon/tags"
+
+on:
+  push:
+    branches-ignore:
+      - '**'
+  workflow_dispatch:
+    inputs:
+      docker_image_tag:
+        required: true
+        type: string
+        default: 'not_yet_defined'
+        description: 'Docker image tag to remove from hub.docker.com. Works only for sila-chain/sila-erigon'
+
+jobs:
+
+  build-release:
+    runs-on: ubuntu-latest
+    environment: dockerhub-publish
+    timeout-minutes: 15
+    name: Remove docker image
+
+    steps:
+
+      - name: Run API Call
+        env:
+          TOKEN: ${{ secrets.DOCKERHUB_PUSH_TOKEN }}
+          DOCKER_IMAGE_TAG: ${{ inputs.docker_image_tag }}
+        run: |
+          output_code=$(curl --write-out %{http_code} --output curl-output.log \
+                    -s -X DELETE -H "Accept: application/json" \
+                    -H "Authorization: JWT $TOKEN" \
+                    "$API_URL/$DOCKER_IMAGE_TAG" )
+          if [ $output_code -ne 204 ]; then
+            echo "ERROR: failed to remove docker image $DOCKERHUB_REPOSITORY:$DOCKER_IMAGE_TAG"
+            echo "ERROR: API response: $(cat curl-output.log)."
+            exit 1
+          else
+            echo "SUCCESS: docker image $DOCKERHUB_REPOSITORY:$DOCKER_IMAGE_TAG removed."
+            exit 0
+          fi

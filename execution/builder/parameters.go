@@ -1,0 +1,42 @@
+// Copyright 2024 The Erigon Authors
+// This file is part of Erigon.
+//
+// Erigon is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Lesser General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Erigon is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU Lesser General Public License for more details.
+//
+// You should have received a copy of the GNU Lesser General Public License
+// along with Erigon. If not, see <http://www.gnu.org/licenses/>.
+
+package builder
+
+import (
+	"github.com/sila-chain/sila-erigon/common"
+	"github.com/sila-chain/sila-erigon/execution/types"
+	"github.com/sila-chain/sila-erigon/txnprovider"
+)
+
+// Parameters for PoS block building
+// See also https://github.com/sila-chain/execution-apis/blob/main/src/engine/amsterdam.md#payloadattributesv4
+type Parameters struct {
+	PayloadId             uint64
+	ParentHash            common.Hash
+	Timestamp             uint64
+	PrevRandao            common.Hash
+	SuggestedFeeRecipient common.Address
+	Withdrawals           []*types.Withdrawal // added in Shapella (SIP-4895)
+	ParentBeaconBlockRoot *common.Hash        // added in Dencun (SIP-4788)
+	SlotNumber            *uint64             // added in SilaAmsterdam (SIP-7843)
+	TargetGasLimit        *uint64             // added in Gloas (SIP-7732)
+	// CustomTxnProvider overrides the block's transaction source when non-nil.
+	// nil → use the injected TxnProvider (normal mempool path)
+	CustomTxnProvider txnprovider.TxnProvider
+	// ExtraData overrides the builder's configured extra data when non-nil.
+	ExtraData []byte
+}

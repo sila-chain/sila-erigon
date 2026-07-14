@@ -1,0 +1,99 @@
+// Copyright 2024 The Erigon Authors
+// This file is part of Erigon.
+//
+// Erigon is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Lesser General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Erigon is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU Lesser General Public License for more details.
+//
+// You should have received a copy of the GNU Lesser General Public License
+// along with Erigon. If not, see <http://www.gnu.org/licenses/>.
+
+package main
+
+import (
+	"cmp"
+	"context"
+	"fmt"
+	"os"
+
+	"github.com/urfave/cli/v3"
+
+	"github.com/sila-chain/sila-erigon/common"
+
+	"github.com/sila-chain/sila-erigon/cmd/erigon/node"
+	erigonapp "github.com/sila-chain/sila-erigon/cmd/utils/app"
+	"github.com/sila-chain/sila-erigon/common/log/v3"
+	"github.com/sila-chain/sila-erigon/db/datadir"
+	"github.com/sila-chain/sila-erigon/db/version"
+	"github.com/sila-chain/sila-erigon/diagnostics/metrics"
+	"github.com/sila-chain/sila-erigon/diagnostics/syscheck"
+	erigoncli "github.com/sila-chain/sila-erigon/node/cli"
+	"github.com/sila-chain/sila-erigon/node/debug"
+)
+
+func main() {
+	var err error
+	common.WithProfilersMain(func() {
+		app := erigonapp.MakeApp("erigon", runErigon, erigoncli.DefaultFlags)
+		err = app.Run(context.Background(), os.Args)
+		if err != nil {
+			_, printErr := fmt.Fprintln(os.Stderr, err)
+			if printErr != nil {
+				log.Warn("Fprintln error", "err", printErr)
+			}
+		}
+	})
+	if err != nil {
+		os.Exit(1)
+	}
+}
+
+func runErigon(ctx context.Context, cliCtx *cli.Command) (err error) {
+	logger, tracer, metricsMux, pprofMux, err := debug.Setup(ctx, cliCtx, true /* rootLogger */)
+	if err != nil {
+		return
+	}
+
+	syscheck.CheckKernelAllocationHints(ctx, logger)
+
+	debugMux := cmp.Or(metricsMux, pprofMux)
+
+	// Log the full command used to start the program (with sensitive info like URLs and IP addresses redacted)
+	logger.Info("Startup command", "cmd", log.RedactArgs(os.Args))
+
+	// initializing the node and providing the current git commit there
+
+	logger.Info("Build info", "git_branch", version.GitBranch, "git_tag", version.GitTag, "git_commit", version.GitCommit)
+	erigonInfoGauge := metrics.GetOrCreateGauge(fmt.Sprintf(`erigon_info{version="%s",commit="%s"}`, version.VersionNoMeta, version.GitCommit))
+	erigonInfoGauge.Set(1)
+
+	nodeCfg, err := node.NewNodConfigUrfave(cliCtx, debugMux, logger)
+	if err != nil {
+		return err
+	}
+	if err := datadir.ApplyMigrations(nodeCfg.Dirs); err != nil {
+		return err
+	}
+
+	silCfg := node.NewSilConfigUrfave(ctx, cliCtx, nodeCfg, logger)
+
+	silNode, err := node.New(ctx, nodeCfg, silCfg, logger, tracer)
+	if err != nil {
+		log.Error("Erigon startup", "err", err)
+		return err
+	}
+
+	//diagnostics.Setup(cliCtx, silNode, metricsMux, pprofMux)
+
+	err = silNode.Serve()
+	if err != nil {
+		log.Error("error while serving an Erigon node", "err", err)
+	}
+	return err
+}
