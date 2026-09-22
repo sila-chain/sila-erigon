@@ -34,47 +34,47 @@ func NewGater(cfg *P2PConfig) (g *Gater, err error) {
 	return g, nil
 }
 
-// IntsrceptPeerDial tests whether we're permitted to Dial the specified peer.
+// InterceptPeerDial tests whether we're permitted to Dial the specified peer.
 // This is called by the network.Network implementation when dialling a peer.
-func (g *Gater) IntsrceptPeerDial(p peer.ID) (allow bool) {
+func (g *Gater) InterceptPeerDial(p peer.ID) (allow bool) {
 	return true
 }
 
-// IntsrceptAddrDial tests whether we're permitted to dial the specified
+// InterceptAddrDial tests whether we're permitted to dial the specified
 // multiaddr for the given peer.
 //
 // This is called by the network.Network implementation after it has
 // resolved the peer's addrs, and prior to dialling each.
-func (g *Gater) IntsrceptAddrDial(_ peer.ID, n multiaddr.Multiaddr) (allow bool) {
+func (g *Gater) InterceptAddrDial(_ peer.ID, n multiaddr.Multiaddr) (allow bool) {
 	return filterConnections(g.filter, n)
 }
 
-// IntsrceptAccept tests whether an incipient inbound connection is allowed.
+// InterceptAccept tests whether an incipient inbound connection is allowed.
 //
 // This is called by the upgrader, or by the transport directly (e.g. QUIC,
 // Bluetooth), straight after it has accepted a connection from its socket.
-func (g *Gater) IntsrceptAccept(n network.ConnMultiaddrs) (allow bool) {
+func (g *Gater) InterceptAccept(n network.ConnMultiaddrs) (allow bool) {
 	return filterConnections(g.filter, n.RemoteMultiaddr())
 }
 
-// IntsrceptSecured tests whether a given connection, now authenticated,
+// InterceptSecured tests whether a given connection, now authenticated,
 // is allowed.
 //
 // This is called by the upgrader, after it has performed the security
 // handshake, and before it negotiates the muxer, or by the directly by the
 // transport, at the exact same checkpoint.
-func (g *Gater) IntsrceptSecured(_ network.Direction, _ peer.ID, _ network.ConnMultiaddrs) (allow bool) {
+func (g *Gater) InterceptSecured(_ network.Direction, _ peer.ID, _ network.ConnMultiaddrs) (allow bool) {
 	return true
 }
 
-// IntsrceptUpgraded tests whether a fully capable connection is allowed.
+// InterceptUpgraded tests whether a fully capable connection is allowed.
 //
 // At this point, the connection a multiplexer has been selected.
 // When rejecting a connection, the gater can return a DisconnectReason.
 // Refer to the godoc on the ConnectionGater type for more information.
 //
 // NOTE: the go-libp2p implementation currently IGNORES the disconnect reason.
-func (g *Gater) IntsrceptUpgraded(_ network.Conn) (allow bool, reason control.DisconnectReason) {
+func (g *Gater) InterceptUpgraded(_ network.Conn) (allow bool, reason control.DisconnectReason) {
 	return true, 0
 }
 

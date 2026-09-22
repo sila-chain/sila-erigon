@@ -39,7 +39,7 @@ func init() {
 		With("verify", spectest.UnimplementedHandler)
 	TestFormats.Add("epoch_processing").
 		With("effective_balance_updates", effectiveBalancesUpdateTest).
-		With("sil1_data_reset", sil1DataResetTest).
+		With("eth1_data_reset", eth1DataResetTest).
 		With("historical_roots_update", historicalRootsUpdateTest).
 		With("inactivity_updates", inactivityUpdateTest).
 		With("justification_and_finalization", justificationFinalizationTest).
@@ -136,8 +136,8 @@ func addSszTests() {
 		With("Deposit", getSSZStaticConsensusTest(&cltypes.Deposit{})).
 		With("DepositData", getSSZStaticConsensusTest(&cltypes.DepositData{})).
 		//	With("DepositMessage", getSSZStaticConsensusTest(&cltypes.DepositMessage{})).
-		// With("Sil1Block", getSSZStaticConsensusTest(&cltypes.Sil1Block{})).
-		With("Sil1Data", getSSZStaticConsensusTest(&cltypes.Sil1Data{})).
+		// With("Eth1Block", getSSZStaticConsensusTest(&cltypes.Eth1Block{})).
+		With("Eth1Data", getSSZStaticConsensusTest(&cltypes.Eth1Data{})).
 		With("Fork", getSSZStaticConsensusTest(&cltypes.Fork{})).
 		//With("ForkData", getSSZStaticConsensusTest(&cltypes.ForkData{})).
 		//With("HistoricalBatch", getSSZStaticConsensusTest(&cltypes.HistoricalBatch{})).
@@ -162,8 +162,8 @@ func addSszTests() {
 		//	With("SyncCommitteeMessage", getSSZStaticConsensusTest(&cltypes.SyncCommitteeMessage{})).
 		With("Validator", getSSZStaticConsensusTest(solid.NewValidator())).
 		With("ExecutionPayloadHeader", sszStaticTestNewObjectByFunc(
-			func(v clparams.StateVersion) *cltypes.Sil1Header {
-				return cltypes.NewSil1Header(v)
+			func(v clparams.StateVersion) *cltypes.Eth1Header {
+				return cltypes.NewEth1Header(v)
 			}, withTestJson())).
 		With("SyncCommitteeContribution", sszStaticTestByEmptyObject(&cltypes.Contribution{})).
 		With("Withdrawal", sszStaticTestByEmptyObject(&cltypes.Withdrawal{}, withTestJson())).
@@ -180,8 +180,8 @@ func addSszTests() {
 				return cltypes.NewSignedBeaconBlock(&clparams.SilaMainnetBeaconConfig, v)
 			}, withTestJson())).
 		With("ExecutionPayload", sszStaticTestNewObjectByFunc(
-			func(v clparams.StateVersion) *cltypes.Sil1Block {
-				return cltypes.NewSil1Block(v, &clparams.SilaMainnetBeaconConfig)
+			func(v clparams.StateVersion) *cltypes.Eth1Block {
+				return cltypes.NewEth1Block(v, &clparams.SilaMainnetBeaconConfig)
 			}, withTestJson())).
 		With("ExecutionRequests", sszStaticTestNewObjectByFunc(
 			func(v clparams.StateVersion) *cltypes.ExecutionRequests {

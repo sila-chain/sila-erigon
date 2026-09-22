@@ -34,8 +34,8 @@ import (
 	"github.com/sila-chain/sila-erigon/polygon/bor/borcfg"
 )
 
-// VerifySip1559Header checks base fee only; gas limit is in VerifyParentGasLimit.
-func VerifySip1559Header(config *chain.Config, parent, header *types.Header) error {
+// VerifyEip1559Header checks base fee only; gas limit is in VerifyParentGasLimit.
+func VerifyEip1559Header(config *chain.Config, parent, header *types.Header) error {
 	if header.BaseFee == nil {
 		return errors.New("header is missing baseFee")
 	}

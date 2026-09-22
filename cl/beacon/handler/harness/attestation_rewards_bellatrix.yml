@@ -11,7 +11,7 @@ tests:
     actual:
       handler: i
       method: post
-      path: /sil/v1/beacon/rewards/attestations/{{.Vars.justified_epoch}}
+      path: /sila/v1/beacon/rewards/attestations/{{.Vars.justified_epoch}}
   - name: two validators
     expect:
       file: "attestations_2"
@@ -19,13 +19,13 @@ tests:
     actual:
       handler: i
       method: post
-      path: /sil/v1/beacon/rewards/attestations/{{.Vars.justified_epoch}}
+      path: /sila/v1/beacon/rewards/attestations/{{.Vars.justified_epoch}}
       body:
         data: ["1","4"]
   - name: not found
     actual:
       handler: i
       method: post
-      path: /sil/v1/beacon/rewards/attestations/{{.Vars.finalized_epoch}}
+      path: /sila/v1/beacon/rewards/attestations/{{.Vars.finalized_epoch}}
     compare:
       expr: "actual_code == 404"

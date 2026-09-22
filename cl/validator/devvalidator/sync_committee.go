@@ -11,7 +11,7 @@ import (
 )
 
 // buildSyncCommitteeMessage constructs the JSON body for a single
-// SyncCommitteeMessage submitted to /sil/v1/beacon/pool/sync_committees.
+// SyncCommitteeMessage submitted to /sila/v1/beacon/pool/sync_committees.
 func buildSyncCommitteeMessage(slot uint64, blockRoot common.Hash, validatorIndex uint64, sig common.Bytes96) map[string]any {
 	return map[string]any{
 		"slot":              strconv.FormatUint(slot, 10),
@@ -40,7 +40,7 @@ func (s *Service) maybeSyncCommittee(ctx context.Context, slot uint64) {
 	}
 
 	var duties []syncDuty
-	path := fmt.Sprintf("/sil/v1/validator/duties/sync/%d", epoch)
+	path := fmt.Sprintf("/sila/v1/validator/duties/sync/%d", epoch)
 	if err := s.client.postAndDecode(ctx, path, indices, &duties); err != nil {
 		return
 	}
@@ -51,7 +51,7 @@ func (s *Service) maybeSyncCommittee(ctx context.Context, slot uint64) {
 	var rootResp struct {
 		Root common.Hash `json:"root"`
 	}
-	if err := s.client.get(ctx, "/sil/v1/beacon/blocks/head/root", &rootResp); err != nil {
+	if err := s.client.get(ctx, "/sila/v1/beacon/blocks/head/root", &rootResp); err != nil {
 		return
 	}
 
@@ -87,12 +87,12 @@ func (s *Service) maybeSyncCommittee(ctx context.Context, slot uint64) {
 	}
 
 	if len(msgs) > 0 {
-		if err := s.client.post(ctx, "/sil/v1/beacon/pool/sync_committees", msgs); err != nil {
+		if err := s.client.post(ctx, "/sila/v1/beacon/pool/sync_committees", msgs); err != nil {
 			s.logger.Debug("[dev-validator] sync committee submit failed", "slot", slot, "err", err)
 		}
 	}
 	if len(contributions) > 0 {
-		if err := s.client.post(ctx, "/sil/v1/validator/contribution_and_proofs", contributions); err != nil {
+		if err := s.client.post(ctx, "/sila/v1/validator/contribution_and_proofs", contributions); err != nil {
 			s.logger.Debug("[dev-validator] sync contribution submit failed", "slot", slot, "err", err)
 		}
 	}

@@ -50,7 +50,7 @@ func TestClientSyncTree(t *testing.T) {
 
 	r := mapResolver{
 		"n":                            "enrtree-root:v1 e=JWXYDBPXYWG6FX3GMDIBFA6CJ4 l=C7HRFPF3BLGF3YR4DY5KX3SMBE seq=1 sig=o908WmNp7LibOfPsr4btQwatZJ5URBr2ZAuxvK4UWHlsB9sUOTJQaGAlLPVAhM__XJesCHxLISo94z5Z2a463gA",
-		"C7HRFPF3BLGF3YR4DY5KX3SMBE.n": "enrtree://AM5FCQLWIZX2QFPNJAP7VUSRCCRNGRHWZG3YYHIUV7BVDQ5FDPRT2@morenodes.example.org",
+		"C7HRFPF3BLGF3YR4DY5KX3SMBE.n": "enrtree://AM5FCQLWIZX2QFPNJAP7VUERCCRNGRHWZG3YYHIUV7BVDQ5FDPRT2@morenodes.example.org",
 		"JWXYDBPXYWG6FX3GMDIBFA6CJ4.n": "enrtree-branch:2XS2367YHAXJFGLZHVAWLQD4ZY,H4FHT4B454P6UXFD7JCYQ5PWDY,MHTDO6TMUBRIA2XWG5LUDACK24",
 		"2XS2367YHAXJFGLZHVAWLQD4ZY.n": nodes[0],
 		"H4FHT4B454P6UXFD7JCYQ5PWDY.n": nodes[1],
@@ -58,7 +58,7 @@ func TestClientSyncTree(t *testing.T) {
 	}
 	var (
 		wantNodes = sortByID(parseNodes(nodes))
-		wantLinks = []string{"enrtree://AM5FCQLWIZX2QFPNJAP7VUSRCCRNGRHWZG3YYHIUV7BVDQ5FDPRT2@morenodes.example.org"}
+		wantLinks = []string{"enrtree://AM5FCQLWIZX2QFPNJAP7VUERCCRNGRHWZG3YYHIUV7BVDQ5FDPRT2@morenodes.example.org"}
 		wantSeq   = uint(1)
 	)
 
@@ -84,7 +84,7 @@ func TestClientSyncTreeBadNode(t *testing.T) {
 	// b.WriteString(enrPrefix)
 	// b.WriteString("-----")
 	// badHash := subdomain(&b)
-	// tree, _ := MakeTree(3, nil, []string{"enrtree://AM5FCQLWIZX2QFPNJAP7VUSRCCRNGRHWZG3YYHIUV7BVDQ5FDPRT2@morenodes.example.org"})
+	// tree, _ := MakeTree(3, nil, []string{"enrtree://AM5FCQLWIZX2QFPNJAP7VUERCCRNGRHWZG3YYHIUV7BVDQ5FDPRT2@morenodes.example.org"})
 	// tree.entries[badHash] = &b
 	// tree.root.eroot = badHash
 	// url, _ := tree.Sign(signingKeyForTesting, "n")
@@ -93,7 +93,7 @@ func TestClientSyncTreeBadNode(t *testing.T) {
 
 	r := mapResolver{
 		"n":                            "enrtree-root:v1 e=INDMVBZEEQ4ESVYAKGIYU74EAA l=C7HRFPF3BLGF3YR4DY5KX3SMBE seq=3 sig=Vl3AmunLur0JZ3sIyJPSH6A3Vvdp4F40jWQeCmkIhmcgwE4VC5U9wpK8C_uL_CMY29fd6FAhspRvq2z_VysTLAA",
-		"C7HRFPF3BLGF3YR4DY5KX3SMBE.n": "enrtree://AM5FCQLWIZX2QFPNJAP7VUSRCCRNGRHWZG3YYHIUV7BVDQ5FDPRT2@morenodes.example.org",
+		"C7HRFPF3BLGF3YR4DY5KX3SMBE.n": "enrtree://AM5FCQLWIZX2QFPNJAP7VUERCCRNGRHWZG3YYHIUV7BVDQ5FDPRT2@morenodes.example.org",
 		"INDMVBZEEQ4ESVYAKGIYU74EAA.n": "enr:-----",
 	}
 	c := NewClient(Config{Resolver: r, Logger: testlog.Logger(t, log.LvlTrace)})
@@ -416,7 +416,7 @@ func makeTestTree(domain string, nodes []*enode.Node, links []string) (*Tree, st
 // testKeys creates deterministic private keys for testing.
 func testKeys(n int) []*ecdsa.PrivateKey {
 	keys := make([]*ecdsa.PrivateKey, n)
-	for i := 0; i < n; i++ {
+	for i := range n {
 		key, err := crypto.GenerateKey()
 		if err != nil {
 			panic("can't generate key: " + err.Error())

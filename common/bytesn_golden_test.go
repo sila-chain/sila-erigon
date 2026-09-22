@@ -146,7 +146,7 @@ var fixedBytesGoldens = map[string]map[string]string{
 		"%d":                   "[1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20]",
 		"%t":                   "%!t(address=0102030405060708090a0b0c0d0e0f1011121314)",
 		"Hex":                  "0x0102030405060708090a0B0c0d0e0f1011121314",
-		"HexSIP55":             "0x5aAeb6053F3E94C9b9A09f33669435E7Ef1BeAed",
+		"HexEIP55":             "0x5aAeb6053F3E94C9b9A09f33669435E7Ef1BeAed",
 		"SetBytesShort":        "0000000000000000000000000000000000deadbe",
 		"SetBytesLong":         "060708090a0b0c0d0e0f10111213141516171819",
 		"UnmarshalTextErr":     "hex string has length 4, want 40 for Address",
@@ -368,7 +368,7 @@ func addressGoldens(t *testing.T) []goldenRow {
 
 	return append(formatGoldens(t, a),
 		goldenRow{"Hex", a.Hex()},
-		goldenRow{"HexSIP55", HexToAddress("0x5aAeb6053F3E94C9b9A09f33669435E7Ef1BeAed").Hex()},
+		goldenRow{"HexEIP55", HexToAddress("0x5aAeb6053F3E94C9b9A09f33669435E7Ef1BeAed").Hex()},
 		goldenRow{"SetBytesShort", fmt.Sprintf("%x", short)},
 		goldenRow{"SetBytesLong", fmt.Sprintf("%x", long)},
 		goldenRow{"UnmarshalTextErr", errString(u.UnmarshalText([]byte("0x1234")))},

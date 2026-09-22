@@ -43,7 +43,7 @@ func benchmarkIIMergeFiles(b *testing.B, numFiles int) {
 	b.Helper()
 	// aggStep must be large enough that key-1 (which appears every txNum) produces
 	// sequences longer than SIMPLE_SEQUENCE_MAX_THRESHOLD (16) per file, forcing
-	// EliasFano encoding and exsrcising the expensive merge path.
+	// EliasFano encoding and exercising the expensive merge path.
 	const aggStep = 512
 	const module = 31 // number of distinct keys
 

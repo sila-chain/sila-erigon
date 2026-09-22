@@ -28,7 +28,7 @@ import (
 	"github.com/sila-chain/sila-erigon/cl/clparams"
 	"github.com/sila-chain/sila-erigon/cl/phase1/core/state"
 	"github.com/sila-chain/sila-erigon/cl/spectest/spectest"
-	"github.com/sila-chain/sila-erigon/cl/transition/impl/sil2/statechange"
+	"github.com/sila-chain/sila-erigon/cl/transition/impl/sila/statechange"
 )
 
 type EpochProcessing struct {
@@ -71,8 +71,8 @@ func (b *EpochProcessing) Run(t *testing.T, root fs.FS, c spectest.TestCase) (er
 
 var effectiveBalancesUpdateTest = NewEpochProcessing(statechange.ProcessEffectiveBalanceUpdates)
 
-var sil1DataResetTest = NewEpochProcessing(func(s abstract.BeaconState) error {
-	statechange.ProcessSil1DataReset(s)
+var eth1DataResetTest = NewEpochProcessing(func(s abstract.BeaconState) error {
+	statechange.ProcessEth1DataReset(s)
 	return nil
 })
 

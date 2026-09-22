@@ -15,7 +15,7 @@ import (
 )
 
 // CheckKernelAllocationHints inspects Linux kernel /proc sysctls related to
-// virtual memory ovsrcommit and max vma mappings, plus basic RAM/SWAP, and
+// virtual memory overcommit and max vma mappings, plus basic RAM/SWAP, and
 // logs precise remediation steps if something looks risky for heavy mmap/fork.
 //
 // It returns a slice of human-readable recommendations that were logged.
@@ -50,27 +50,27 @@ func CheckKernelAllocationHints(ctx context.Context, log log.Logger) {
 		log.Info("kernel detected", "version", kv)
 	}
 
-	// 1) vm.ovsrcommit_memory
-	// 0 = heuristic (risky for fork-heavy or COW), 1 = always ovsrcommit (recommended for Erigon-like mmap + Redis-style fork workloads), 2 = strict
-	if v, err := readInt("/proc/sys/vm/ovsrcommit_memory"); err == nil {
+	// 1) vm.overcommit_memory
+	// 0 = heuristic (risky for fork-heavy or COW), 1 = always overcommit (recommended for Erigon-like mmap + Redis-style fork workloads), 2 = strict
+	if v, err := readInt("/proc/sys/vm/overcommit_memory"); err == nil {
 		switch v {
 		case 0:
 			logHint(
-				"vm.ovsrcommit_memory=0 can cause allocation failures under load; set to 1",
+				"vm.overcommit_memory=0 can cause allocation failures under load; set to 1",
 				"current", v,
-				"fix", `echo 'vm.ovsrcommit_memory = 1' | sudo tee -a /etc/sysctl.d/99-erigon.conf && sudo sysctl -p /etc/sysctl.d/99-erigon.conf`,
+				"fix", `echo 'vm.overcommit_memory = 1' | sudo tee -a /etc/sysctl.d/99-erigon.conf && sudo sysctl -p /etc/sysctl.d/99-erigon.conf`,
 			)
 		case 2:
 			logHint(
-				"vm.ovsrcommit_memory=2 (strict) may cause allocation failures for large mmap/fork workloads; consider 1",
+				"vm.overcommit_memory=2 (strict) may cause allocation failures for large mmap/fork workloads; consider 1",
 				"current", v,
-				"fix", `echo 'vm.ovsrcommit_memory = 1' | sudo tee -a /etc/sysctl.d/99-erigon.conf && sudo sysctl -p /etc/sysctl.d/99-erigon.conf`,
+				"fix", `echo 'vm.overcommit_memory = 1' | sudo tee -a /etc/sysctl.d/99-erigon.conf && sudo sysctl -p /etc/sysctl.d/99-erigon.conf`,
 			)
 		default:
-			log.Info("vm.ovsrcommit_memory looks OK", "current", v)
+			log.Info("vm.overcommit_memory looks OK", "current", v)
 		}
 	} else {
-		log.Debug("unable to read vm.ovsrcommit_memory", "err", err)
+		log.Debug("unable to read vm.overcommit_memory", "err", err)
 	}
 
 	// 2) vm.max_map_count (upper bound on number of VMAs / mmaps)

@@ -34,10 +34,10 @@ import (
 	"go.uber.org/mock/gomock"
 )
 
-func setupSyncContributionServiceTest(t *testing.T, ctrl *gomock.Controller) (SyncContributionService, *synced_data.SyncedDataManager, *sil_clock.MockSilaClock) {
+func setupSyncContributionServiceTest(t *testing.T, ctrl *gomock.Controller) (SyncContributionService, *synced_data.SyncedDataManager, *sil_clock.MockEthereumClock) {
 	cfg := &clparams.SilaMainnetBeaconConfig
 	syncedDataManager := synced_data.NewSyncedDataManager(cfg, true)
-	silClock := sil_clock.NewMockSilaClock(ctrl)
+	silClock := sil_clock.NewMockEthereumClock(ctrl)
 	syncContributionPool := syncpoolmock.NewMockSyncContributionPool(ctrl)
 	batchSignatureVerifier := NewBatchSignatureVerifier(context.TODO(), nil)
 	go batchSignatureVerifier.Start()
@@ -136,6 +136,7 @@ func TestSyncContributionServiceSuccess(t *testing.T) {
 	defer ctrl.Finish()
 
 	mockFuncs := &mockFuncs{ctrl: ctrl}
+	saveSignatureGlobals(t)
 	blsVerifyMultipleSignatures = mockFuncs.BlsVerifyMultipleSignatures
 	s, sd, clock := setupSyncContributionServiceTest(t, ctrl)
 	clock.EXPECT().IsSlotCurrentSlotWithMaximumClockDisparity(gomock.Any()).Return(true).AnyTimes()

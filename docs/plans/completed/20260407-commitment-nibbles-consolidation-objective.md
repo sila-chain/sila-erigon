@@ -41,7 +41,7 @@ Create a single leaf package `execution/commitment/nibbles/` that owns the canon
 
 ## Non-Goals
 
-- **Rewriting** the witness CBOR codec to use spec-compliant compact encoding. This would change the witness wire format and break any existing consumer (including polygon zksavm). Belongs in a separate issue with explicit compat review and version bump.
+- **Rewriting** the witness CBOR codec to use spec-compliant compact encoding. This would change the witness wire format and break any existing consumer (including polygon zkevm). Belongs in a separate issue with explicit compat review and version bump.
 - Consolidating the hashing helpers (`KeyToHexNibbleHash`, `KeyToNibblizedHash`, `hashKey`). These are a different concern and stay in `keys_nibbles.go`.
 - Consolidating `prefixLen`/`CommonPrefixLen` copies elsewhere in the repo. Scope is limited to `commitment/`, `commitment/trie/`, and the `cmd/hack`+`cmd/integration` call sites.
 - Changing RLP serialization of the `Keybytes` struct. Its bytes-on-wire must be byte-identical before and after.

@@ -44,7 +44,7 @@ import (
 )
 
 // Config is a basic type specifying certain configuration flags for running
-// the SAVM.
+// the EVM.
 type Config struct {
 	ChainConfig *chain.Config
 	Difficulty  *uint256.Int
@@ -55,7 +55,7 @@ type Config struct {
 	GasLimit    uint64
 	GasPrice    uint256.Int
 	Value       uint256.Int
-	SAVMConfig   vm.Config
+	EVMConfig   vm.Config
 	BaseFee     uint256.Int
 
 	State     *state.IntraBlockState
@@ -98,13 +98,13 @@ func setDefaults(cfg *Config) {
 	}
 	if cfg.GetHashFn == nil {
 		cfg.GetHashFn = func(n uint64) (common.Hash, error) {
-			return common.BytesToHash(crypto.Keccak256([]byte(new(big.Int).SetUint64(n).String()))), nil
+			return crypto.Keccak256Hash([]byte(new(big.Int).SetUint64(n).String())), nil
 		}
 	}
 }
 
 // Execute executes the code using the input as call data during the execution.
-// It returns the SAVM's return value, the new state and an error if it failed.
+// It returns the EVM's return value, the new state and an error if it failed.
 //
 // Execute sets up an in-memory, temporary, environment for the execution of
 // the given code. It makes sure that it's restored to its original state afterwards.
@@ -147,8 +147,8 @@ func Execute(code, input []byte, cfg *Config, tempdir string) ([]byte, *state.In
 	// set the receiver's (the executing contract) code for execution.
 	cfg.State.SetCode(address, code, tracing.CodeChangeUnspecified)
 	// Call the code with the given configuration.
-	if cfg.SAVMConfig.Tracer != nil && cfg.SAVMConfig.Tracer.OnTxStart != nil {
-		cfg.SAVMConfig.Tracer.OnTxStart(&tracing.VMContext{IntraBlockState: cfg.State}, nil, accounts.ZeroAddress)
+	if cfg.EVMConfig.Tracer != nil && cfg.EVMConfig.Tracer.OnTxStart != nil {
+		cfg.EVMConfig.Tracer.OnTxStart(&tracing.VMContext{IntraBlockState: cfg.State}, nil, accounts.ZeroAddress)
 	}
 	ret, _, _, err := vmenv.Call(
 		sender,
@@ -158,14 +158,14 @@ func Execute(code, input []byte, cfg *Config, tempdir string) ([]byte, *state.In
 		cfg.Value,
 		false, /* bailout */
 	)
-	if cfg.SAVMConfig.Tracer != nil && cfg.SAVMConfig.Tracer.OnTxEnd != nil {
-		cfg.SAVMConfig.Tracer.OnTxEnd(nil, err)
+	if cfg.EVMConfig.Tracer != nil && cfg.EVMConfig.Tracer.OnTxEnd != nil {
+		cfg.EVMConfig.Tracer.OnTxEnd(nil, err)
 	}
 
 	return ret, cfg.State, err
 }
 
-// Create executes the code using the SAVM create method
+// Create executes the code using the EVM create method
 func Create(input []byte, cfg *Config, blockNr uint64) ([]byte, common.Address, mdgas.MdGas, error) {
 	if cfg == nil {
 		cfg = new(Config)
@@ -216,7 +216,7 @@ func Create(input []byte, cfg *Config, blockNr uint64) ([]byte, common.Address, 
 }
 
 // Call executes the code given by the contract's address. It will return the
-// SAVM's return value or an error if it failed.
+// EVM's return value or an error if it failed.
 //
 // Call, unlike Execute, requires a config and also requires the State field to
 // be set.
@@ -233,8 +233,8 @@ func Call(address accounts.Address, input []byte, cfg *Config) ([]byte, mdgas.Md
 	rules := vmenv.ChainRules()
 	statedb.Prepare(rules, cfg.Origin, cfg.Coinbase, address, vm.ActivePrecompiles(rules), nil, nil)
 
-	if cfg.SAVMConfig.Tracer != nil && cfg.SAVMConfig.Tracer.OnTxStart != nil {
-		cfg.SAVMConfig.Tracer.OnTxStart(&tracing.VMContext{IntraBlockState: cfg.State}, nil, accounts.ZeroAddress)
+	if cfg.EVMConfig.Tracer != nil && cfg.EVMConfig.Tracer.OnTxStart != nil {
+		cfg.EVMConfig.Tracer.OnTxStart(&tracing.VMContext{IntraBlockState: cfg.State}, nil, accounts.ZeroAddress)
 	}
 
 	// Call the code with the given configuration.
@@ -247,8 +247,8 @@ func Call(address accounts.Address, input []byte, cfg *Config) ([]byte, mdgas.Md
 		false, /* bailout */
 	)
 
-	if cfg.SAVMConfig.Tracer != nil && cfg.SAVMConfig.Tracer.OnTxEnd != nil {
-		cfg.SAVMConfig.Tracer.OnTxEnd(&types.Receipt{GasUsed: cfg.GasLimit - leftOverGas.Total()}, err)
+	if cfg.EVMConfig.Tracer != nil && cfg.EVMConfig.Tracer.OnTxEnd != nil {
+		cfg.EVMConfig.Tracer.OnTxEnd(&types.Receipt{GasUsed: cfg.GasLimit - leftOverGas.Total()}, err)
 	}
 
 	return ret, leftOverGas, err

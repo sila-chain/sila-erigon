@@ -326,11 +326,11 @@ func TestReorgShortBlocks(t *testing.T) {
 func testReorgShort(t *testing.T) {
 	t.Parallel()
 	long := make([]int64, 96)
-	for i := 0; i < len(long); i++ {
+	for i := range long {
 		long[i] = 60
 	}
 	short := make([]int64, len(long)-1)
-	for i := 0; i < len(short); i++ {
+	for i := range short {
 		short[i] = -9
 	}
 	testReorg(t, long, short, 12746192)
@@ -667,7 +667,7 @@ func TestCanonicalBlockRetrieval(t *testing.T) {
 	}
 }
 
-func TestSIP155Transition(t *testing.T) {
+func TestEIP155Transition(t *testing.T) {
 	if testing.Short() {
 		t.Skip("slow test")
 	}
@@ -964,7 +964,7 @@ func runPermutation(t *testing.T, testFunc func(*testing.T, prune.Mode) error, c
 	return runPermutation(t, testFunc, current+1, pm)
 }
 
-func TestSIP161AccountRemoval(t *testing.T) {
+func TestEIP161AccountRemoval(t *testing.T) {
 	if testing.Short() {
 		t.Skip("slow test")
 	}
@@ -1123,24 +1123,28 @@ func TestDoubleAccountRemoval(t *testing.T) {
 	defer tx.Rollback()
 
 	st := state.New(m.NewStateReader(tx))
+	defer st.Release(false)
 	require.NoError(t, err)
 	exist, err := st.Exist(accounts.InternAddress(theAddr))
 	require.NoError(t, err)
 	assert.False(t, exist, "Contract should've been removed")
 
 	st = state.New(m.NewHistoryStateReader(1, tx))
+	defer st.Release(false)
 	require.NoError(t, err)
 	exist, err = st.Exist(accounts.InternAddress(theAddr))
 	require.NoError(t, err)
 	assert.False(t, exist, "Contract should not exist at block #0")
 
 	st = state.New(m.NewHistoryStateReader(2, tx))
+	defer st.Release(false)
 	require.NoError(t, err)
 	exist, err = st.Exist(accounts.InternAddress(theAddr))
 	require.NoError(t, err)
 	assert.True(t, exist, "Contract should exist at block #1")
 
 	st = state.New(m.NewHistoryStateReader(3, tx))
+	defer st.Release(false)
 	require.NoError(t, err)
 	exist, err = st.Exist(accounts.InternAddress(theAddr))
 	require.NoError(t, err)
@@ -1151,8 +1155,8 @@ func TestDoubleAccountRemoval(t *testing.T) {
 // tests that under weird reorg conditions the blockchain and its internal header-
 // chain return the same latest block/header.
 //
-// https://github.com/sila-chain/go-sila/pull/15941
-func TestBlockchainHeadsrchainReorgConsistency(t *testing.T) {
+// https://github.com/ethereum/go-sila/pull/15941
+func TestBlockchainHeaderchainReorgConsistency(t *testing.T) {
 	if testing.Short() {
 		t.Skip()
 	}
@@ -1168,7 +1172,7 @@ func TestBlockchainHeadsrchainReorgConsistency(t *testing.T) {
 
 	// Generate a bunch of fork blocks, each side forking from the canonical chain
 	forks := make([]*blockgen.ChainPack, chain.Length())
-	for i := 0; i < len(forks); i++ {
+	for i := range forks {
 		fork, err := blockgen.GenerateChain(m.ChainConfig, m.Genesis, m.Engine, m.DB, i+1, func(j int, b *blockgen.BlockGen) {
 			if j == i {
 				b.SetCoinbase(common.Address{2})
@@ -1286,8 +1290,8 @@ func TestLargeReorgTrieGC(t *testing.T) {
 // overtake the 'canon' chain until after it's passed canon by about 200 blocks.
 //
 // Details at:
-//   - https://github.com/sila-chain/go-sila/issues/18977
-//   - https://github.com/sila-chain/go-sila/pull/18988
+//   - https://github.com/ethereum/go-sila/issues/18977
+//   - https://github.com/ethereum/go-sila/pull/18988
 func TestLowDiffLongChain(t *testing.T) {
 	if testing.Short() {
 		t.Skip()
@@ -1495,7 +1499,7 @@ func TestDeleteRecreateSlots(t *testing.T) {
 		byte(vm.CREATE2),
 	}...)
 
-	initHash := accounts.InternCodeHash(crypto.HashData(initCode))
+	initHash := accounts.InternCodeHash(crypto.Keccak256Hash(initCode))
 	aa := accounts.InternAddress(types.CreateAddress2(bb, [32]byte{}, initHash))
 	t.Logf("Destination address: %x\n", aa)
 
@@ -1542,6 +1546,7 @@ func TestDeleteRecreateSlots(t *testing.T) {
 	defer tx.Rollback()
 
 	statedb := state.New(m.NewHistoryStateReader(2, tx))
+	defer statedb.Release(false)
 
 	// If all is correct, then slot 1 and 2 are zero
 	key1 := accounts.InternKey(common.HexToHash("01"))
@@ -1666,6 +1671,7 @@ func TestCVE2020_26265(t *testing.T) {
 	err = m.DB.ViewTemporal(m.Ctx, func(tx kv.TemporalTx) error {
 		reader := m.NewHistoryStateReader(2, tx)
 		statedb := state.New(reader)
+		defer statedb.Release(false)
 
 		got, err := statedb.GetBalance(aa)
 		if err != nil {
@@ -1739,6 +1745,7 @@ func TestDeleteRecreateAccount(t *testing.T) {
 	}
 	err = m.DB.ViewTemporal(m.Ctx, func(tx kv.TemporalTx) error {
 		statedb := state.New(m.NewHistoryStateReader(2, tx))
+		defer statedb.Release(false)
 
 		// If all is correct, then both slots are zero
 		key1 := accounts.InternKey(common.HexToHash("01"))
@@ -1827,7 +1834,7 @@ func TestDeleteRecreateSlotsAcrossManyBlocks(t *testing.T) {
 		byte(vm.CREATE2),
 	}...)
 
-	initHash := accounts.InternCodeHash(crypto.HashData(initCode))
+	initHash := accounts.InternCodeHash(crypto.Keccak256Hash(initCode))
 	aa := accounts.InternAddress(types.CreateAddress2(bb, [32]byte{}, initHash))
 	t.Logf("Destination address: %x\n", aa)
 	gspec := &types.Genesis{
@@ -1924,6 +1931,7 @@ func TestDeleteRecreateSlotsAcrossManyBlocks(t *testing.T) {
 		err = m.DB.ViewTemporal(m.Ctx, func(tx kv.TemporalTx) error {
 
 			statedb := state.New(m.NewStateReader(tx))
+			defer statedb.Release(false)
 			// If all is correct, then slot 1 and 2 are zero
 			key1 := accounts.InternKey(common.HexToHash("01"))
 			got, err := statedb.GetState(aa, key1)
@@ -1972,7 +1980,7 @@ func TestDeleteRecreateSlotsAcrossManyBlocks(t *testing.T) {
 // TestInitThenFailCreateContract tests a pretty notorious case that happened
 // on sila-mainnet over blocks 7338108, 7338110 and 7338115.
 //   - Block 7338108: address e771789f5cccac282f23bb7add5690e1f6ca467c is initiated
-//     with 0.001 siler (thus created but no code)
+//     with 0.001 sila (thus created but no code)
 //   - Block 7338110: a CREATE2 is attempted. The CREATE2 would deploy code on
 //     the same address e771789f5cccac282f23bb7add5690e1f6ca467c. However, the
 //     deployment fails due to OOG during initcode execution
@@ -2032,7 +2040,7 @@ func TestInitThenFailCreateContract(t *testing.T) {
 		byte(vm.CREATE2),
 	}...)
 
-	initHash := accounts.InternCodeHash(crypto.HashData(initCode))
+	initHash := accounts.InternCodeHash(crypto.Keccak256Hash(initCode))
 	aa := accounts.InternAddress(types.CreateAddress2(bb, [32]byte{}, initHash))
 	t.Logf("Destination address: %x\n", aa)
 
@@ -2068,6 +2076,7 @@ func TestInitThenFailCreateContract(t *testing.T) {
 
 		// Import the canonical chain
 		statedb := state.New(m.NewHistoryStateReader(2, tx))
+		defer statedb.Release(false)
 		got, err := statedb.GetBalance(aa)
 		if err != nil {
 			return err
@@ -2082,6 +2091,7 @@ func TestInitThenFailCreateContract(t *testing.T) {
 				t.Fatalf("block %d: failed to insert into chain: %v", block.NumberU64(), err)
 			}
 			statedb = state.New(m.NewHistoryStateReader(1, tx))
+			defer statedb.Release(false)
 			got, err := statedb.GetBalance(aa)
 			if err != nil {
 				return err
@@ -2101,12 +2111,12 @@ func TestInitThenFailCreateContract(t *testing.T) {
 	require.NoError(t, err)
 }
 
-// TestSIP2718Transition tests that an SIP-2718 transaction will be accepted
+// TestEIP2718Transition tests that an SIP-2718 transaction will be accepted
 // after the fork block has passed. This is verified by sending an SIP-2930
 // access list transaction, which specifies a single slot access, and then
 // checking that the gas usage of a hot SLOAD and a cold SLOAD are calculated
 // correctly.
-func TestSIP2718Transition(t *testing.T) {
+func TestEIP2718Transition(t *testing.T) {
 	if testing.Short() {
 		t.Skip("slow test")
 	}
@@ -2184,14 +2194,14 @@ func TestSIP2718Transition(t *testing.T) {
 
 	// Expected gas is intrinsic + 2 * pc + hot load + cold load, since only one load is in the access list
 	expected := params.TxGas + params.TxAccessListAddressGas + params.TxAccessListStorageKeyGas +
-		vm.GasQuickStep*2 + params.WarmStorageReadCostSIP2929 + params.ColdSloadCostSIP2929
+		vm.GasQuickStep*2 + params.WarmStorageReadCostEIP2929 + params.ColdSloadCostEIP2929
 	if block.GasUsed() != expected {
 		t.Fatalf("incorrect amount of gas spent: expected %d, got %d", expected, block.GasUsed())
 
 	}
 }
 
-// sip1559Config is a PoW (Silash) config with London active from genesis, so
+// sip1559Config is a PoW (Ethash) config with London active from genesis, so
 // blockgen and verification agree on difficulty and the miner earns the PoW
 // block reward this test asserts on.
 func sip1559Config() *libchain.Config {
@@ -2208,11 +2218,11 @@ func sip1559Config() *libchain.Config {
 		MuirGlacierBlock:      common.NewUint64(0),
 		BerlinBlock:           common.NewUint64(0),
 		LondonBlock:           common.NewUint64(0),
-		Silash:                new(libchain.SilashConfig),
+		Ethash:                new(libchain.EthashConfig),
 	}
 }
 
-// TestSIP1559Transition tests the following:
+// TestEIP1559Transition tests the following:
 //
 //  1. A transaction whose feeCap is greater than the baseFee is valid.
 //  2. Gas accounting for access lists on SIP-1559 transactions is correct.
@@ -2221,7 +2231,7 @@ func sip1559Config() *libchain.Config {
 //  5. The coinbase receives only the partially realized tip when
 //     feeCap - tip < baseFee.
 //  6. Legacy transaction behave as expected (e.g. gasPrice = feeCap = tip).
-func TestSIP1559Transition(t *testing.T) {
+func TestEIP1559Transition(t *testing.T) {
 	t.Parallel()
 	var (
 		aa = common.HexToAddress("0x000000000000000000000000000000000000aaaa")
@@ -2233,7 +2243,7 @@ func TestSIP1559Transition(t *testing.T) {
 		key2, _ = crypto.HexToECDSA("8a1f9a8f95be41cd7ccb6168179afb4504aefe388d1e14474d32c45c72ce7b7a")
 		addr1   = accounts.InternAddress(crypto.PubkeyToAddress(key1.PublicKey))
 		addr2   = accounts.InternAddress(crypto.PubkeyToAddress(key2.PublicKey))
-		funds   = new(uint256.Int).Mul(&u256.Num1, new(uint256.Int).SetUint64(common.Siler))
+		funds   = new(uint256.Int).Mul(&u256.Num1, new(uint256.Int).SetUint64(common.Sila))
 		gspec   = &types.Genesis{
 			Config: sip1559Config(),
 			Alloc: types.GenesisAlloc{
@@ -2300,13 +2310,14 @@ func TestSIP1559Transition(t *testing.T) {
 	block := chain.Blocks[500]
 
 	// 1+2: Ensure SIP-1559 access lists are accounted for via gas usage.
-	expectedGas := params.TxGas + params.TxAccessListAddressGas + params.TxAccessListStorageKeyGas + vm.GasQuickStep*2 + params.WarmStorageReadCostSIP2929 + params.ColdSloadCostSIP2929
+	expectedGas := params.TxGas + params.TxAccessListAddressGas + params.TxAccessListStorageKeyGas + vm.GasQuickStep*2 + params.WarmStorageReadCostEIP2929 + params.ColdSloadCostEIP2929
 	if block.GasUsed() != expectedGas {
 		t.Fatalf("incorrect amount of gas spent: expected %d, got %d", expectedGas, block.GasUsed())
 	}
 
 	err = m.DB.ViewTemporal(m.Ctx, func(tx kv.TemporalTx) error {
 		statedb := state.New(m.NewHistoryStateReader(block.NumberU64()+1, tx))
+		defer statedb.Release(false)
 
 		// 3: Ensure that miner received only the tx's tip.
 		actual, err := statedb.GetBalance(accounts.InternAddress(block.Coinbase()))
@@ -2355,6 +2366,7 @@ func TestSIP1559Transition(t *testing.T) {
 	block = chain.Blocks[0]
 	err = m.DB.ViewTemporal(m.Ctx, func(tx kv.TemporalTx) error {
 		statedb := state.New(m.NewHistoryStateReader(block.NumberU64()+1, tx))
+		defer statedb.Release(false)
 		baseFee := block.BaseFee()
 		tip := block.Transactions()[0].GetEffectiveGasTip(baseFee)
 		effectiveTip := tip.Uint64()

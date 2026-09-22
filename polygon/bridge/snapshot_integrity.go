@@ -22,7 +22,7 @@ func ValidateBorEvents(ctx context.Context, db kv.TemporalRoDB, blockReader bloc
 	var cc *chain.Config
 
 	if db == nil {
-		genesis := polychain.BorSilaMainnetGenesisBlock()
+		genesis := polychain.BorMainnetGenesisBlock()
 		cc = genesis.Config
 	} else {
 		err = db.View(ctx, func(tx kv.Tx) error {

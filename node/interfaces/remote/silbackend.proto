@@ -8,8 +8,8 @@ package remote;
 
 option go_package = "./remote;remoteproto";
 
-service SILBACKEND {
-  rpc Silerbase(SilerbaseRequest) returns (SilerbaseReply);
+service ETHBACKEND {
+  rpc Etherbase(EtherbaseRequest) returns (EtherbaseReply);
 
   rpc NetVersion(NetVersionRequest) returns (NetVersionReply);
 
@@ -21,7 +21,7 @@ service SILBACKEND {
   // Syncing returns a data object detailing the status of the sync process
   rpc Syncing(google.protobuf.Empty) returns (SyncingReply);
 
-  // ProtocolVersion returns the Sila protocol version number (e.g. 66 for SIL66).
+  // ProtocolVersion returns the Sila protocol version number (e.g. 66 for ETH66).
   rpc ProtocolVersion(ProtocolVersionRequest) returns (ProtocolVersionReply);
 
   // ClientVersion returns the Sila client version string using node name convention (e.g. TurboGeth/v2021.03.2-alpha/Linux).
@@ -94,9 +94,9 @@ enum Event {
 }
 
 
-message SilerbaseRequest {}
+message EtherbaseRequest {}
 
-message SilerbaseReply {types.H160 address = 1;}
+message EtherbaseReply {types.H160 address = 1;}
 
 message NetVersionRequest {}
 

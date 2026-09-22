@@ -27,7 +27,7 @@ import (
 	"github.com/sila-chain/sila-erigon/common"
 	"github.com/sila-chain/sila-erigon/common/crypto"
 	"github.com/sila-chain/sila-erigon/txnprovider/shutter"
-	shuttsrcrypto "github.com/sila-chain/sila-erigon/txnprovider/shutter/internal/crypto"
+	shuttercrypto "github.com/sila-chain/sila-erigon/txnprovider/shutter/internal/crypto"
 	"github.com/sila-chain/sila-erigon/txnprovider/shutter/internal/proto"
 )
 
@@ -37,7 +37,7 @@ type EonKeyGeneration struct {
 	Threshold       uint64
 	Keypers         []Keyper
 	MaliciousKeyper Keyper
-	EonPublicKey    *shuttsrcrypto.EonPublicKey
+	EonPublicKey    *shuttercrypto.EonPublicKey
 }
 
 func (ekg EonKeyGeneration) Eon() shutter.Eon {
@@ -72,15 +72,15 @@ func (ekg EonKeyGeneration) DecryptionKeys(signers []Keyper, ips shutter.Identit
 	return keys, nil
 }
 
-func (ekg EonKeyGeneration) EpochSecretKey(signers []Keyper, ip *shutter.IdentityPreimage) (*shuttsrcrypto.EpochSecretKey, error) {
-	epochSecretKeyShares := make([]*shuttsrcrypto.EpochSecretKeyShare, len(signers))
+func (ekg EonKeyGeneration) EpochSecretKey(signers []Keyper, ip *shutter.IdentityPreimage) (*shuttercrypto.EpochSecretKey, error) {
+	epochSecretKeyShares := make([]*shuttercrypto.EpochSecretKeyShare, len(signers))
 	keyperIndices := make([]int, len(signers))
 	for i, keyper := range signers {
 		keyperIndices[i] = keyper.Index
 		epochSecretKeyShares[i] = keyper.EpochSecretKeyShare(ip)
 	}
 
-	return shuttsrcrypto.ComputeEpochSecretKey(keyperIndices, epochSecretKeyShares, ekg.Threshold)
+	return shuttercrypto.ComputeEpochSecretKey(keyperIndices, epochSecretKeyShares, ekg.Threshold)
 }
 
 func (ekg EonKeyGeneration) Members() []common.Address {
@@ -94,8 +94,8 @@ func (ekg EonKeyGeneration) Members() []common.Address {
 type Keyper struct {
 	Index             int
 	PrivateKey        *ecdsa.PrivateKey
-	EonSecretKeyShare *shuttsrcrypto.EonSecretKeyShare
-	EonPublicKeyShare *shuttsrcrypto.EonPublicKeyShare
+	EonSecretKeyShare *shuttercrypto.EonSecretKeyShare
+	EonPublicKeyShare *shuttercrypto.EonPublicKeyShare
 }
 
 func (k Keyper) PublicKey() ecdsa.PublicKey {
@@ -106,17 +106,17 @@ func (k Keyper) Address() common.Address {
 	return crypto.PubkeyToAddress(k.PublicKey())
 }
 
-func (k Keyper) EpochSecretKeyShare(ip *shutter.IdentityPreimage) *shuttsrcrypto.EpochSecretKeyShare {
-	id := shuttsrcrypto.ComputeEpochID(ip[:])
-	return shuttsrcrypto.ComputeEpochSecretKeyShare(k.EonSecretKeyShare, id)
+func (k Keyper) EpochSecretKeyShare(ip *shutter.IdentityPreimage) *shuttercrypto.EpochSecretKeyShare {
+	id := shuttercrypto.ComputeEpochID(ip[:])
+	return shuttercrypto.ComputeEpochSecretKeyShare(k.EonSecretKeyShare, id)
 }
 
 func MockEonKeyGeneration(idx shutter.EonIndex, threshold, numKeypers, activationBlock uint64) (EonKeyGeneration, error) {
 	keypers := make([]Keyper, numKeypers)
-	polynomials := make([]*shuttsrcrypto.Polynomial, numKeypers)
-	gammas := make([]*shuttsrcrypto.Gammas, numKeypers)
+	polynomials := make([]*shuttercrypto.Polynomial, numKeypers)
+	gammas := make([]*shuttercrypto.Gammas, numKeypers)
 	for i := 0; i < int(numKeypers); i++ {
-		polynomial, err := shuttsrcrypto.RandomPolynomial(rand.Reader, threshold-1)
+		polynomial, err := shuttercrypto.RandomPolynomial(rand.Reader, threshold-1)
 		if err != nil {
 			return EonKeyGeneration{}, err
 		}
@@ -131,7 +131,7 @@ func MockEonKeyGeneration(idx shutter.EonIndex, threshold, numKeypers, activatio
 			return EonKeyGeneration{}, err
 		}
 
-		keyperX := shuttsrcrypto.KeyperX(i)
+		keyperX := shuttercrypto.KeyperX(i)
 		polynomialEvals := make([]*big.Int, numKeypers)
 		for j := 0; j < int(numKeypers); j++ {
 			polynomialEvals[j] = polynomials[j].Eval(keyperX)
@@ -140,12 +140,12 @@ func MockEonKeyGeneration(idx shutter.EonIndex, threshold, numKeypers, activatio
 		keypers[i] = Keyper{
 			Index:             i,
 			PrivateKey:        privKey,
-			EonSecretKeyShare: shuttsrcrypto.ComputeEonSecretKeyShare(polynomialEvals),
-			EonPublicKeyShare: shuttsrcrypto.ComputeEonPublicKeyShare(i, gammas),
+			EonSecretKeyShare: shuttercrypto.ComputeEonSecretKeyShare(polynomialEvals),
+			EonPublicKeyShare: shuttercrypto.ComputeEonPublicKeyShare(i, gammas),
 		}
 	}
 
-	eonPublicKey := shuttsrcrypto.ComputeEonPublicKey(gammas)
+	eonPublicKey := shuttercrypto.ComputeEonPublicKey(gammas)
 
 	// generate 1 malicious keyper for last index
 	privKey, err := crypto.GenerateKey()
@@ -154,13 +154,13 @@ func MockEonKeyGeneration(idx shutter.EonIndex, threshold, numKeypers, activatio
 	}
 
 	lastIdx := int(numKeypers - 1)
-	polynomials[lastIdx], err = shuttsrcrypto.RandomPolynomial(rand.Reader, threshold-1)
+	polynomials[lastIdx], err = shuttercrypto.RandomPolynomial(rand.Reader, threshold-1)
 	if err != nil {
 		return EonKeyGeneration{}, err
 	}
 
 	gammas[lastIdx] = polynomials[lastIdx].Gammas()
-	keyperX := shuttsrcrypto.KeyperX(lastIdx)
+	keyperX := shuttercrypto.KeyperX(lastIdx)
 	polynomialEvals := make([]*big.Int, numKeypers)
 	for j := 0; j < int(numKeypers); j++ {
 		polynomialEvals[j] = polynomials[j].Eval(keyperX)
@@ -168,8 +168,8 @@ func MockEonKeyGeneration(idx shutter.EonIndex, threshold, numKeypers, activatio
 	maliciousKeyper := Keyper{
 		Index:             lastIdx,
 		PrivateKey:        privKey,
-		EonSecretKeyShare: shuttsrcrypto.ComputeEonSecretKeyShare(polynomialEvals),
-		EonPublicKeyShare: shuttsrcrypto.ComputeEonPublicKeyShare(lastIdx, gammas),
+		EonSecretKeyShare: shuttercrypto.ComputeEonSecretKeyShare(polynomialEvals),
+		EonPublicKeyShare: shuttercrypto.ComputeEonPublicKeyShare(lastIdx, gammas),
 	}
 
 	ekg := EonKeyGeneration{

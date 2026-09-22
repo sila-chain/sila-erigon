@@ -17,6 +17,7 @@
 package execution_client
 
 import (
+	"bytes"
 	"context"
 	"encoding/binary"
 	"errors"
@@ -33,7 +34,7 @@ import (
 	"github.com/sila-chain/sila-erigon/common/hexutil"
 	"github.com/sila-chain/sila-erigon/common/log/v3"
 	"github.com/sila-chain/sila-erigon/execution/engineapi"
-	"github.com/sila-chain/sila-erigon/execution/engineapi/engine_types"
+	"github.com/sila-chain/sila-erigon/execution/engineapi/silaEngine_types"
 	"github.com/sila-chain/sila-erigon/execution/execmodule/chainreader"
 	"github.com/sila-chain/sila-erigon/execution/types"
 	"github.com/sila-chain/sila-erigon/node/gointerfaces"
@@ -47,7 +48,7 @@ var ErrNotSupported = errors.New("operation not supported in engine API mode")
 
 const DefaultRPCHTTPTimeout = 30 * time.Second
 
-func checkPayloadStatus(payloadStatus *engine_types.PayloadStatus) error {
+func checkPayloadStatus(payloadStatus *silaEngine_types.PayloadStatus) error {
 	if payloadStatus == nil {
 		return nil
 	}
@@ -64,7 +65,7 @@ func checkPayloadStatus(payloadStatus *engine_types.PayloadStatus) error {
 //   - Remote: engine is an EngineAPIRPCClient over HTTP, rpcClient provides sil_* calls
 type ExecutionClientEngine struct {
 	engine    engineapi.EngineAPI
-	chainRW   *chainreader.ChainReaderWriterSil1 // non-nil for local mode
+	chainRW   *chainreader.ChainReaderWriterEth1 // non-nil for local mode
 	rpcClient *rpc.Client                        // non-nil for remote mode (sil_* calls)
 	txpool    txpoolproto.TxpoolClient           // non-nil for local mode
 	beaconCfg *clparams.BeaconChainConfig
@@ -74,7 +75,7 @@ type ExecutionClientEngine struct {
 // EngineServer methods directly, avoiding HTTP/JWT/JSON overhead.
 func NewExecutionClientEngineLocal(
 	engine engineapi.EngineAPI,
-	chainRW chainreader.ChainReaderWriterSil1,
+	chainRW chainreader.ChainReaderWriterEth1,
 	txpool txpoolproto.TxpoolClient,
 	beaconCfg *clparams.BeaconChainConfig,
 ) (*ExecutionClientEngine, error) {
@@ -121,15 +122,15 @@ func (cc *ExecutionClientEngine) Close() {
 	}
 }
 
-// buildExecutionPayload converts a CL Sil1Block into an Engine API ExecutionPayload.
-func buildExecutionPayload(payload *cltypes.Sil1Block) *engine_types.ExecutionPayload {
-	reversedBaseFeePerGas := common.Copy(payload.BaseFeePerGas[:])
+// buildExecutionPayload converts a CL Eth1Block into an Engine API ExecutionPayload.
+func buildExecutionPayload(payload *cltypes.Eth1Block) *silaEngine_types.ExecutionPayload {
+	reversedBaseFeePerGas := bytes.Clone(payload.BaseFeePerGas[:])
 	for i, j := 0, len(reversedBaseFeePerGas)-1; i < j; i, j = i+1, j-1 {
 		reversedBaseFeePerGas[i], reversedBaseFeePerGas[j] = reversedBaseFeePerGas[j], reversedBaseFeePerGas[i]
 	}
 	baseFee := new(uint256.Int).SetBytes(reversedBaseFeePerGas)
 
-	request := &engine_types.ExecutionPayload{
+	request := &silaEngine_types.ExecutionPayload{
 		ParentHash:   payload.ParentHash,
 		FeeRecipient: payload.FeeRecipient,
 		StateRoot:    payload.StateRoot,
@@ -173,7 +174,7 @@ func buildExecutionPayload(payload *cltypes.Sil1Block) *engine_types.ExecutionPa
 
 func (cc *ExecutionClientEngine) NewPayload(
 	ctx context.Context,
-	payload *cltypes.Sil1Block,
+	payload *cltypes.Eth1Block,
 	beaconParentRoot *common.Hash,
 	versionedHashes []common.Hash,
 	executionRequestsList []hexutil.Bytes,
@@ -185,7 +186,7 @@ func (cc *ExecutionClientEngine) NewPayload(
 	request := buildExecutionPayload(payload)
 
 	var (
-		payloadStatus *engine_types.PayloadStatus
+		payloadStatus *silaEngine_types.PayloadStatus
 		err           error
 	)
 
@@ -208,7 +209,7 @@ func (cc *ExecutionClientEngine) NewPayload(
 		return PayloadStatusNone, errors.New("engine NewPayload returned nil status")
 	}
 
-	if payloadStatus.Status == engine_types.AcceptedStatus {
+	if payloadStatus.Status == silaEngine_types.AcceptedStatus {
 		log.Info("[ExecutionClientEngine] New block accepted")
 	}
 	return newPayloadStatusByEngineStatus(payloadStatus.Status), checkPayloadStatus(payloadStatus)
@@ -217,10 +218,10 @@ func (cc *ExecutionClientEngine) NewPayload(
 func (cc *ExecutionClientEngine) ForkChoiceUpdate(
 	ctx context.Context,
 	finalized, safe, head common.Hash,
-	attributes *engine_types.PayloadAttributes,
+	attributes *silaEngine_types.PayloadAttributes,
 	version clparams.StateVersion,
 ) ([]byte, error) {
-	forkChoiceState := &engine_types.ForkChoiceState{
+	forkChoiceState := &silaEngine_types.ForkChoiceState{
 		HeadHash:           head,
 		SafeBlockHash:      safe,
 		FinalizedBlockHash: finalized,
@@ -228,7 +229,7 @@ func (cc *ExecutionClientEngine) ForkChoiceUpdate(
 
 	log.Debug("[ExecutionClientEngine] Calling ForkchoiceUpdated", "version", version)
 	var (
-		resp *engine_types.ForkChoiceUpdatedResponse
+		resp *silaEngine_types.ForkChoiceUpdatedResponse
 		err  error
 	)
 	switch version {
@@ -243,14 +244,20 @@ func (cc *ExecutionClientEngine) ForkChoiceUpdate(
 		resp, err = cc.engine.ForkchoiceUpdatedV4(ctx, forkChoiceState, attributes)
 	}
 	if err != nil {
-		if err.Error() == errContextExceeded {
-			return nil, nil
+		if isDeadlineExceeded(err) {
+			return nil, fmt.Errorf("%w: %w", ErrForkChoiceUpdateTimeout, err)
 		}
 		return nil, fmt.Errorf("engine ForkchoiceUpdated failed: %w", err)
 	}
 
 	if resp.PayloadId == nil {
-		return []byte{}, checkPayloadStatus(resp.PayloadStatus)
+		if err := checkPayloadStatus(resp.PayloadStatus); err != nil {
+			return nil, err
+		}
+		if attributes != nil {
+			return nil, ErrForkChoiceUpdateNoPayloadID
+		}
+		return []byte{}, nil
 	}
 	return *resp.PayloadId, checkPayloadStatus(resp.PayloadStatus)
 }
@@ -333,7 +340,7 @@ func (cc *ExecutionClientEngine) GetBodiesByHashes(ctx context.Context, hashes [
 	return payloadBodiesToRawBodies(result), nil
 }
 
-func payloadBodiesToRawBodies(bodies []*engine_types.ExecutionPayloadBody) []*types.RawBody {
+func payloadBodiesToRawBodies(bodies []*silaEngine_types.ExecutionPayloadBody) []*types.RawBody {
 	ret := make([]*types.RawBody, len(bodies))
 	for i, body := range bodies {
 		if body == nil {
@@ -368,9 +375,9 @@ func (cc *ExecutionClientEngine) HasBlock(ctx context.Context, hash common.Hash)
 	return header != nil, nil
 }
 
-func (cc *ExecutionClientEngine) GetAssembledBlock(ctx context.Context, id []byte, version clparams.StateVersion) (*cltypes.Sil1Block, *engine_types.BlobsBundle, *typesproto.RequestsBundle, *big.Int, error) {
+func (cc *ExecutionClientEngine) GetAssembledBlock(ctx context.Context, id []byte, version clparams.StateVersion) (*cltypes.Eth1Block, *silaEngine_types.BlobsBundle, *typesproto.RequestsBundle, *big.Int, error) {
 	if cc.isLocal() {
-		return cc.chainRW.GetAssembledBlock(binary.LittleEndian.Uint64(id))
+		return cc.chainRW.GetAssembledBlock(ctx, binary.LittleEndian.Uint64(id))
 	}
 
 	// Select Engine API version based on CL state version.
@@ -386,7 +393,7 @@ func (cc *ExecutionClientEngine) GetAssembledBlock(ctx context.Context, id []byt
 	}
 }
 
-func (cc *ExecutionClientEngine) getAssembledBlockV3(ctx context.Context, id []byte, version clparams.StateVersion) (*cltypes.Sil1Block, *engine_types.BlobsBundle, *typesproto.RequestsBundle, *big.Int, error) {
+func (cc *ExecutionClientEngine) getAssembledBlockV3(ctx context.Context, id []byte, version clparams.StateVersion) (*cltypes.Eth1Block, *silaEngine_types.BlobsBundle, *typesproto.RequestsBundle, *big.Int, error) {
 	if cc.beaconCfg == nil {
 		return nil, nil, nil, nil, errors.New("beaconCfg not set — call SetBeaconChainConfig before GetAssembledBlock")
 	}
@@ -398,7 +405,7 @@ func (cc *ExecutionClientEngine) getAssembledBlockV3(ctx context.Context, id []b
 		return nil, nil, nil, nil, errors.New("GetPayloadV3 returned nil execution payload")
 	}
 
-	block, err := executionPayloadToSil1Block(resp.ExecutionPayload, version, cc.beaconCfg)
+	block, err := executionPayloadToEth1Block(resp.ExecutionPayload, version, cc.beaconCfg)
 	if err != nil {
 		return nil, nil, nil, nil, err
 	}
@@ -412,7 +419,7 @@ func (cc *ExecutionClientEngine) getAssembledBlockV3(ctx context.Context, id []b
 }
 
 // getAssembledBlockFromResponse converts a GetPayloadResponse into the block production tuple.
-func (cc *ExecutionClientEngine) getAssembledBlockFromResponse(resp *engine_types.GetPayloadResponse, version clparams.StateVersion) (*cltypes.Sil1Block, *engine_types.BlobsBundle, *typesproto.RequestsBundle, *big.Int, error) {
+func (cc *ExecutionClientEngine) getAssembledBlockFromResponse(resp *silaEngine_types.GetPayloadResponse, version clparams.StateVersion) (*cltypes.Eth1Block, *silaEngine_types.BlobsBundle, *typesproto.RequestsBundle, *big.Int, error) {
 	if resp.ExecutionPayload == nil {
 		return nil, nil, nil, nil, errors.New("GetPayload returned nil execution payload")
 	}
@@ -420,7 +427,7 @@ func (cc *ExecutionClientEngine) getAssembledBlockFromResponse(resp *engine_type
 		return nil, nil, nil, nil, errors.New("beaconCfg not set — call SetBeaconChainConfig before GetAssembledBlock")
 	}
 
-	block, err := executionPayloadToSil1Block(resp.ExecutionPayload, version, cc.beaconCfg)
+	block, err := executionPayloadToEth1Block(resp.ExecutionPayload, version, cc.beaconCfg)
 	if err != nil {
 		return nil, nil, nil, nil, err
 	}
@@ -443,7 +450,7 @@ func (cc *ExecutionClientEngine) getAssembledBlockFromResponse(resp *engine_type
 	return block, resp.BlobsBundle, requestsBundle, blockValue, nil
 }
 
-func (cc *ExecutionClientEngine) getAssembledBlockV4(ctx context.Context, id []byte, version clparams.StateVersion) (*cltypes.Sil1Block, *engine_types.BlobsBundle, *typesproto.RequestsBundle, *big.Int, error) {
+func (cc *ExecutionClientEngine) getAssembledBlockV4(ctx context.Context, id []byte, version clparams.StateVersion) (*cltypes.Eth1Block, *silaEngine_types.BlobsBundle, *typesproto.RequestsBundle, *big.Int, error) {
 	resp, err := cc.engine.GetPayloadV4(ctx, hexutil.Bytes(id))
 	if err != nil {
 		return nil, nil, nil, nil, fmt.Errorf("engine GetPayloadV4 failed: %w", err)
@@ -451,7 +458,7 @@ func (cc *ExecutionClientEngine) getAssembledBlockV4(ctx context.Context, id []b
 	return cc.getAssembledBlockFromResponse(resp, version)
 }
 
-func (cc *ExecutionClientEngine) getAssembledBlockV5(ctx context.Context, id []byte, version clparams.StateVersion) (*cltypes.Sil1Block, *engine_types.BlobsBundle, *typesproto.RequestsBundle, *big.Int, error) {
+func (cc *ExecutionClientEngine) getAssembledBlockV5(ctx context.Context, id []byte, version clparams.StateVersion) (*cltypes.Eth1Block, *silaEngine_types.BlobsBundle, *typesproto.RequestsBundle, *big.Int, error) {
 	resp, err := cc.engine.GetPayloadV5(ctx, hexutil.Bytes(id))
 	if err != nil {
 		return nil, nil, nil, nil, fmt.Errorf("engine GetPayloadV5 failed: %w", err)
@@ -459,7 +466,7 @@ func (cc *ExecutionClientEngine) getAssembledBlockV5(ctx context.Context, id []b
 	return cc.getAssembledBlockFromResponse(resp, version)
 }
 
-func (cc *ExecutionClientEngine) getAssembledBlockV6(ctx context.Context, id []byte, version clparams.StateVersion) (*cltypes.Sil1Block, *engine_types.BlobsBundle, *typesproto.RequestsBundle, *big.Int, error) {
+func (cc *ExecutionClientEngine) getAssembledBlockV6(ctx context.Context, id []byte, version clparams.StateVersion) (*cltypes.Eth1Block, *silaEngine_types.BlobsBundle, *typesproto.RequestsBundle, *big.Int, error) {
 	resp, err := cc.engine.GetPayloadV6(ctx, hexutil.Bytes(id))
 	if err != nil {
 		return nil, nil, nil, nil, fmt.Errorf("engine GetPayloadV6 failed: %w", err)
@@ -467,8 +474,8 @@ func (cc *ExecutionClientEngine) getAssembledBlockV6(ctx context.Context, id []b
 	return cc.getAssembledBlockFromResponse(resp, version)
 }
 
-func executionPayloadToSil1Block(ep *engine_types.ExecutionPayload, version clparams.StateVersion, beaconCfg *clparams.BeaconChainConfig) (*cltypes.Sil1Block, error) {
-	block := cltypes.NewSil1Block(version, beaconCfg)
+func executionPayloadToEth1Block(ep *silaEngine_types.ExecutionPayload, version clparams.StateVersion, beaconCfg *clparams.BeaconChainConfig) (*cltypes.Eth1Block, error) {
+	block := cltypes.NewEth1Block(version, beaconCfg)
 	block.ParentHash = ep.ParentHash
 	block.FeeRecipient = ep.FeeRecipient
 	block.StateRoot = ep.StateRoot
@@ -492,7 +499,7 @@ func executionPayloadToSil1Block(ep *engine_types.ExecutionPayload, version clpa
 	if ep.BaseFeePerGas != nil {
 		baseFee := uint256.MustFromBig(ep.BaseFeePerGas.ToInt())
 		baseFeeBytes := baseFee.Bytes32()
-		// Reverse to little-endian for Sil1Block.BaseFeePerGas
+		// Reverse to little-endian for Eth1Block.BaseFeePerGas
 		for i, j := 0, len(baseFeeBytes)-1; i < j; i, j = i+1, j-1 {
 			baseFeeBytes[i], baseFeeBytes[j] = baseFeeBytes[j], baseFeeBytes[i]
 		}
@@ -618,6 +625,6 @@ func (cc *ExecutionClientEngine) GetBlobs(ctx context.Context, versionedHashes [
 	return blobs, proofs, nil
 }
 
-func (cc *ExecutionClientEngine) GetClientVersionV1(ctx context.Context, callerVersion *engine_types.ClientVersionV1) ([]engine_types.ClientVersionV1, error) {
+func (cc *ExecutionClientEngine) GetClientVersionV1(ctx context.Context, callerVersion *silaEngine_types.ClientVersionV1) ([]silaEngine_types.ClientVersionV1, error) {
 	return cc.engine.GetClientVersionV1(ctx, callerVersion)
 }

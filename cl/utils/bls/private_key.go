@@ -68,7 +68,7 @@ func (p *PrivateKey) PublicKey() PublicKey {
 
 // Sign a message with BLS.
 func (p *PrivateKey) Sign(msg []byte) *Signature {
-	signature := new(blst.P2Affine).Sign(p.key, msg, sil2Curve)
+	signature := new(blst.P2Affine).Sign(p.key, msg, eth2Curve)
 	return &Signature{affine: signature}
 }
 

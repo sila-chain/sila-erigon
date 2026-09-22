@@ -47,7 +47,7 @@ type LogsFilter struct {
 	addrs     map[common.Address]int
 	allTopics int
 	topics    map[common.Hash]int
-	sender    remoteproto.SILBACKEND_SubscribeLogsServer // nil for aggregate subscriber, for appropriate stream server otherwise
+	sender    remoteproto.ETHBACKEND_SubscribeLogsServer // nil for aggregate subscriber, for appropriate stream server otherwise
 }
 
 func NewLogsFilterAggregator(events *shards.Events) *LogsFilterAggregator {
@@ -62,7 +62,7 @@ func NewLogsFilterAggregator(events *shards.Events) *LogsFilterAggregator {
 	}
 }
 
-func (a *LogsFilterAggregator) insertLogsFilter(sender remoteproto.SILBACKEND_SubscribeLogsServer) (uint64, *LogsFilter) {
+func (a *LogsFilterAggregator) insertLogsFilter(sender remoteproto.ETHBACKEND_SubscribeLogsServer) (uint64, *LogsFilter) {
 	a.logsFilterLock.Lock()
 	defer a.logsFilterLock.Unlock()
 	filterId := a.nextFilterId
@@ -151,7 +151,7 @@ func (a *LogsFilterAggregator) addLogsFilters(f *LogsFilter) {
 
 // SubscribeLogs
 // Only one subscription is needed to serve all the users, LogsFilterRequest allows to dynamically modifying the subscription
-func (a *LogsFilterAggregator) subscribeLogs(server remoteproto.SILBACKEND_SubscribeLogsServer) error {
+func (a *LogsFilterAggregator) subscribeLogs(server remoteproto.ETHBACKEND_SubscribeLogsServer) error {
 	filterId, filter := a.insertLogsFilter(server)
 	defer a.removeLogsFilter(filterId, filter)
 	// Listen to filter updates and modify the filters, until terminated

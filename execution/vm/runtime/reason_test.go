@@ -83,16 +83,16 @@ func newTestIBS(t *testing.T, tracer *tracing.Hooks) *Config {
 	cfg := new(Config)
 	setDefaults(cfg)
 	cfg.State = ibs
-	cfg.SAVMConfig.Tracer = tracer
+	cfg.EVMConfig.Tracer = tracer
 	return cfg
 }
 
-// TestCreateEmitsNonceChangeContractCreator verifies that savm.Create
+// TestCreateEmitsNonceChangeContractCreator verifies that evm.Create
 // increments the caller's nonce with NonceChangeContractCreator.
 //
-// The SAVM flow is:
+// The EVM flow is:
 //
-//	savm.create → SetNonce(caller, nonce+1, NonceChangeContractCreator)
+//	evm.create → SetNonce(caller, nonce+1, NonceChangeContractCreator)
 func TestCreateEmitsNonceChangeContractCreator(t *testing.T) {
 	var nonceEvents []nonceChangeEvent
 	var codeEvents []codeChangeEvent
@@ -101,6 +101,7 @@ func TestCreateEmitsNonceChangeContractCreator(t *testing.T) {
 	initCode := []byte{byte(vm.PUSH1), 0x00, byte(vm.PUSH1), 0x00, byte(vm.RETURN)}
 
 	cfg := newTestIBS(t, recordingTracer(&nonceEvents, &codeEvents))
+	defer cfg.State.Release(false)
 
 	_, _, _, err := Create(initCode, cfg, 0)
 	require.NoError(t, err)
@@ -123,12 +124,12 @@ func TestCreateEmitsNonceChangeContractCreator(t *testing.T) {
 		"caller nonce should be incremented to 1")
 }
 
-// TestCreateEmitsNonceChangeNewContract verifies that savm.Create sets
+// TestCreateEmitsNonceChangeNewContract verifies that evm.Create sets
 // the new contract's nonce to 1 with NonceChangeNewContract (SIP-161).
 //
-// The SAVM flow (post-SpuriousDragon) is:
+// The EVM flow (post-SpuriousDragon) is:
 //
-//	savm.create → CreateAccount(addr) → SetNonce(addr, 1, NonceChangeNewContract)
+//	evm.create → CreateAccount(addr) → SetNonce(addr, 1, NonceChangeNewContract)
 func TestCreateEmitsNonceChangeNewContract(t *testing.T) {
 	var nonceEvents []nonceChangeEvent
 	var codeEvents []codeChangeEvent
@@ -136,6 +137,7 @@ func TestCreateEmitsNonceChangeNewContract(t *testing.T) {
 	initCode := []byte{byte(vm.PUSH1), 0x00, byte(vm.PUSH1), 0x00, byte(vm.RETURN)}
 
 	cfg := newTestIBS(t, recordingTracer(&nonceEvents, &codeEvents))
+	defer cfg.State.Release(false)
 
 	_, contractAddr, _, err := Create(initCode, cfg, 0)
 	require.NoError(t, err)
@@ -159,13 +161,13 @@ func TestCreateEmitsNonceChangeNewContract(t *testing.T) {
 		"new contract nonce should be set to 1 (SIP-161)")
 }
 
-// TestCreateEmitsCodeChangeContractCreation verifies that savm.Create
+// TestCreateEmitsCodeChangeContractCreation verifies that evm.Create
 // sets the new contract's code with CodeChangeContractCreation upon
 // successful deployment.
 //
-// The SAVM flow is:
+// The EVM flow is:
 //
-//	savm.create → run init code → SetCode(addr, ret, CodeChangeContractCreation)
+//	evm.create → run init code → SetCode(addr, ret, CodeChangeContractCreation)
 func TestCreateEmitsCodeChangeContractCreation(t *testing.T) {
 	var nonceEvents []nonceChangeEvent
 	var codeEvents []codeChangeEvent
@@ -187,6 +189,7 @@ func TestCreateEmitsCodeChangeContractCreation(t *testing.T) {
 	}
 
 	cfg := newTestIBS(t, recordingTracer(&nonceEvents, &codeEvents))
+	defer cfg.State.Release(false)
 
 	_, contractAddr, _, err := Create(initCode, cfg, 0)
 	require.NoError(t, err)
@@ -235,6 +238,7 @@ func TestCreateReasonOrdering(t *testing.T) {
 	}
 
 	cfg := newTestIBS(t, tracer)
+	defer cfg.State.Release(false)
 
 	_, _, _, err := Create(initCode, cfg, 0)
 	require.NoError(t, err)
@@ -264,6 +268,7 @@ func TestCodeChangeUnspecifiedOnSetup(t *testing.T) {
 	// Simple code: STOP
 	code := []byte{byte(vm.STOP)}
 	cfg := newTestIBS(t, tracer)
+	defer cfg.State.Release(false)
 
 	_, _, err := Execute(code, nil, cfg, t.TempDir())
 	require.NoError(t, err)
@@ -286,7 +291,7 @@ func TestCodeChangeUnspecifiedOnSetup(t *testing.T) {
 // `state.SetCode(addr, code, tracing.CodeChangeAuthorization)` in
 // txn_executor.go to `tracing.CodeChangeUnspecified`, this test stays
 // green. What it does catch is the layer it actually exercises:
-//   - IBS.SetNonce / SetCode dropping or cosrcing the reason argument
+//   - IBS.SetNonce / SetCode dropping or coercing the reason argument
 //   - The stateObject -> V2 hook plumbing forwarding the wrong reason
 //   - Stringer indices going out of sync with the constant values
 //
@@ -312,6 +317,7 @@ func TestReasonRoundTripThroughIBS(t *testing.T) {
 					},
 				}
 				cfg := newTestIBS(t, tracer)
+				defer cfg.State.Release(false)
 				addr := accounts.InternAddress(common.HexToAddress("0x01"))
 
 				require.NoError(t, cfg.State.SetNonce(addr, 1, reason))
@@ -340,6 +346,7 @@ func TestReasonRoundTripThroughIBS(t *testing.T) {
 					},
 				}
 				cfg := newTestIBS(t, tracer)
+				defer cfg.State.Release(false)
 				addr := accounts.InternAddress(common.HexToAddress("0x02"))
 
 				require.NoError(t, cfg.State.SetCode(addr, []byte{byte(vm.STOP)}, reason))

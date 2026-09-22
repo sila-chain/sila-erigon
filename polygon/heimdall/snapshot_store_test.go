@@ -32,7 +32,7 @@ func TestHeimdallStoreLastFrozenSpanIdWhenSegmentFilesArePresent(t *testing.T) {
 	dir := t.TempDir()
 	createTestBorEventSegmentFile(t, 0, 5_000, 132, dir, logger)
 	createTestSegmentFile(t, 0, 5_000, Enums.Spans, spanDataForTesting, dir, version.V1_0, logger)
-	borRoSnapshots := NewRoSnapshots(silconfig.BlocksFreezing{ChainName: networkname.BorSilaMainnet, NoDownloader: true}, dir, logger)
+	borRoSnapshots := NewRoSnapshots(silconfig.BlocksFreezing{ChainName: networkname.BorMainnet, NoDownloader: true}, dir, logger)
 	borRoSnapshots.DownloadComplete()
 	t.Cleanup(borRoSnapshots.Close)
 	err := borRoSnapshots.OpenFolder()
@@ -55,7 +55,7 @@ func TestHeimdallStoreLastFrozenSpanIdWhenSegmentFilesAreNotPresent(t *testing.T
 
 	logger := testlog.Logger(t, log.LvlInfo)
 	dir := t.TempDir()
-	borRoSnapshots := NewRoSnapshots(silconfig.BlocksFreezing{ChainName: networkname.BorSilaMainnet, NoDownloader: true}, dir, logger)
+	borRoSnapshots := NewRoSnapshots(silconfig.BlocksFreezing{ChainName: networkname.BorMainnet, NoDownloader: true}, dir, logger)
 	borRoSnapshots.DownloadComplete()
 	t.Cleanup(borRoSnapshots.Close)
 	err := borRoSnapshots.OpenFolder()
@@ -89,7 +89,7 @@ func TestHeimdallStoreLastFrozenSpanIdReturnsLastSegWithIdx(t *testing.T) {
 	idxFileToDelete := filepath.Join(dir, snaptype.IdxFileName(version.V1_0, 0, 4_000, Spans.Name()))
 	err := dir2.RemoveFile(idxFileToDelete)
 	require.NoError(t, err)
-	borRoSnapshots := NewRoSnapshots(silconfig.BlocksFreezing{ChainName: networkname.BorSilaMainnet, NoDownloader: true}, dir, logger)
+	borRoSnapshots := NewRoSnapshots(silconfig.BlocksFreezing{ChainName: networkname.BorMainnet, NoDownloader: true}, dir, logger)
 	borRoSnapshots.DownloadComplete()
 	t.Cleanup(borRoSnapshots.Close)
 	err = borRoSnapshots.OpenFolder()
@@ -120,7 +120,7 @@ func TestHeimdallStoreEntity(t *testing.T) {
 	createTestSegmentFile(t, 4_000, 6_000, Enums.Spans, spanDataForTesting, dir, version.V1_0, logger)
 	createTestSegmentFile(t, 6_000, 8_000, Enums.Spans, spanDataForTesting, dir, version.V1_0, logger)
 	createTestSegmentFile(t, 8_000, 10_000, Enums.Spans, spanDataForTesting, dir, version.V1_0, logger)
-	borRoSnapshots := NewRoSnapshots(silconfig.BlocksFreezing{ChainName: networkname.BorSilaMainnet, NoDownloader: true}, dir, logger)
+	borRoSnapshots := NewRoSnapshots(silconfig.BlocksFreezing{ChainName: networkname.BorMainnet, NoDownloader: true}, dir, logger)
 	borRoSnapshots.DownloadComplete()
 	t.Cleanup(borRoSnapshots.Close)
 	err := borRoSnapshots.OpenFolder()
@@ -132,7 +132,7 @@ func TestHeimdallStoreEntity(t *testing.T) {
 	t.Cleanup(heimdallStore.Close)
 	err = heimdallStore.Prepare(t.Context())
 	require.NoError(t, err)
-	for i := 0; i < len(spanDataForTesting); i++ {
+	for i := range spanDataForTesting {
 		expectedSpan := spanDataForTesting[i]
 		actualSpan, ok, err := heimdallStore.spans.Entity(t.Context(), expectedSpan.RawId())
 		require.NoError(t, err)
@@ -156,7 +156,7 @@ func TestHeimdallStoreLastFrozenIdWithSpanRotations(t *testing.T) {
 	createTestSegmentFile(t, 4_000, 6_000, Enums.Spans, spanDataWithRotations, dir, version.V1_0, logger)
 	createTestSegmentFile(t, 6_000, 8_000, Enums.Spans, spanDataWithRotations, dir, version.V1_0, logger)
 	createTestSegmentFile(t, 8_000, 10_000, Enums.Spans, spanDataWithRotations, dir, version.V1_0, logger)
-	borRoSnapshots := NewRoSnapshots(silconfig.BlocksFreezing{ChainName: networkname.BorSilaMainnet, NoDownloader: true}, dir, logger)
+	borRoSnapshots := NewRoSnapshots(silconfig.BlocksFreezing{ChainName: networkname.BorMainnet, NoDownloader: true}, dir, logger)
 	borRoSnapshots.DownloadComplete()
 	t.Cleanup(borRoSnapshots.Close)
 	err := borRoSnapshots.OpenFolder()
@@ -187,7 +187,7 @@ func TestHeimdallStoreEntityWithSpanRotations(t *testing.T) {
 	createTestSegmentFile(t, 4_000, 6_000, Enums.Spans, spanDataWithRotations, dir, version.V1_0, logger)
 	createTestSegmentFile(t, 6_000, 8_000, Enums.Spans, spanDataWithRotations, dir, version.V1_0, logger)
 	createTestSegmentFile(t, 8_000, 10_000, Enums.Spans, spanDataWithRotations, dir, version.V1_0, logger)
-	borRoSnapshots := NewRoSnapshots(silconfig.BlocksFreezing{ChainName: networkname.BorSilaMainnet, NoDownloader: true}, dir, logger)
+	borRoSnapshots := NewRoSnapshots(silconfig.BlocksFreezing{ChainName: networkname.BorMainnet, NoDownloader: true}, dir, logger)
 	borRoSnapshots.DownloadComplete()
 	t.Cleanup(borRoSnapshots.Close)
 	err := borRoSnapshots.OpenFolder()
@@ -199,7 +199,7 @@ func TestHeimdallStoreEntityWithSpanRotations(t *testing.T) {
 	t.Cleanup(heimdallStore.Close)
 	err = heimdallStore.Prepare(t.Context())
 	require.NoError(t, err)
-	for i := 0; i < len(spanDataWithRotations); i++ {
+	for i := range spanDataWithRotations {
 		expectedSpan := spanDataWithRotations[i]
 		actualSpan, ok, err := heimdallStore.spans.Entity(t.Context(), expectedSpan.RawId())
 		require.NoError(t, err)

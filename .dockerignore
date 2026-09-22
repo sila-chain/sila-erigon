@@ -6,7 +6,7 @@
 
 build
 tests/testdata
-cmd/promsileus
+cmd/prometheus
 vendor
 
 Dockerfile

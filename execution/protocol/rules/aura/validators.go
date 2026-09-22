@@ -70,7 +70,7 @@ type ValidatorSet interface {
 	// but with the same parameters.
 	//
 	// Returns a list of contract calls to be pushed onto the new block.
-	//func generateEngineTransactions(_firstInEpoch bool, _header *types.Header, _call SystemCall) -> Result<Vec<(Address, Bytes)>, SilcoreError>
+	//func generateEngineTransactions(_firstInEpoch bool, _header *types.Header, _call SystemCall) -> Result<Vec<(Address, Bytes)>, EthcoreError>
 
 	// Signalling that a new epoch has begun.
 	//
@@ -270,9 +270,9 @@ func (s *Multi) correctSet(blockHash common.Hash) (ValidatorSet, bool) {
 func (s *Multi) correctSetByNumber(parentNumber uint64) (uint64, ValidatorSet) {
 	// get correct set by block number, along with block number at which
 	// this set was activated.
-	for i := len(s.sorted) - 1; i >= 0; i-- {
-		if s.sorted[i].num <= parentNumber+1 {
-			return s.sorted[i].num, s.sorted[i].set
+	for _, entry := range slices.Backward(s.sorted) {
+		if entry.num <= parentNumber+1 {
+			return entry.num, entry.set
 		}
 	}
 	panic("constructor validation ensures that there is at least one validator set for block 0; block 0 is less than any uint; qed")
@@ -383,7 +383,7 @@ func NewValidatorSafeContract(contractAddress common.Address, posdaoTransition *
 // but with the same parameters.
 //
 // Returns a list of contract calls to be pushed onto the new block.
-// func generateEngineTransactions(_firstInEpoch bool, _header *types.Header, _call SystemCall) -> Result<Vec<(Address, Bytes)>, SilcoreError>
+// func generateEngineTransactions(_firstInEpoch bool, _header *types.Header, _call SystemCall) -> Result<Vec<(Address, Bytes)>, EthcoreError>
 func (s *ValidatorSafeContract) epochSet(firstInEpoch bool, num uint64, setProof []byte, call rules.SystemCall) (SimpleList, common.Hash, error) {
 	if firstInEpoch {
 		var proof FirstValidatorSetProof
@@ -669,8 +669,8 @@ func (s *ValidatorSafeContract) extractFromEvent(header *types.Header, receipts 
 	// iterate in reverse because only the _last_ change in a given
 	// block actually has any effect.
 	// the contract should only increment the nonce once.
-	for j := len(receipts) - 1; j >= 0; j-- {
-		logs := receipts[j].Logs
+	for _, receipt := range slices.Backward(receipts) {
+		logs := receipt.Logs
 		/*
 			TODO: skipped next bloom check (is it required?)
 					expectedBloom := expected_bloom(&self, header: &Header) -> Bloom {
@@ -690,7 +690,7 @@ func (s *ValidatorSafeContract) extractFromEvent(header *types.Header, receipts 
 						continue
 					}
 		*/
-		for i := 0; i < len(logs); i++ {
+		for i := range logs {
 			l := logs[i]
 			if header.Number.Uint64() >= DEBUG_LOG_FROM {
 				fmt.Printf("extractFromEvent3: %d\n", header.Number.Uint64())
@@ -783,8 +783,8 @@ func (s *ValidatorSafeContract) onCloseBlock(header *types.Header, ourAddress co
 	              address, block, nonce);
 	           while match self.transact(data.clone(), nonce) {
 	               Ok(()) => false,
-	               Err(SilcoreError(
-	                   SilcoreErrorKind::Transaction(transaction::Error::Old),
+	               Err(EthcoreError(
+	                   EthcoreErrorKind::Transaction(transaction::Error::Old),
 	                   _,
 	               )) => true,
 	               Err(err) => {

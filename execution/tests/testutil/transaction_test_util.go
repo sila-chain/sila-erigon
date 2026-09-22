@@ -34,7 +34,7 @@ import (
 	"github.com/sila-chain/sila-erigon/execution/protocol/mdgas"
 	"github.com/sila-chain/sila-erigon/execution/tests/testforks"
 	"github.com/sila-chain/sila-erigon/execution/types"
-	"github.com/sila-chain/sila-erigon/execution/vm/savmtypes"
+	"github.com/sila-chain/sila-erigon/execution/vm/evmtypes"
 )
 
 // TransactionTest checks RLP decoding and sender derivation of transactions.
@@ -88,17 +88,17 @@ func (tt *TransactionTest) Run(chainID *uint256.Int) error {
 			IsContractCreation: msg.To().IsNil(),
 			IsSelfTransfer:     !msg.To().IsNil() && msg.To() == sender,
 			HasValue:           !msg.Value().IsZero(),
-			IsSIP2:             rules.IsHomestead,
-			IsSIP2028:          rules.IsIstanbul,
-			IsSIP3860:          rules.IsSilaShanghai,
-			IsSIP7623:          rules.IsSilaPrague,
-			IsSIP7976:          rules.IsSilaAmsterdam,
-			IsSIP7981:          rules.IsSilaAmsterdam,
-			IsSIP8037:          rules.IsSilaAmsterdam,
-			IsSIP2780:          rules.IsSilaAmsterdam,
+			IsEIP2:             rules.IsHomestead,
+			IsEIP2028:          rules.IsIstanbul,
+			IsEIP3860:          rules.IsShanghai,
+			IsEIP7623:          rules.IsPrague,
+			IsEIP7976:          rules.IsAmsterdam,
+			IsEIP7981:          rules.IsAmsterdam,
+			IsEIP8037:          rules.IsAmsterdam,
+			IsEIP2780:          rules.IsAmsterdam,
 		})
 		requiredGas := intrinsicGasResult.RegularGas
-		if rules.IsSilaPrague && intrinsicGasResult.FloorGasCost > requiredGas {
+		if rules.IsPrague && intrinsicGasResult.FloorGasCost > requiredGas {
 			requiredGas = intrinsicGasResult.FloorGasCost
 		}
 		if overflow {
@@ -110,7 +110,7 @@ func (tt *TransactionTest) Run(chainID *uint256.Int) error {
 
 		if rules.IsLondon {
 			// SIP-1559 gas fee cap
-			err = protocol.CheckSip1559TxGasFeeCap(sender, msg.FeeCap(), msg.TipCap(), nil, false /* isFree */)
+			err = protocol.CheckEip1559TxGasFeeCap(sender, msg.FeeCap(), msg.TipCap(), nil, false /* isFree */)
 			if err != nil {
 				return nil, nil, 0, err
 			}
@@ -148,7 +148,7 @@ func (tt *TransactionTest) Run(chainID *uint256.Int) error {
 		{"Berlin", types.LatestSignerForChainID(chainID), tt.Forks.Berlin, testforks.Forks["Berlin"]},
 		{"London", types.LatestSignerForChainID(chainID), tt.Forks.London, testforks.Forks["London"]},
 	} {
-		sender, txhash, intrinsicGas, err := validateTx(tt.RLP, *testcase.signer, (&savmtypes.BlockContext{}).Rules(testcase.config))
+		sender, txhash, intrinsicGas, err := validateTx(tt.RLP, *testcase.signer, (&evmtypes.BlockContext{}).Rules(testcase.config))
 
 		if testcase.fork.Exception != "" {
 			if err == nil {

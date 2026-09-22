@@ -18,10 +18,10 @@ As for the Ad-hoc Tracing API, as long the blocks have not yet been pruned, the 
 
 The ad-hoc tracing API allows you to perform diagnostics on calls or transactions—whether they are historical ones from the chain or hypothetical ones not yet mined. As long as the blocks have not yet been pruned, the RPC calls will work.
 
-The diagnostics are requested by providing a configuration object that specifies the tracer type to be executed, allowing for deep insight into SAVM execution:
+The diagnostics are requested by providing a configuration object that specifies the tracer type to be executed, allowing for deep insight into EVM execution:
 
 * `trace`: Provides a Transaction Trace, showing the sequence of all external calls, internal messages, and value transfers that occurred during execution.
-* `vmTrace`: Provides a Virtual Machine Execution Trace, delivering a full step-by-step trace of the SAVM's state throughout the transaction, including all opcodes and gas usage.
+* `vmTrace`: Provides a Virtual Machine Execution Trace, delivering a full step-by-step trace of the EVM's state throughout the transaction, including all opcodes and gas usage.
 * `stateDiff`: Provides a State Difference, detailing all altered portions of the Sila state (e.g., storage, balances, nonces) resulting from the transaction's execution.
 
 #### Providing a Transaction to Trace

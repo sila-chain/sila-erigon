@@ -40,12 +40,13 @@ type proposerSlashingTestSuite struct {
 	operationsPool          *pool.OperationsPool
 	syncedData              synced_data.SyncedData
 	beaconCfg               *clparams.BeaconChainConfig
-	silClock                *sil_clock.MockSilaClock
+	silClock                *sil_clock.MockEthereumClock
 	proposerSlashingService *proposerSlashingService
 	mockFuncs               *mockFuncs
 }
 
 func (t *proposerSlashingTestSuite) SetupTest() {
+	saveSignatureGlobals(t.T())
 	t.gomockCtrl = gomock.NewController(t.T())
 	t.operationsPool = &pool.OperationsPool{
 		ProposerSlashingsPool: pool.NewOperationPool[common.Bytes96, *cltypes.ProposerSlashing](10, "proposerSlashingsPool"),
@@ -53,7 +54,7 @@ func (t *proposerSlashingTestSuite) SetupTest() {
 	_, st, _ := tests.GetBellatrixRandom()
 	t.syncedData = synced_data.NewSyncedDataManager(&clparams.SilaMainnetBeaconConfig, true)
 	t.syncedData.OnHeadState(st)
-	t.silClock = sil_clock.NewMockSilaClock(t.gomockCtrl)
+	t.silClock = sil_clock.NewMockEthereumClock(t.gomockCtrl)
 	t.beaconCfg = &clparams.BeaconChainConfig{
 		SlotsPerEpoch: 2,
 	}

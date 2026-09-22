@@ -39,7 +39,7 @@ import (
 	"github.com/sila-chain/sila-erigon/execution/types"
 	"github.com/sila-chain/sila-erigon/execution/types/accounts"
 	"github.com/sila-chain/sila-erigon/execution/vm"
-	"github.com/sila-chain/sila-erigon/execution/vm/savmtypes"
+	"github.com/sila-chain/sila-erigon/execution/vm/evmtypes"
 	"github.com/sila-chain/sila-erigon/rpc"
 	"github.com/sila-chain/sila-erigon/rpc/silapi"
 	"github.com/sila-chain/sila-erigon/rpc/filters"
@@ -92,9 +92,9 @@ func NewOverlayAPI(base *BaseAPI, db kv.TemporalRoDB, gascap uint64, overlayGetL
 func (api *OverlayAPIImpl) CallConstructor(ctx context.Context, address common.Address, code *hexutil.Bytes) (*CreationCode, error) {
 	var (
 		replayTransactions types.Transactions
-		savm                *vm.SAVM
-		blockCtx           savmtypes.BlockContext
-		txCtx              savmtypes.TxContext
+		evm                *vm.EVM
+		blockCtx           evmtypes.BlockContext
+		txCtx              evmtypes.TxContext
 		overrideBlockHash  map[uint64]common.Hash
 	)
 
@@ -174,12 +174,12 @@ func (api *OverlayAPIImpl) CallConstructor(ctx context.Context, address common.A
 
 	getHash := transactions.MakeBlockHashProvider(ctx, tx, api._blockReader, overrideBlockHash)
 
-	blockCtx = protocol.NewSAVMBlockContext(header, getHash, api.engine(), accounts.NilAddress, chainConfig)
+	blockCtx = protocol.NewEVMBlockContext(header, getHash, api.engine(), accounts.NilAddress, chainConfig)
 
-	// Get a new instance of the SAVM
-	savm = vm.NewSAVM(blockCtx, txCtx, statedb, chainConfig, vm.Config{})
+	// Get a new instance of the EVM
+	evm = vm.NewEVM(blockCtx, txCtx, statedb, chainConfig, vm.Config{})
 	signer := types.MakeSigner(chainConfig, blockNum, block.Time())
-	rules := savm.ChainRules()
+	rules := evm.ChainRules()
 
 	// Setup the gas pool (also for unmetered requests)
 	// and apply the message.
@@ -190,10 +190,10 @@ func (api *OverlayAPIImpl) CallConstructor(ctx context.Context, address common.A
 		if err != nil {
 			return nil, err
 		}
-		txCtx = protocol.NewSAVMTxContext(msg)
-		savm = vm.NewSAVM(blockCtx, txCtx, savm.IntraBlockState(), chainConfig, vm.Config{})
+		txCtx = protocol.NewEVMTxContext(msg)
+		evm = vm.NewEVM(blockCtx, txCtx, evm.IntraBlockState(), chainConfig, vm.Config{})
 		// Execute the transaction message
-		_, err = protocol.ApplyMessage(savm, msg, gp, true /* refunds */, false /* gasBailout */, api.engine())
+		_, err = protocol.ApplyMessage(evm, msg, gp, true /* refunds */, false /* gasBailout */, api.engine())
 		if err != nil {
 			return nil, err
 		}
@@ -217,12 +217,12 @@ func (api *OverlayAPIImpl) CallConstructor(ctx context.Context, address common.A
 	} else {
 		msg.ChangeGas(api.GasCap, api.GasCap)
 	}
-	txCtx = protocol.NewSAVMTxContext(msg)
+	txCtx = protocol.NewEVMTxContext(msg)
 	ct := OverlayCreateTracer{contractAddress: accounts.InternAddress(address), code: *code, gasCap: api.GasCap}
-	savm = vm.NewSAVM(blockCtx, txCtx, savm.IntraBlockState(), chainConfig, vm.Config{Tracer: ct.Tracer().Hooks})
+	evm = vm.NewEVM(blockCtx, txCtx, evm.IntraBlockState(), chainConfig, vm.Config{Tracer: ct.Tracer().Hooks})
 
 	// Execute the transaction message
-	_, err = protocol.ApplyMessage(savm, msg, gp, true /* refunds */, true /* gasBailout */, api.engine())
+	_, err = protocol.ApplyMessage(evm, msg, gp, true /* refunds */, true /* gasBailout */, api.engine())
 	if ct.err != nil {
 		return nil, err
 	}
@@ -237,7 +237,7 @@ func (api *OverlayAPIImpl) CallConstructor(ctx context.Context, address common.A
 		if err != nil {
 			return nil, err
 		}
-		code, err := savm.IntraBlockState().GetCode(accounts.InternAddress(address))
+		code, err := evm.IntraBlockState().GetCode(accounts.InternAddress(address))
 		if err != nil {
 			return nil, err
 		}
@@ -301,10 +301,8 @@ func (api *OverlayAPIImpl) GetLogs(ctx context.Context, crit filters.FilterCrite
 
 	threads := min(runtime.NumCPU(), int(numBlocks))
 	jobs := make(chan *blockReplayTask, threads)
-	for th := 0; th < threads; th++ {
-		pend.Add(1)
-		go func() {
-			defer pend.Done()
+	for range threads {
+		pend.Go(func() {
 			tx, err := api.db.BeginTemporalRo(ctx)
 			if err != nil {
 				log.Error("Error", "error", err)
@@ -344,7 +342,7 @@ func (api *OverlayAPIImpl) GetLogs(ctx context.Context, crit filters.FilterCrite
 
 				results[task.idx] = &blockReplayResult{BlockNumber: task.BlockNumber, Logs: logs}
 			}
-		}()
+		})
 	}
 
 	hasOverrides := false
@@ -425,9 +423,9 @@ func (api *OverlayAPIImpl) replayBlock(ctx context.Context, blockNum uint64, sta
 	var (
 		hash               common.Hash
 		replayTransactions types.Transactions
-		savm                *vm.SAVM
-		blockCtx           savmtypes.BlockContext
-		txCtx              savmtypes.TxContext
+		evm                *vm.EVM
+		blockCtx           evmtypes.BlockContext
+		txCtx              evmtypes.TxContext
 		overrideBlockHash  map[uint64]common.Hash
 	)
 
@@ -455,12 +453,12 @@ func (api *OverlayAPIImpl) replayBlock(ctx context.Context, blockNum uint64, sta
 	}
 
 	timeout := api.OverlayReplayBlockTimeout
-	ctx, storeSAVM, cleanup := setupSAVMTimeout(ctx, timeout)
+	ctx, storeEVM, cleanup := setupEVMTimeout(ctx, timeout)
 	defer cleanup()
 
 	getHash := transactions.MakeBlockHashProvider(ctx, tx, api._blockReader, overrideBlockHash)
 
-	blockCtx = protocol.NewSAVMBlockContext(header, getHash, api.engine(), accounts.NilAddress, chainConfig)
+	blockCtx = protocol.NewEVMBlockContext(header, getHash, api.engine(), accounts.NilAddress, chainConfig)
 
 	signer := types.MakeSigner(chainConfig, blockNum, blockCtx.Time)
 	rules := blockCtx.Rules(chainConfig)
@@ -468,8 +466,8 @@ func (api *OverlayAPIImpl) replayBlock(ctx context.Context, blockNum uint64, sta
 	// Setup the gas pool (also for unmetered requests)
 	// and apply the message.
 	gp := new(protocol.GasPool).AddGas(math.MaxUint64).AddBlobGas(math.MaxUint64)
-	savm = vm.NewSAVM(blockCtx, savmtypes.TxContext{}, statedb, chainConfig, vm.Config{})
-	storeSAVM(savm)
+	evm = vm.NewEVM(blockCtx, evmtypes.TxContext{}, statedb, chainConfig, vm.Config{})
+	storeEVM(evm)
 	receipts, err := api.getReceipts(ctx, tx, block)
 	if err != nil {
 		return nil, err
@@ -511,11 +509,11 @@ func (api *OverlayAPIImpl) replayBlock(ctx context.Context, blockNum uint64, sta
 		}
 
 		statedb.SetTxContext(blockNum, idx)
-		txCtx = protocol.NewSAVMTxContext(msg)
-		savm.TxContext = txCtx
+		txCtx = protocol.NewEVMTxContext(msg)
+		evm.TxContext = txCtx
 
 		// Execute the transaction message
-		res, err := protocol.ApplyMessage(savm, msg, gp, true /* refunds */, true /* gasBailout */, api.engine())
+		res, err := protocol.ApplyMessage(evm, msg, gp, true /* refunds */, true /* gasBailout */, api.engine())
 		if err != nil {
 			log.Error(err.Error())
 			return nil, err
@@ -527,8 +525,8 @@ func (api *OverlayAPIImpl) replayBlock(ctx context.Context, blockNum uint64, sta
 			return nil, err
 		}
 
-		if savm.Cancelled() {
-			log.Error("SAVM cancelled")
+		if evm.Cancelled() {
+			log.Error("EVM cancelled")
 			return nil, fmt.Errorf("execution aborted (timeout = %v)", timeout)
 		}
 

@@ -9,49 +9,49 @@ const versionReplace = require('./src/remark/version-replace.js');
 // below derives everything from this list, no per-version config edits required.
 const archivedVersions: string[] = require('./versions.json');
 
+// The docs series this branch publishes; also scopes the {ERIGON_VERSION}
+// lookup below. The `label: 'vX.Y'` literal is rewritten at each cutover.
+const currentDocsVersion = {
+  label: 'v3.6',
+  badge: false,
+};
+
+type Release = {tag_name: string; prerelease: boolean; draft: boolean};
+
+// Stable-release selection lives in its own CommonJS module so its ordering
+// rules are testable without booting Docusaurus (src/releases.test.js). The
+// GitHub API orders releases by publish date, so every selector there sorts by
+// semantic version instead of trusting that order.
+const {installableVersion, latestStableInSeries} = require('./src/releases.js');
+
 function githubHeaders(): Record<string, string> {
   const headers: Record<string, string> = {Accept: 'application/vnd.github.v3+json'};
   if (process.env.GITHUB_TOKEN) headers['Authorization'] = `Bearer ${process.env.GITHUB_TOKEN}`;
   return headers;
 }
 
-async function fetchLatestVersion(): Promise<string> {
-  try {
-    const res = await fetch(
-      'https://api.github.com/repos/sila-chain/sila-erigon/releases/latest',
-      {headers: githubHeaders()},
-    );
-    if (!res.ok) return 'latest';
-    const data = await res.json() as {tag_name?: string};
-    return data.tag_name?.replace(/^v/, '') ?? 'latest';
-  } catch {
-    return 'latest';
+// One page serves every series resolved below; 100 is the API maximum and must
+// stay wide enough to reach the oldest archived series.
+async function fetchReleases(): Promise<Release[]> {
+  const res = await fetch(
+    'https://api.github.com/repos/sila-chain/sila-erigon/releases?per_page=100',
+    {headers: githubHeaders()},
+  );
+  if (!res.ok) {
+    const hint = res.status === 403 || res.status === 429
+      ? ' Set GITHUB_TOKEN if this is rate limiting.'
+      : '';
+    throw new Error(`Release lookup failed: ${res.status} ${res.statusText}.${hint}`);
   }
-}
-
-async function fetchLatestSeriesVersion(prefix: string): Promise<string> {
-  try {
-    const res = await fetch(
-      'https://api.github.com/repos/sila-chain/sila-erigon/releases?per_page=50',
-      {headers: githubHeaders()},
-    );
-    if (!res.ok) return 'latest';
-    const releases = await res.json() as Array<{tag_name: string; prerelease: boolean}>;
-    const latest = releases.find((r) => !r.prerelease && r.tag_name.startsWith(prefix));
-    return latest?.tag_name.replace(/^v/, '') ?? 'latest';
-  } catch {
-    return 'latest';
-  }
+  return await res.json() as Release[];
 }
 
 export default async function createConfig(): Promise<Config> {
-  const [latestVersion, ...archivedVersionStrings] = await Promise.all([
-    fetchLatestVersion(),
-    ...archivedVersions.map((v) => fetchLatestSeriesVersion(`${v}.`)),
-  ]);
+  const releases = await fetchReleases();
+  const latestVersion = installableVersion(releases, currentDocsVersion.label);
   // Map each archived version id (e.g. "v3.4") to its latest patch release string.
   const versionStrings: Record<string, string> = Object.fromEntries(
-    archivedVersions.map((v, i) => [v, archivedVersionStrings[i]]),
+    archivedVersions.map((v) => [v, latestStableInSeries(releases, v)]),
   );
 
   return {
@@ -86,6 +86,21 @@ export default async function createConfig(): Promise<Config> {
         attributes: {},
         innerHTML: 'window.plausible=window.plausible||function(){(plausible.q=plausible.q||[]).push(arguments)},plausible.init=plausible.init||function(i){plausible.o=i||{}};plausible.init()',
       },
+      // Point every page at the llms.txt index that covers it. `describedby` is
+      // the relation the llmstxt.org proposal defines for exactly this; its
+      // `alternate` + `text/markdown` pairing is reserved for a *per-page*
+      // Markdown representation, which this site-wide index is not.
+      // llms-full.txt is deliberately not advertised here: it is not a
+      // description of any single page. It stays discoverable through llms.txt,
+      // the sitemap, and the MCP docs page.
+      {
+        tagName: 'link',
+        attributes: {
+          rel: 'describedby',
+          href: 'https://docs.erigon.tech/llms.txt',
+          title: 'Erigon Documentation — page index for LLMs',
+        },
+      },
     ],
 
     plugins: [
@@ -98,6 +113,13 @@ export default async function createConfig(): Promise<Config> {
               from: '/fundamentals/configuring-erigon/nat',
               to: '/fundamentals/nat',
             },
+            // The Polygon easy-node guide is removed: 3.1.* is the last series
+            // that officially supports Polygon. Inbound links land on the support
+            // statement; the guide itself is still readable in the v3.4 archive.
+            {
+              from: '/get-started/easy-nodes/how-to-run-a-polygon-node',
+              to: '/fundamentals/supported-networks',
+            },
           ],
         },
       ],
@@ -108,6 +130,7 @@ export default async function createConfig(): Promise<Config> {
           path: 'help-center',
           routeBasePath: 'help-center',
           sidebarPath: './sidebars-help-center.ts',
+          showLastUpdateTime: true,
         },
       ],
       [
@@ -131,15 +154,31 @@ export default async function createConfig(): Promise<Config> {
           routeBasePath: '/',
           lastVersion: 'current',
           versions: {
-            current: {
-              label: 'v3.4',
-              badge: false,
-            },
+            current: currentDocsVersion,
           },
           remarkPlugins: [[versionReplace, {currentVersion: latestVersion, versionStrings}]],
+          showLastUpdateTime: true,
         },
         blog: false as false,
         theme: {customCss: './src/css/custom.css'},
+        sitemap: {
+          // Emit <lastmod> per URL (from git history via showLastUpdateTime) so
+          // crawlers can prioritise changed pages. Exclude /search from the
+          // sitemap — it has no indexable content (the route itself still exists).
+          lastmod: 'date',
+          changefreq: 'weekly',
+          priority: 0.5,
+          ignorePatterns: ['/search'],
+          // The llms.txt artifacts live in static/, so Docusaurus never routes
+          // them and the default sitemap omits them — which leaves them
+          // unindexable by search. Append them explicitly. This is also how
+          // llms-full.txt stays reachable, since it is not advertised in head.
+          createSitemapItems: async ({defaultCreateSitemapItems, ...rest}) => [
+            ...(await defaultCreateSitemapItems(rest)),
+            {url: 'https://docs.erigon.tech/llms.txt', changefreq: 'weekly', priority: 0.5},
+            {url: 'https://docs.erigon.tech/llms-full.txt', changefreq: 'weekly', priority: 0.5},
+          ],
+        },
       } satisfies Preset.Options],
     ],
 
@@ -186,16 +225,6 @@ export default async function createConfig(): Promise<Config> {
           },
         ],
       },
-      footer: {
-        style: 'dark',
-        links: [
-          {title: 'Community', items: [
-            {label: 'GitHub', href: 'https://github.com/sila-chain/sila-erigon'},
-            {label: 'Discord', href: 'https://discord.gg/erigon'},
-          ]},
-        ],
-        copyright: `Copyright © ${new Date().getFullYear()} Erigon. Built with Docusaurus.`,
-      },
       metadata: [
         {name: 'description', content: 'Official documentation for Erigon — the efficient, modular Sila execution client built for performance and low disk footprint.'},
         {name: 'theme-color', content: '#EF7716'},
@@ -203,7 +232,7 @@ export default async function createConfig(): Promise<Config> {
         {property: 'og:site_name', content: 'Erigon Documentation'},
         {property: 'og:image', content: 'https://docs.erigon.tech/img/og-image.png'},
         {name: 'twitter:card', content: 'summary_large_image'},
-        {name: 'twitter:site', content: '@erigonsil'},
+        {name: 'twitter:site', content: '@erigoneth'},
         {name: 'twitter:image', content: 'https://docs.erigon.tech/img/og-image.png'},
       ],
 

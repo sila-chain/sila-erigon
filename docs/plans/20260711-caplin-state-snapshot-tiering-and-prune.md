@@ -142,7 +142,7 @@ Mixed 10k/50k/100k/1m coexist fine (visibility dedups). Prune is size-agnostic
   first getter. Verified: **0** raw `tx.GetOne` in the historical reader; all 21
   state reads go through `kvGetter`.
 - **Instrumentation.** Per-batch `LvlDebug` (table, from→to, keys deleted, duration);
-  per-sweep `LvlInfo` summary; promsileus counters mirroring
+  per-sweep `LvlInfo` summary; prometheus counters mirroring
   `mxAntiquaryPrunedBlocks` / `mxAntiquaryPruneBatchSeconds`.
 - **mdbx reality.** Prune frees pages for *reuse*; the file does not shrink. Prune
   bounds *future* growth (the fix). Existing 112 GB bloat rides (ample headroom) or

@@ -27,7 +27,7 @@ import (
 	"github.com/sila-chain/sila-erigon/common/crypto"
 )
 
-// Event is an event potentially triggered by the SAVM's LOG mechanism. The Event
+// Event is an event potentially triggered by the EVM's LOG mechanism. The Event
 // holds type information (inputs) about the yielded output. Anonymous events
 // don't get the signature canonical representation as the first LOG topic.
 type Event struct {
@@ -85,7 +85,7 @@ func NewEvent(name, rawName string, anonymous bool, inputs Arguments) Event {
 
 	str := fmt.Sprintf("event %v(%v)", rawName, strings.Join(names, ", "))
 	sig := fmt.Sprintf("%v(%v)", rawName, strings.Join(types, ","))
-	id := common.BytesToHash(crypto.Keccak256([]byte(sig)))
+	id := crypto.Keccak256Hash([]byte(sig))
 
 	return Event{
 		Name:      name,

@@ -73,8 +73,8 @@ func TestGetStateFork(t *testing.T) {
 		t.Run(c.blockID, func(t *testing.T) {
 			server := httptest.NewServer(handler.mux)
 			defer server.Close()
-			// Query the block in the handler with /sil/v2/beacon/blocks/{block_id}
-			resp, err := http.Get(server.URL + "/sil/v1/beacon/states/" + c.blockID + "/fork")
+			// Query the block in the handler with /sila/v2/beacon/blocks/{block_id}
+			resp, err := http.Get(server.URL + "/sila/v1/beacon/states/" + c.blockID + "/fork")
 			require.NoError(t, err)
 			defer resp.Body.Close()
 			require.Equal(t, c.code, resp.StatusCode)
@@ -138,8 +138,8 @@ func TestGetStateRoot(t *testing.T) {
 		t.Run(c.blockID, func(t *testing.T) {
 			server := httptest.NewServer(handler.mux)
 			defer server.Close()
-			// Query the block in the handler with /sil/v2/beacon/blocks/{block_id}
-			resp, err := http.Get(server.URL + "/sil/v1/beacon/states/" + c.blockID + "/root")
+			// Query the block in the handler with /sila/v2/beacon/blocks/{block_id}
+			resp, err := http.Get(server.URL + "/sila/v1/beacon/states/" + c.blockID + "/root")
 			require.NoError(t, err)
 			defer resp.Body.Close()
 			require.Equal(t, c.code, resp.StatusCode)
@@ -197,8 +197,8 @@ func TestGetStateFullHistorical(t *testing.T) {
 		t.Run(c.blockID, func(t *testing.T) {
 			server := httptest.NewServer(handler.mux)
 			defer server.Close()
-			// Query the block in the handler with /sil/v2/beacon/states/{block_id} with content-type octet-stream
-			req, err := http.NewRequest("GET", server.URL+"/sil/v2/debug/beacon/states/"+c.blockID, nil)
+			// Query the block in the handler with /sila/v2/beacon/states/{block_id} with content-type octet-stream
+			req, err := http.NewRequest("GET", server.URL+"/sila/v2/debug/beacon/states/"+c.blockID, nil)
 			require.NoError(t, err)
 			req.Header.Set("Accept", "application/octet-stream")
 
@@ -291,8 +291,8 @@ func TestGetStateFullForkchoice(t *testing.T) {
 		t.Run(c.blockID, func(t *testing.T) {
 			server := httptest.NewServer(handler.mux)
 			defer server.Close()
-			// Query the block in the handler with /sil/v2/beacon/states/{block_id} with content-type octet-stream
-			req, err := http.NewRequest("GET", server.URL+"/sil/v2/debug/beacon/states/"+c.blockID, nil)
+			// Query the block in the handler with /sila/v2/beacon/states/{block_id} with content-type octet-stream
+			req, err := http.NewRequest("GET", server.URL+"/sila/v2/debug/beacon/states/"+c.blockID, nil)
 			require.NoError(t, err)
 			req.Header.Set("Accept", "application/octet-stream")
 
@@ -366,7 +366,7 @@ func TestGetStateSyncCommittees(t *testing.T) {
 		t.Run(c.blockID, func(t *testing.T) {
 			server := httptest.NewServer(handler.mux)
 			defer server.Close()
-			resp, err := http.Get(server.URL + "/sil/v1/beacon/states/" + c.blockID + "/sync_committees")
+			resp, err := http.Get(server.URL + "/sila/v1/beacon/states/" + c.blockID + "/sync_committees")
 			require.NoError(t, err)
 
 			defer resp.Body.Close()
@@ -424,7 +424,7 @@ func TestGetStateSyncCommitteesHistorical(t *testing.T) {
 		t.Run(c.blockID, func(t *testing.T) {
 			server := httptest.NewServer(handler.mux)
 			defer server.Close()
-			resp, err := http.Get(server.URL + "/sil/v1/beacon/states/" + c.blockID + "/sync_committees")
+			resp, err := http.Get(server.URL + "/sila/v1/beacon/states/" + c.blockID + "/sync_committees")
 			require.NoError(t, err)
 
 			defer resp.Body.Close()
@@ -482,7 +482,7 @@ func TestGetStateFinalityCheckpoints(t *testing.T) {
 		t.Run(c.blockID, func(t *testing.T) {
 			server := httptest.NewServer(handler.mux)
 			defer server.Close()
-			resp, err := http.Get(server.URL + "/sil/v1/beacon/states/" + c.blockID + "/finality_checkpoints")
+			resp, err := http.Get(server.URL + "/sila/v1/beacon/states/" + c.blockID + "/finality_checkpoints")
 			require.NoError(t, err)
 
 			defer resp.Body.Close()
@@ -539,7 +539,7 @@ func TestGetRandao(t *testing.T) {
 		t.Run(c.blockID, func(t *testing.T) {
 			server := httptest.NewServer(handler.mux)
 			defer server.Close()
-			resp, err := http.Get(server.URL + "/sil/v1/beacon/states/" + c.blockID + "/randao")
+			resp, err := http.Get(server.URL + "/sila/v1/beacon/states/" + c.blockID + "/randao")
 			require.NoError(t, err)
 
 			defer resp.Body.Close()
@@ -579,7 +579,7 @@ func TestGetPendingQueuesConsensusVersionHeader(t *testing.T) {
 
 	versions := map[string]string{}
 	for _, endpoint := range []string{"pending_consolidations", "pending_deposits", "pending_partial_withdrawals"} {
-		resp, err := http.Get(server.URL + "/sil/v1/beacon/states/head/" + endpoint)
+		resp, err := http.Get(server.URL + "/sila/v1/beacon/states/head/" + endpoint)
 		require.NoError(t, err)
 		resp.Body.Close()
 		require.Equal(t, http.StatusOK, resp.StatusCode, endpoint)

@@ -35,7 +35,7 @@ import (
 	"github.com/sila-chain/sila-erigon/cl/phase1/core/state"
 	"github.com/sila-chain/sila-erigon/cl/phase1/core/state/raw"
 	"github.com/sila-chain/sila-erigon/cl/transition"
-	"github.com/sila-chain/sila-erigon/cl/transition/impl/sil2"
+	"github.com/sila-chain/sila-erigon/cl/transition/impl/eth2"
 	"github.com/sila-chain/sila-erigon/cl/utils"
 	"github.com/sila-chain/sila-erigon/common"
 	"github.com/sila-chain/sila-erigon/common/log/v3"
@@ -258,7 +258,6 @@ func (s *Antiquary) IncrementBeaconState(ctx context.Context, to uint64) error {
 	// Use this as the event slot (it will be incremented by 1 each time we process a block)
 	slot := s.currentState.Slot() + 1
 
-	var prevValSet []byte
 	events := state_accessors.NewStateEvents()
 	slashingOccurred := false
 	// setup the events handler for historical states replay.
@@ -344,8 +343,8 @@ func (s *Antiquary) IncrementBeaconState(ctx context.Context, to uint64) error {
 		OnNewCurrentSyncCommittee: func(committee *solid.SyncCommittee) error {
 			return stateAntiquaryCollector.collectCurrentSyncCommittee(slot, committee)
 		},
-		OnAppendSil1Data: func(data *cltypes.Sil1Data) error {
-			return stateAntiquaryCollector.collectSil1DataVote(slot, data)
+		OnAppendEth1Data: func(data *cltypes.Eth1Data) error {
+			return stateAntiquaryCollector.collectEth1DataVote(slot, data)
 		},
 	})
 	log.Log(logLvl, "Starting state processing", "from", slot, "to", to)
@@ -383,7 +382,7 @@ func (s *Antiquary) IncrementBeaconState(ctx context.Context, to uint64) error {
 			if writeErr = validator.WriteTo(buf); writeErr != nil {
 				return false
 			}
-			if writeErr = rwTx.Put(kv.StaticValidators, base_encoding.Encode64ToBytes4(validatorIndex), common.Copy(buf.Bytes())); writeErr != nil {
+			if writeErr = rwTx.Put(kv.StaticValidators, base_encoding.Encode64ToBytes4(validatorIndex), bytes.Clone(buf.Bytes())); writeErr != nil {
 				return false
 			}
 			return true
@@ -401,6 +400,7 @@ func (s *Antiquary) IncrementBeaconState(ctx context.Context, to uint64) error {
 		return fmt.Errorf("static validators table has %d entries, state at slot %d has %d validators (truncated table)", got, s.currentState.Slot(), want)
 	}
 
+	var prevEffectiveBalances, newEffectiveBalances []byte
 	for ; slot < to && startLoop.Add(timeBeforeCommit).After(time.Now()); slot++ {
 		// Bound each mdbx commit: once maxSlotsPerCommit slots have accumulated,
 		// flush + commit them and start a fresh collector, so no single commit
@@ -467,12 +467,11 @@ func (s *Antiquary) IncrementBeaconState(ctx context.Context, to uint64) error {
 			}
 			continue
 		}
-		// We now compute the difference between the two balances.
-		prevValSet = prevValSet[:0]
-		prevValSet = append(prevValSet, s.currentState.RawValidatorSet()...)
+		// snapshot before TransitionState mutates the validator buffer in place
+		prevEffectiveBalances = base_encoding.AppendEffectiveBalances(prevEffectiveBalances[:0], s.currentState.RawValidatorSet())
 
 		fullValidation := slot%1000 == 0 || first
-		blockRewardsCollector := &sil2.BlockRewardsCollector{}
+		blockRewardsCollector := &eth2.BlockRewardsCollector{}
 
 		stateAntiquaryCollector.preStateTransitionHook(s.currentState)
 		// We sanity check the state every 1k slots or when we start.
@@ -570,7 +569,8 @@ func (s *Antiquary) IncrementBeaconState(ctx context.Context, to uint64) error {
 		isEpochCrossed := prevEpoch != state.Epoch(s.currentState)
 
 		if prevValidatorSetLength != s.currentState.ValidatorLength() || isEpochCrossed {
-			if err := stateAntiquaryCollector.collectEffectiveBalancesDiffs(ctx, slot, prevValSet, s.currentState.RawValidatorSet()); err != nil {
+			newEffectiveBalances = base_encoding.AppendEffectiveBalances(newEffectiveBalances[:0], s.currentState.RawValidatorSet())
+			if err := stateAntiquaryCollector.collectEffectiveBalancesDiffs(ctx, slot, prevEffectiveBalances, newEffectiveBalances); err != nil {
 				return err
 			}
 			if s.currentState.Version() >= clparams.AltairVersion {
@@ -632,7 +632,7 @@ func (s *Antiquary) IncrementBeaconState(ctx context.Context, to uint64) error {
 		if to < (safetyMargin + blocksPerStatefulFile) {
 			return nil
 		}
-		to = to - (safetyMargin + blocksPerStatefulFile)
+		to -= (safetyMargin + blocksPerStatefulFile)
 		if from >= to {
 			return nil
 		}

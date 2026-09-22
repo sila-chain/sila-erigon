@@ -25,9 +25,9 @@ import (
 
 func TestCheckMaxCodeSize(t *testing.T) {
 	t.Parallel()
-	// Gnosis/Chiado disable SIP-170 via DisabledSIPs; the limit returns at SilaShanghai (SIP-3860).
+	// Gnosis/Chiado disable SIP-170 via DisabledEIPs; the limit returns at SilaShanghai (SIP-3860).
 	gnosis := func(shanghai bool) *chain.Rules {
-		return &chain.Rules{IsSpuriousDragon: true, IsAura: true, IsSilaShanghai: shanghai, DisabledSIPs: []int{170}}
+		return &chain.Rules{IsSpuriousDragon: true, IsAura: true, IsShanghai: shanghai, DisabledEIPs: []int{170}}
 	}
 	tests := []struct {
 		name    string
@@ -40,7 +40,7 @@ func TestCheckMaxCodeSize(t *testing.T) {
 		{"SpuriousDragon allows at limit", &chain.Rules{IsSpuriousDragon: true}, params.MaxCodeSize, false},
 		{"SIP-170-disabled chain ignores limit before SilaShanghai", gnosis(false), params.MaxCodeSize + 1, false},
 		{"SIP-170-disabled chain enforces limit from SilaShanghai", gnosis(true), params.MaxCodeSize + 1, true},
-		{"SilaAmsterdam allows at the raised limit", &chain.Rules{IsSpuriousDragon: true, IsSilaAmsterdam: true}, params.MaxCodeSizeSilaAmsterdam, false},
+		{"SilaAmsterdam allows at the raised limit", &chain.Rules{IsSpuriousDragon: true, IsAmsterdam: true}, params.MaxCodeSizeAmsterdam, false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

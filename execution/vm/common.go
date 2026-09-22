@@ -93,13 +93,13 @@ func ToWordSize(size uint64) uint64 {
 // See SIP-170 & SIP-7954
 func CheckMaxCodeSize(size int, rules *chain.Rules) error {
 	// SIP-3860 (SilaShanghai) requires the code-size limit even where SIP-170 is disabled.
-	if !rules.IsSIP170Enabled() && !rules.IsSilaShanghai {
+	if !rules.IsEIP170Enabled() && !rules.IsShanghai {
 		return nil
 	}
 
 	var maxSize int
-	if rules.IsSilaAmsterdam {
-		maxSize = params.MaxCodeSizeSilaAmsterdam
+	if rules.IsAmsterdam {
+		maxSize = params.MaxCodeSizeAmsterdam
 	} else if rules.IsAhmedabad {
 		maxSize = params.MaxCodeSizeAhmedabad
 	} else {
@@ -115,7 +115,7 @@ func CheckMaxCodeSize(size int, rules *chain.Rules) error {
 func CheckMaxInitCodeSize(size uint64, sip3860, sip7954 bool) error {
 	var maxSize uint64
 	if sip7954 {
-		maxSize = params.MaxInitCodeSizeSilaAmsterdam
+		maxSize = params.MaxInitCodeSizeAmsterdam
 	} else if sip3860 {
 		maxSize = params.MaxInitCodeSize
 	} else {

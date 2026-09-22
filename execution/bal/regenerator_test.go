@@ -93,7 +93,7 @@ func TestRegeneratorReproducesCanonicalBlockAccessLists(t *testing.T) {
 	}
 }
 
-func TestRegeneratorReturnsNilForPreSilaAmsterdamBlocks(t *testing.T) {
+func TestRegeneratorReturnsNilForPreAmsterdamBlocks(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
 	privKey, err := crypto.GenerateKey()
@@ -121,7 +121,7 @@ func TestRegeneratorReturnsNilForPreSilaAmsterdamBlocks(t *testing.T) {
 		SilaPragueTime:                    common.NewUint64(0),
 		SilaOsakaTime:                     common.NewUint64(0),
 		DepositContract:               common.HexToAddress("0x00000000219ab540356cBB839Cbe05303d7705Fa"),
-		Silash:                        new(chain.SilashConfig),
+		Ethash:                        new(chain.EthashConfig),
 	}
 	genesis := &types.Genesis{
 		Config: cfg,

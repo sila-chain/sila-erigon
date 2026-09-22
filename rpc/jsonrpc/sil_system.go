@@ -35,7 +35,7 @@ import (
 	"github.com/sila-chain/sila-erigon/execution/protocol/params"
 	"github.com/sila-chain/sila-erigon/execution/types"
 	"github.com/sila-chain/sila-erigon/execution/vm"
-	"github.com/sila-chain/sila-erigon/execution/vm/savmtypes"
+	"github.com/sila-chain/sila-erigon/execution/vm/evmtypes"
 	"github.com/sila-chain/sila-erigon/p2p/forkid"
 	"github.com/sila-chain/sila-erigon/rpc"
 	"github.com/sila-chain/sila-erigon/rpc/gasprice"
@@ -483,7 +483,7 @@ func fillForkConfig(chainConfig *chain.Config, forkId [4]byte, activationTime ui
 	forkConfig.BlobSchedule = chainConfig.GetBlobConfig(activationTime)
 	forkConfig.ChainId = hexutil.Uint(chainConfig.ChainID.Uint64())
 	forkConfig.ForkId = forkId[:]
-	blockContext := savmtypes.BlockContext{
+	blockContext := evmtypes.BlockContext{
 		BlockNumber: math.MaxUint64,
 		Time:        activationTime,
 	}

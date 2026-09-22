@@ -6,7 +6,7 @@ metadata:
 spec:
   endpoints:
     - interval: 30s
-      path: /debug/metrics/promsileus
+      path: /debug/metrics/prometheus
       port: metrics
   selector:
     matchLabels:

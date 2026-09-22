@@ -23,15 +23,15 @@ import (
 	"github.com/sila-chain/sila-erigon/execution/protocol"
 	"github.com/sila-chain/sila-erigon/execution/protocol/misc"
 	"github.com/sila-chain/sila-erigon/execution/vm"
-	"github.com/sila-chain/sila-erigon/execution/vm/savmtypes"
+	"github.com/sila-chain/sila-erigon/execution/vm/evmtypes"
 )
 
-func NewEnv(cfg *Config) *vm.SAVM {
-	txContext := savmtypes.TxContext{
+func NewEnv(cfg *Config) *vm.EVM {
+	txContext := evmtypes.TxContext{
 		Origin:   cfg.Origin,
 		GasPrice: cfg.GasPrice,
 	}
-	blockContext := savmtypes.BlockContext{
+	blockContext := evmtypes.BlockContext{
 		CanTransfer: protocol.CanTransfer,
 		Transfer:    misc.Transfer,
 		GetHash:     cfg.GetHashFn,
@@ -42,5 +42,5 @@ func NewEnv(cfg *Config) *vm.SAVM {
 		GasLimit:    cfg.GasLimit,
 		BaseFee:     cfg.BaseFee,
 	}
-	return vm.NewSAVM(blockContext, txContext, cfg.State, cfg.ChainConfig, cfg.SAVMConfig)
+	return vm.NewEVM(blockContext, txContext, cfg.State, cfg.ChainConfig, cfg.EVMConfig)
 }

@@ -23,7 +23,7 @@ import (
 	"strconv"
 	"testing"
 
-	gosilkzg "github.com/crate-crypto/go-sil-kzg"
+	goethkzg "github.com/crate-crypto/go-eth-kzg"
 	"github.com/holiman/uint256"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -82,23 +82,23 @@ func TestParseTransactionRLP(t *testing.T) {
 func TestTransactionSignatureValidity1(t *testing.T) {
 	chainId := new(uint256.Int).SetUint64(1)
 	ctx := NewTxnParseContext(*chainId)
-	ctx.WithAllowPreSip2s(true)
+	ctx.WithAllowPreEip2s(true)
 
 	txn, txnSender := &TxnSlot{}, [20]byte{}
 	validTxn := hexutil.MustDecodeHex("f83f800182520894095e7baea6a6c7c4c2dfeb977efac326af552d870b801ba048b55bfa915ac795c431978d8a6a992b628d557da5ff759b307d495a3664935301")
 	_, err := ctx.ParseTransaction(validTxn, 0, txn, txnSender[:], false /* hasEnvelope */, true /* wrappedWithBlobs */, nil)
 	require.NoError(t, err)
 
-	preSip2Txn := hexutil.MustDecodeHex("f85f800182520894095e7baea6a6c7c4c2dfeb977efac326af552d870b801ba048b55bfa915ac795c431978d8a6a992b628d557da5ff759b307d495a36649353a07fffffffffffffffffffffffffffffff5d576e7357a4501ddfe92f46681b20a1")
-	_, err = ctx.ParseTransaction(preSip2Txn, 0, txn, txnSender[:], false /* hasEnvelope */, true /* wrappedWithBlobs */, nil)
+	preEip2Txn := hexutil.MustDecodeHex("f85f800182520894095e7baea6a6c7c4c2dfeb977efac326af552d870b801ba048b55bfa915ac795c431978d8a6a992b628d557da5ff759b307d495a36649353a07fffffffffffffffffffffffffffffff5d576e7357a4501ddfe92f46681b20a1")
+	_, err = ctx.ParseTransaction(preEip2Txn, 0, txn, txnSender[:], false /* hasEnvelope */, true /* wrappedWithBlobs */, nil)
 	require.NoError(t, err)
 
 	// Now enforce SIP-2
-	ctx.WithAllowPreSip2s(false)
+	ctx.WithAllowPreEip2s(false)
 	_, err = ctx.ParseTransaction(validTxn, 0, txn, txnSender[:], false /* hasEnvelope */, true /* wrappedWithBlobs */, nil)
 	require.NoError(t, err)
 
-	_, err = ctx.ParseTransaction(preSip2Txn, 0, txn, txnSender[:], false /* hasEnvelope */, true /* wrappedWithBlobs */, nil)
+	_, err = ctx.ParseTransaction(preEip2Txn, 0, txn, txnSender[:], false /* hasEnvelope */, true /* wrappedWithBlobs */, nil)
 	assert.Error(t, err)
 }
 
@@ -112,7 +112,7 @@ func TestTransactionSignatureValidity2(t *testing.T) {
 	assert.Error(t, err)
 
 	// Only legacy transactions can happen before SIP-2
-	ctx.WithAllowPreSip2s(true)
+	ctx.WithAllowPreEip2s(true)
 	_, err = ctx.ParseTransaction(rlp, 0, slot, sender[:], false /* hasEnvelope */, true /* wrappedWithBlobs */, nil)
 	assert.Error(t, err)
 }
@@ -240,10 +240,10 @@ func TestBlobTxnParsing(t *testing.T) {
 	rand.Read(blob1)
 
 	proofsRlpPrefix := hexutil.MustDecodeHex("f862")
-	var commitment0, commitment1 gosilkzg.KZGCommitment
+	var commitment0, commitment1 goethkzg.KZGCommitment
 	rand.Read(commitment0[:])
 	rand.Read(commitment1[:])
-	var proof0, proof1 gosilkzg.KZGProof
+	var proof0, proof1 goethkzg.KZGProof
 	rand.Read(proof0[:])
 	rand.Read(proof1[:])
 
@@ -359,13 +359,13 @@ func TestWrapperV1BlobTxnParsing(t *testing.T) {
 	blob1 := make([]byte, params.BlobSize)
 	rand.Read(blob1)
 
-	var commitment0, commitment1 gosilkzg.KZGCommitment
+	var commitment0, commitment1 goethkzg.KZGCommitment
 	rand.Read(commitment0[:])
 	rand.Read(commitment1[:])
 
-	proofs := make([]gosilkzg.KZGProof, 0, 256)
+	proofs := make([]goethkzg.KZGProof, 0, 256)
 	for range 256 {
-		var p gosilkzg.KZGProof
+		var p goethkzg.KZGProof
 		rand.Read(p[:])
 		proofs = append(proofs, p)
 	}
@@ -461,14 +461,14 @@ func TestInvalidWrapperVersionAcceptance(t *testing.T) {
 	blob1 := make([]byte, params.BlobSize)
 	rand.Read(blob1)
 
-	var commitment0, commitment1 gosilkzg.KZGCommitment
+	var commitment0, commitment1 goethkzg.KZGCommitment
 	rand.Read(commitment0[:])
 	rand.Read(commitment1[:])
 
 	// Create 256 cell proofs (128 per blob for v1)
-	proofs := make([]gosilkzg.KZGProof, 0, 256)
+	proofs := make([]goethkzg.KZGProof, 0, 256)
 	for range 256 {
-		var p gosilkzg.KZGProof
+		var p goethkzg.KZGProof
 		rand.Read(p[:])
 		proofs = append(proofs, p)
 	}
@@ -563,6 +563,22 @@ func TestParseTransactionRejectsBlobCommitmentCountMismatch(t *testing.T) {
 	_, err = ctx.ParseTransaction(fewerBuf.Bytes(), 0, &fewerSlot, nil, false /* hasEnvelope */, true /* wrappedWithBlobs */, nil)
 	require.Error(t, err)
 	require.ErrorContains(t, err, "fewer commitments than blobs")
+}
+
+func TestParseTransactionsRejectsTrailingBlobWrapperBytes(t *testing.T) {
+	chainID := uint256.NewInt(5)
+	wrapper := types.MakeV1WrappedBlobTxn(chainID)
+
+	wrapperBuf := &bytes.Buffer{}
+	require.NoError(t, wrapper.MarshalBinaryWrapped(wrapperBuf))
+	malformed := append(wrapperBuf.Bytes(), 0x80)
+	packet := EncodeTransactions([][]byte{malformed}, nil)
+
+	ctx := NewTxnParseContext(*chainID)
+	ctx.WithSender(false)
+	var slots TxnSlots
+	_, err := ParseTransactions(packet, 0, ctx, &slots, nil)
+	require.ErrorContains(t, err, "trailing bytes after blobs wrapper")
 }
 
 func TestSetCodeAuthSignatureRecover(t *testing.T) {
@@ -665,7 +681,7 @@ func TestSetCodeTxnParsing(t *testing.T) {
 	*/
 }
 
-// See https://github.com/sila-chain/SIPs/pull/8845
+// See https://github.com/ethereum/SIPs/pull/8845
 func TestSetCodeTxnParsingWithLargeAuthorizationValues(t *testing.T) {
 	// generated using this in core/types/encdec_test.go
 	/*
@@ -713,7 +729,7 @@ func TestSetCodeTxnParsingWithLargeAuthorizationValues(t *testing.T) {
 	// rejected at RLP decoding (uint overflow) before the parser ever reaches
 	// auth-signer recovery. So this test still validates that grossly malformed
 	// auth tuples are rejected at parse time. Per-tuple recovery failures with
-	// well-formed RLP are exercised separately in TestSIP7702BatchPoisoning.
+	// well-formed RLP are exercised separately in TestEIP7702BatchPoisoning.
 	assert.Error(t, err)
 }
 
@@ -750,7 +766,7 @@ var allNetsTestCases = []struct {
 }{
 	{
 		chainID: *uint256.NewInt(1),
-		tests:   TxnParseSilaMainnetTests,
+		tests:   TxnParseMainnetTests,
 	},
 	{
 		chainID: *uint256.NewInt(123),
@@ -766,7 +782,7 @@ var allNetsTestCases = []struct {
 	},
 }
 
-var TxnParseSilaMainnetTests = []parseTxnTest{
+var TxnParseMainnetTests = []parseTxnTest{
 	// Legacy unprotected
 	{PayloadStr: "f86a808459682f0082520894fe3b557e8fb62b89f4916b721be55ceb828dbd73872386f26fc10000801ca0d22fc3eed9b9b9dbef9eec230aa3fb849eff60356c6b34e86155dca5c03554c7a05e3903d7375337f103cb9583d97a59dcca7472908c31614ae240c6a8311b02d6",
 		SenderStr: "fe3b557e8fb62b89f4916b721be55ceb828dbd73", IdHashStr: "595e27a835cd79729ff1eeacec3120eeb6ed1464a04ec727aaca734ead961328",
@@ -816,10 +832,10 @@ func buildBlobWrapperPayload() []byte {
 	blob1 := make([]byte, params.BlobSize)
 	rand.Read(blob1)
 
-	var commitment0, commitment1 gosilkzg.KZGCommitment
+	var commitment0, commitment1 goethkzg.KZGCommitment
 	rand.Read(commitment0[:])
 	rand.Read(commitment1[:])
-	var proof0, proof1 gosilkzg.KZGProof
+	var proof0, proof1 goethkzg.KZGProof
 	rand.Read(proof0[:])
 	rand.Read(proof1[:])
 

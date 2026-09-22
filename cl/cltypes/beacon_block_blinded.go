@@ -74,7 +74,7 @@ func (b *SignedBlindedBeaconBlock) Clone() clonable.Clonable {
 	return NewSignedBlindedBeaconBlock(b.Block.Body.beaconCfg, b.Version())
 }
 
-func (b *SignedBlindedBeaconBlock) Unblind(blockPayload *Sil1Block) (*SignedBeaconBlock, error) {
+func (b *SignedBlindedBeaconBlock) Unblind(blockPayload *Eth1Block) (*SignedBeaconBlock, error) {
 	if b == nil {
 		return nil, errors.New("nil block")
 	}
@@ -221,7 +221,7 @@ type BlindedBeaconBody struct {
 	// A byte array used for randomness in the beacon chain
 	RandaoReveal common.Bytes96 `json:"randao_reveal"`
 	// Data related to the Sila 1.0 chain
-	Sil1Data *Sil1Data `json:"sil1_data"`
+	Eth1Data *Eth1Data `json:"eth1_data"`
 	// A byte array used to customize validators' behavior
 	Graffiti common.Hash `json:"graffiti"`
 	// A list of slashing events for validators who included invalid blocks in the chain
@@ -237,7 +237,7 @@ type BlindedBeaconBody struct {
 	// A summary of the current state of the beacon chain
 	SyncAggregate *SyncAggregate `json:"sync_aggregate,omitempty"`
 	// Data related to crosslink records and executing operations on the Sila 2.0 chain
-	ExecutionPayload *Sil1Header `json:"execution_payload_header,omitempty"`
+	ExecutionPayload *Eth1Header `json:"execution_payload_header,omitempty"`
 	// Withdrawals Diffs for Execution Layer
 	ExecutionChanges *solid.ListSSZ[*SignedBLSToExecutionChange] `json:"bls_to_execution_changes"`
 	// The commitments for beacon chain blobs
@@ -264,7 +264,7 @@ func NewBlindedBeaconBody(beaconCfg *clparams.BeaconChainConfig, version clparam
 
 	return &BlindedBeaconBody{
 		RandaoReveal:       common.Bytes96{},
-		Sil1Data:           NewSil1Data(),
+		Eth1Data:           NewEth1Data(),
 		Graffiti:           common.Hash{},
 		ProposerSlashings:  solid.NewStaticListSSZ[*ProposerSlashing](MaxProposerSlashings, 416),
 		AttesterSlashings:  solid.NewDynamicListSSZ[*AttesterSlashing](maxAttSlashing),
@@ -272,7 +272,7 @@ func NewBlindedBeaconBody(beaconCfg *clparams.BeaconChainConfig, version clparam
 		Deposits:           solid.NewStaticListSSZ[*Deposit](MaxDeposits, 1240),
 		VoluntaryExits:     solid.NewStaticListSSZ[*SignedVoluntaryExit](MaxVoluntaryExits, 112),
 		SyncAggregate:      NewSyncAggregateWithSize(int(beaconCfg.SyncCommitteeSize) / 8),
-		ExecutionPayload:   NewSil1Header(version),
+		ExecutionPayload:   NewEth1Header(version),
 		ExecutionChanges:   solid.NewStaticListSSZ[*SignedBLSToExecutionChange](MaxExecutionChanges, 172),
 		BlobKzgCommitments: solid.NewStaticListSSZ[*KZGCommitment](int(beaconCfg.MaxBlobCommittmentsPerBlock), 48),
 		ExecutionRequests:  executionRequests,
@@ -283,7 +283,7 @@ func NewBlindedBeaconBody(beaconCfg *clparams.BeaconChainConfig, version clparam
 func (b *BlindedBeaconBody) SetVersion(version clparams.StateVersion) *BlindedBeaconBody {
 	b.Version = version
 	if b.ExecutionPayload == nil {
-		b.ExecutionPayload = NewSil1Header(version)
+		b.ExecutionPayload = NewEth1Header(version)
 	} else {
 		b.ExecutionPayload.SetVersion(version)
 	}
@@ -300,8 +300,8 @@ func (b *BlindedBeaconBody) ensureNilFields() {
 		maxAttSlashing = MaxAttesterSlashingsElectra
 		maxAttestation = MaxAttestationsElectra
 	}
-	if b.Sil1Data == nil {
-		b.Sil1Data = &Sil1Data{}
+	if b.Eth1Data == nil {
+		b.Eth1Data = &Eth1Data{}
 	}
 	if b.SyncAggregate == nil {
 		bitsSize := defaultSyncCommitteeBitsSize
@@ -311,7 +311,7 @@ func (b *BlindedBeaconBody) ensureNilFields() {
 		b.SyncAggregate = NewSyncAggregateWithSize(bitsSize)
 	}
 	if b.ExecutionPayload == nil {
-		b.ExecutionPayload = NewSil1Header(b.Version)
+		b.ExecutionPayload = NewEth1Header(b.Version)
 	}
 	if b.ProposerSlashings == nil {
 		b.ProposerSlashings = solid.NewStaticListSSZ[*ProposerSlashing](MaxProposerSlashings, 416)
@@ -377,7 +377,7 @@ func (b *BlindedBeaconBody) DecodeSSZ(buf []byte, version int) error {
 		return fmt.Errorf("[BeaconBody] err: %s", ssz.ErrLowBufferSize)
 	}
 
-	b.ExecutionPayload = NewSil1Header(b.Version)
+	b.ExecutionPayload = NewEth1Header(b.Version)
 
 	if err := ssz2.UnmarshalSSZ(buf, version, b.getSchema(false)...); err != nil {
 		return err
@@ -403,7 +403,7 @@ func (b *BlindedBeaconBody) HashSSZ() ([32]byte, error) {
 }
 
 func (b *BlindedBeaconBody) getSchema(storage bool) []any {
-	s := []any{b.RandaoReveal[:], b.Sil1Data, b.Graffiti[:], b.ProposerSlashings, b.AttesterSlashings, b.Attestations, b.Deposits, b.VoluntaryExits}
+	s := []any{b.RandaoReveal[:], b.Eth1Data, b.Graffiti[:], b.ProposerSlashings, b.AttesterSlashings, b.Attestations, b.Deposits, b.VoluntaryExits}
 	if b.Version >= clparams.AltairVersion {
 		s = append(s, b.SyncAggregate)
 	}
@@ -422,7 +422,7 @@ func (b *BlindedBeaconBody) getSchema(storage bool) []any {
 	return s
 }
 
-func (b *BlindedBeaconBody) SetHeader(header *Sil1Header) *BlindedBeaconBody {
+func (b *BlindedBeaconBody) SetHeader(header *Eth1Header) *BlindedBeaconBody {
 	b.ExecutionPayload = header
 	return b
 }
@@ -439,7 +439,7 @@ func (b *BlindedBeaconBody) SetExecutionRequests(requests *ExecutionRequests) *B
 
 func (b *BlindedBeaconBody) Full(txs *solid.TransactionsSSZ, withdrawals *solid.ListSSZ[*Withdrawal]) *BeaconBody {
 	// Recover the execution payload
-	executionPayload := &Sil1Block{
+	executionPayload := &Eth1Block{
 		ParentHash:    b.ExecutionPayload.ParentHash,
 		BlockNumber:   b.ExecutionPayload.BlockNumber,
 		StateRoot:     b.ExecutionPayload.StateRoot,
@@ -467,7 +467,7 @@ func (b *BlindedBeaconBody) Full(txs *solid.TransactionsSSZ, withdrawals *solid.
 
 	return &BeaconBody{
 		RandaoReveal:       b.RandaoReveal,
-		Sil1Data:           b.Sil1Data,
+		Eth1Data:           b.Eth1Data,
 		Graffiti:           b.Graffiti,
 		ProposerSlashings:  b.ProposerSlashings,
 		AttesterSlashings:  b.AttesterSlashings,
@@ -495,7 +495,7 @@ func (b *BlindedBeaconBody) ExecutionPayloadMerkleProof() ([][32]byte, error) {
 	return merkle_tree.MerkleProof(4, 9, b.getSchema(false)...)
 }
 
-func (b *BlindedBeaconBody) GetPayloadHeader() (*Sil1Header, error) {
+func (b *BlindedBeaconBody) GetPayloadHeader() (*Eth1Header, error) {
 	return b.ExecutionPayload, nil
 }
 
@@ -503,8 +503,8 @@ func (b *BlindedBeaconBody) GetRandaoReveal() common.Bytes96 {
 	return b.RandaoReveal
 }
 
-func (b *BlindedBeaconBody) GetSil1Data() *Sil1Data {
-	return b.Sil1Data
+func (b *BlindedBeaconBody) GetEth1Data() *Eth1Data {
+	return b.Eth1Data
 }
 
 func (b *BlindedBeaconBody) GetSyncAggregate() *SyncAggregate {

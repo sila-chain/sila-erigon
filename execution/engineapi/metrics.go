@@ -21,6 +21,6 @@ import (
 )
 
 var (
-	engineNewPayloadDuration        = metrics.NewSummary(`engine_new_payload{type="execution_duration"}`)
-	engineForkchoiceUpdatedDuration = metrics.NewSummary(`engine_forkchoice_updated{type="execution_duration"}`)
+	engineNewPayloadDuration        = metrics.NewSummary(`silaEngine_new_payload{type="execution_duration"}`)
+	engineForkchoiceUpdatedDuration = metrics.NewSummary(`silaEngine_forkchoice_updated{type="execution_duration"}`)
 )

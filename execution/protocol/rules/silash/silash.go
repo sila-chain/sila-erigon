@@ -45,7 +45,7 @@ import (
 	"github.com/sila-chain/sila-erigon/execution/protocol/rules"
 	"github.com/sila-chain/sila-erigon/execution/protocol/rules/silash/silashcfg"
 	"github.com/sila-chain/sila-erigon/execution/types"
-	"github.com/sila-chain/sila-erigon/execution/vm/savmtypes"
+	"github.com/sila-chain/sila-erigon/execution/vm/evmtypes"
 	"github.com/sila-chain/sila-erigon/rpc"
 )
 
@@ -57,9 +57,9 @@ var (
 	// two256 is a big integer representing 2^256
 	two256 = new(big.Int).Exp(big.NewInt(2), big.NewInt(256), big.NewInt(0))
 
-	// sharedSilash is a full instance that can be shared between multiple users.
-	sharedSilashOnce sync.Once
-	sharedSilash     *Silash
+	// sharedEthash is a full instance that can be shared between multiple users.
+	sharedEthashOnce sync.Once
+	sharedEthash     *Ethash
 
 	// algorithmRevision is the data structure version used for file naming.
 	algorithmRevision = 23
@@ -68,17 +68,17 @@ var (
 	dumpMagic = []uint32{0xbaddcafe, 0xfee1dead}
 )
 
-// sharedSilash is a full instance that can be shared between multiple users.
-func GetSharedSilash() *Silash {
-	sharedSilashOnce.Do(func() {
+// sharedEthash is a full instance that can be shared between multiple users.
+func GetSharedEthash() *Ethash {
+	sharedEthashOnce.Do(func() {
 		sharedConfig := silashcfg.Config{
 			PowMode:       silashcfg.ModeNormal,
 			CachesInMem:   3,
 			DatasetsInMem: 1,
 		}
-		sharedSilash = New(sharedConfig, false)
+		sharedEthash = New(sharedConfig, false)
 	})
-	return sharedSilash
+	return sharedEthash
 }
 
 // isLittleEndian returns whether the local system is running in little or big
@@ -428,8 +428,8 @@ func (d *dataset) finalizer() {
 	}
 }
 
-// Silash is a rules engine based on proof-of-work implementing the silash algorithm.
-type Silash struct {
+// Ethash is a rules engine based on proof-of-work implementing the silash algorithm.
+type Ethash struct {
 	config silashcfg.Config
 
 	caches   *lru // In memory caches to avoid regenerating too often
@@ -441,7 +441,7 @@ type Silash struct {
 	remote   *remoteSealer
 
 	// The fields below are hooks for testing
-	shared *Silash // Shared PoW verifier to avoid cache regeneration
+	shared *Ethash // Shared PoW verifier to avoid cache regeneration
 
 	lock      sync.Mutex // Ensures thread safety for the in-memory caches and mining fields
 	closeOnce sync.Once  // Ensures exit channel will not be closed twice.
@@ -450,7 +450,7 @@ type Silash struct {
 // New creates a full sized silash PoW scheme and starts a background thread for
 // remote mining, also optionally notifying a batch of remote services of new work
 // packages.
-func New(config silashcfg.Config, noverify bool) *Silash {
+func New(config silashcfg.Config, noverify bool) *Ethash {
 	if config.Log == nil {
 		config.Log = log.Root()
 	}
@@ -461,14 +461,14 @@ func New(config silashcfg.Config, noverify bool) *Silash {
 	if config.DatasetDir != "" && config.DatasetsOnDisk > 0 {
 		config.Log.Info("Disk storage enabled for silash DAGs", "dir", config.DatasetDir, "count", config.DatasetsOnDisk)
 	}
-	silash := &Silash{
+	silash := &Ethash{
 		config:   config,
 		caches:   newlru("cache", config.CachesInMem, newCache),
 		datasets: newlru("dataset", config.DatasetsInMem, newDataset),
 		hashrate: newHashRateMeter(),
 	}
 	if config.PowMode == silashcfg.ModeShared {
-		silash.shared = GetSharedSilash()
+		silash.shared = GetSharedEthash()
 	}
 	silash.remote = startRemoteSealer(silash, noverify)
 	return silash
@@ -476,18 +476,18 @@ func New(config silashcfg.Config, noverify bool) *Silash {
 
 // NewTester creates a small sized silash PoW scheme useful only for testing
 // purposes.
-func NewTester(noverify bool) *Silash {
+func NewTester(noverify bool) *Ethash {
 	return New(silashcfg.Config{PowMode: silashcfg.ModeTest}, noverify)
 }
 
 // NewShared creates a full sized silash PoW shared between all requesters running
 // in the same process.
-func NewShared() *Silash {
-	return &Silash{shared: GetSharedSilash()}
+func NewShared() *Ethash {
+	return &Ethash{shared: GetSharedEthash()}
 }
 
 // Close closes the exit channel to notify all backend threads exiting.
-func (silash *Silash) Close() error {
+func (silash *Ethash) Close() error {
 	silash.closeOnce.Do(func() {
 		// Short circuit if the exit channel is not allocated.
 		if silash.remote == nil {
@@ -502,7 +502,7 @@ func (silash *Silash) Close() error {
 // cache tries to retrieve a verification cache for the specified block number
 // by first checking against a list of in-memory caches, then against caches
 // stored on disk, and finally generating one if none can be found.
-func (silash *Silash) cache(block uint64) *cache {
+func (silash *Ethash) cache(block uint64) *cache {
 	epoch := block / epochLength
 	currentI, futureI := silash.caches.get(epoch)
 	current := currentI.(*cache)
@@ -524,7 +524,7 @@ func (silash *Silash) cache(block uint64) *cache {
 //
 // If async is specified, not only the future but the current DAG is also
 // generates on a background thread.
-func (silash *Silash) dataset(block uint64, async bool) *dataset {
+func (silash *Ethash) dataset(block uint64, async bool) *dataset {
 	// Retrieve the requested silash dataset
 	epoch := block / epochLength
 	currentI, futureI := silash.datasets.get(epoch)
@@ -557,7 +557,7 @@ func (silash *Silash) dataset(block uint64, async bool) *dataset {
 // per second over the last minute.
 // Note the returned hashrate includes local hashrate, but also includes the total
 // hashrate of all remote miner.
-func (silash *Silash) Hashrate() float64 {
+func (silash *Ethash) Hashrate() float64 {
 	// Short circuit if we are run the silash in normal/test mode.
 	if (silash.config.PowMode != silashcfg.ModeNormal && silash.config.PowMode != silashcfg.ModeTest) || silash.remote == nil {
 		return silash.hashrate.Rate()
@@ -576,7 +576,7 @@ func (silash *Silash) Hashrate() float64 {
 }
 
 // APIs implements rules.Engine, returning the user facing RPC APIs.
-func (silash *Silash) APIs(chain rules.ChainHeaderReader) []rpc.API {
+func (silash *Ethash) APIs(chain rules.ChainHeaderReader) []rpc.API {
 	// In order to ensure backward compatibility, we exposes silash RPC APIs
 	// to both sil and silash namespaces.
 	return []rpc.API{
@@ -601,14 +601,14 @@ func SeedHash(block uint64) []byte {
 	return seedHash(block)
 }
 
-func (silash *Silash) GetTransferFunc() savmtypes.TransferFunc {
+func (silash *Ethash) GetTransferFunc() evmtypes.TransferFunc {
 	return misc.Transfer
 }
 
-func (silash *Silash) GetPostApplyMessageFunc() savmtypes.PostApplyMessageFunc {
+func (silash *Ethash) GetPostApplyMessageFunc() evmtypes.PostApplyMessageFunc {
 	return nil
 }
 
-func (c *Silash) TxDependencies(h *types.Header) [][]int {
+func (c *Ethash) TxDependencies(h *types.Header) [][]int {
 	return nil
 }

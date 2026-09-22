@@ -59,15 +59,15 @@ func TestSystemContractsIncludeBuilderContracts(t *testing.T) {
 	}
 }
 
-// TestSystemContractsExcludeBuilderPreSilaAmsterdam verifies that a pre-SilaAmsterdam
+// TestSystemContractsExcludeBuilderPreAmsterdam verifies that a pre-SilaAmsterdam
 // chain config does NOT include the SIP-8282 builder contracts. The builder
 // request bus is SilaAmsterdam-only; surfacing them earlier would cause system
 // calls to non-existent contracts.
-func TestSystemContractsExcludeBuilderPreSilaAmsterdam(t *testing.T) {
+func TestSystemContractsExcludeBuilderPreAmsterdam(t *testing.T) {
 	t.Parallel()
 
-	// TestChainSilaOsakaConfig has SilaOsaka active but NOT SilaAmsterdam.
-	contracts := chain.TestChainSilaOsakaConfig.SystemContracts(0)
+	// TestChainOsakaConfig has SilaOsaka active but NOT SilaAmsterdam.
+	contracts := chain.TestChainOsakaConfig.SystemContracts(0)
 
 	_, hasDeposit := contracts["BUILDER_DEPOSIT_CONTRACT_ADDRESS"]
 	_, hasExit := contracts["BUILDER_EXIT_CONTRACT_ADDRESS"]
@@ -86,6 +86,7 @@ func TestDequeueBuilderDepositRequests_EmptyCodeReturnsError(t *testing.T) {
 	db := testutil.TemporalDB(t)
 	tx, domains := testutil.TemporalTxSD(t, db)
 	statedb := state.New(state.NewReaderV3(domains.AsGetter(tx)))
+	defer statedb.Release(false)
 
 	// Contract exists with zero-length code.
 	statedb.CreateAccount(params.BuilderDepositAddress, true)
@@ -104,6 +105,7 @@ func TestDequeueBuilderExitRequests_EmptyCodeReturnsError(t *testing.T) {
 	db := testutil.TemporalDB(t)
 	tx, domains := testutil.TemporalTxSD(t, db)
 	statedb := state.New(state.NewReaderV3(domains.AsGetter(tx)))
+	defer statedb.Release(false)
 
 	// Contract exists with zero-length code.
 	statedb.CreateAccount(params.BuilderExitAddress, true)

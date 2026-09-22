@@ -27,6 +27,7 @@ import (
 	"github.com/sila-chain/sila-erigon/cl/phase1/core/state"
 	"github.com/sila-chain/sila-erigon/cl/utils"
 	"github.com/sila-chain/sila-erigon/cl/utils/bls"
+	"github.com/sila-chain/sila-erigon/common/crypto"
 
 	"github.com/sila-chain/sila-erigon/cl/clparams"
 	"github.com/sila-chain/sila-erigon/cl/cltypes"
@@ -104,9 +105,9 @@ func ProcessBlock(impl BlockProcessor, s abstract.BeaconState, block cltypes.Gen
 	}
 	signatures, messages, publicKeys = append(signatures, sigs...), append(messages, msgs...), append(publicKeys, pubKeys...)
 
-	// 5. process_sil1_data
-	if err := impl.ProcessSil1Data(s, body.GetSil1Data()); err != nil {
-		return fmt.Errorf("processBlock: failed to process Sil1 data: %v", err)
+	// 5. process_eth1_data
+	if err := impl.ProcessEth1Data(s, body.GetEth1Data()); err != nil {
+		return fmt.Errorf("processBlock: failed to process Eth1 data: %v", err)
 	}
 
 	// 6. process_operations
@@ -139,15 +140,16 @@ func ProcessBlock(impl BlockProcessor, s abstract.BeaconState, block cltypes.Gen
 
 // ProcessOperations is called by ProcessBlock and processes the block body operations
 func ProcessOperations(impl BlockOperationProcessor, s abstract.BeaconState, blockBody cltypes.GenericBeaconBody) (signatures [][]byte, messages [][]byte, publicKeys [][]byte, err error) {
-	if s.Version() <= clparams.SilaDenebVersion {
-		maxDepositsAllowed := int(min(s.BeaconConfig().MaxDeposits, s.Sil1Data().DepositCount-s.Sil1DepositIndex()))
+	switch {
+	case s.Version() <= clparams.SilaDenebVersion:
+		maxDepositsAllowed := int(min(s.BeaconConfig().MaxDeposits, s.Eth1Data().DepositCount-s.Eth1DepositIndex()))
 		if blockBody.GetDeposits().Len() != maxDepositsAllowed {
 			return nil, nil, nil, errors.New("outstanding deposits do not match maximum deposits")
 		}
-	} else if s.Version() < clparams.SilaFuluVersion {
-		sil1DepositIndexLimit := min(s.Sil1Data().DepositCount, s.GetDepositRequestsStartIndex())
-		if s.Sil1DepositIndex() < sil1DepositIndexLimit {
-			if uint64(blockBody.GetDeposits().Len()) != min(s.BeaconConfig().MaxDeposits, sil1DepositIndexLimit-s.Sil1DepositIndex()) {
+	case s.Version() < clparams.SilaFuluVersion:
+		eth1DepositIndexLimit := min(s.Eth1Data().DepositCount, s.GetDepositRequestsStartIndex())
+		if s.Eth1DepositIndex() < eth1DepositIndexLimit {
+			if uint64(blockBody.GetDeposits().Len()) != min(s.BeaconConfig().MaxDeposits, eth1DepositIndexLimit-s.Eth1DepositIndex()) {
 				return nil, nil, nil, errors.New("outstanding deposits do not match maximum deposits")
 			}
 		} else {
@@ -155,7 +157,7 @@ func ProcessOperations(impl BlockOperationProcessor, s abstract.BeaconState, blo
 				return nil, nil, nil, errors.New("no deposits allowed after deposit contract limit")
 			}
 		}
-	} else if blockBody.GetDeposits().Len() != 0 {
+	case blockBody.GetDeposits().Len() != 0:
 		return nil, nil, nil, errors.New("old-style deposits are not allowed after SilaFulu")
 	}
 
@@ -249,7 +251,7 @@ func processRandao(impl BlockProcessor, s abstract.BeaconState, body cltypes.Gen
 		// compute signing root epoch
 		b := make([]byte, 32)
 		binary.LittleEndian.PutUint64(b, epoch)
-		signingRoot := utils.Sha256(b, domain)
+		signingRoot := crypto.Sha256(b, domain)
 
 		pk := proposer.PublicKey()
 		sigs, msgs, pubKeys = append(sigs, randao[:]), append(msgs, signingRoot[:]), append(pubKeys, pk[:])
@@ -358,7 +360,7 @@ func processBlsToExecutionChanges(impl BlockOperationProcessor, s abstract.Beaco
 			}
 
 			// Check the validator's withdrawal credentials against the provided message.
-			hashedFrom := utils.Sha256(change.From[:])
+			hashedFrom := crypto.Sha256(change.From[:])
 			if !bytes.Equal(hashedFrom[1:], wc[1:]) {
 				return errors.New("invalid withdrawal credentials")
 			}

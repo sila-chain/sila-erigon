@@ -62,13 +62,13 @@ func TestPoolAttesterSlashings(t *testing.T) {
 	req, err := json.Marshal(attesterSlashing)
 	require.NoError(t, err)
 	// post attester slashing
-	resp, err := server.Client().Post(server.URL+"/sil/v1/beacon/pool/attester_slashings", "application/json", bytes.NewBuffer(req))
+	resp, err := server.Client().Post(server.URL+"/sila/v1/beacon/pool/attester_slashings", "application/json", bytes.NewBuffer(req))
 	require.NoError(t, err)
 	defer resp.Body.Close()
 
 	require.Equal(t, 200, resp.StatusCode)
 	// get attester slashings
-	resp, err = server.Client().Get(server.URL + "/sil/v1/beacon/pool/attester_slashings")
+	resp, err = server.Client().Get(server.URL + "/sila/v1/beacon/pool/attester_slashings")
 	require.NoError(t, err)
 	defer resp.Body.Close()
 
@@ -118,13 +118,13 @@ func TestPoolProposerSlashings(t *testing.T) {
 	require.NoError(t, err)
 
 	// post attester slashing
-	resp, err := server.Client().Post(server.URL+"/sil/v1/beacon/pool/proposer_slashings", "application/json", bytes.NewBuffer(req))
+	resp, err := server.Client().Post(server.URL+"/sila/v1/beacon/pool/proposer_slashings", "application/json", bytes.NewBuffer(req))
 	require.NoError(t, err)
 	defer resp.Body.Close()
 
 	require.Equal(t, 200, resp.StatusCode)
 	// get attester slashings
-	resp, err = server.Client().Get(server.URL + "/sil/v1/beacon/pool/proposer_slashings")
+	resp, err = server.Client().Get(server.URL + "/sila/v1/beacon/pool/proposer_slashings")
 	require.NoError(t, err)
 	defer resp.Body.Close()
 
@@ -163,13 +163,13 @@ func TestPoolVoluntaryExits(t *testing.T) {
 	req, err := json.Marshal(voluntaryExit)
 	require.NoError(t, err)
 	// post attester slashing
-	resp, err := server.Client().Post(server.URL+"/sil/v1/beacon/pool/voluntary_exits", "application/json", bytes.NewBuffer(req))
+	resp, err := server.Client().Post(server.URL+"/sila/v1/beacon/pool/voluntary_exits", "application/json", bytes.NewBuffer(req))
 	require.NoError(t, err)
 	defer resp.Body.Close()
 
 	require.Equal(t, 200, resp.StatusCode)
 	// get attester slashings
-	resp, err = server.Client().Get(server.URL + "/sil/v1/beacon/pool/voluntary_exits")
+	resp, err = server.Client().Get(server.URL + "/sila/v1/beacon/pool/voluntary_exits")
 	require.NoError(t, err)
 	defer resp.Body.Close()
 
@@ -216,13 +216,13 @@ func TestPoolBlsToExecutionChainges(t *testing.T) {
 	req, err := json.Marshal(msg)
 	require.NoError(t, err)
 	// post attester slashing
-	resp, err := server.Client().Post(server.URL+"/sil/v1/beacon/pool/bls_to_execution_changes", "application/json", bytes.NewBuffer(req))
+	resp, err := server.Client().Post(server.URL+"/sila/v1/beacon/pool/bls_to_execution_changes", "application/json", bytes.NewBuffer(req))
 	require.NoError(t, err)
 	defer resp.Body.Close()
 
 	require.Equal(t, 200, resp.StatusCode)
 	// get attester slashings
-	resp, err = server.Client().Get(server.URL + "/sil/v1/beacon/pool/bls_to_execution_changes")
+	resp, err = server.Client().Get(server.URL + "/sila/v1/beacon/pool/bls_to_execution_changes")
 	require.NoError(t, err)
 	defer resp.Body.Close()
 
@@ -280,13 +280,13 @@ func TestPoolAggregatesAndProofs(t *testing.T) {
 	req, err := json.Marshal(msg)
 	require.NoError(t, err)
 	// post attester slashing
-	resp, err := server.Client().Post(server.URL+"/sil/v1/validator/aggregate_and_proofs", "application/json", bytes.NewBuffer(req))
+	resp, err := server.Client().Post(server.URL+"/sila/v1/validator/aggregate_and_proofs", "application/json", bytes.NewBuffer(req))
 	require.NoError(t, err)
 	defer resp.Body.Close()
 
 	require.Equal(t, 200, resp.StatusCode)
 	// get attester slashings
-	resp, err = server.Client().Get(server.URL + "/sil/v1/beacon/pool/attestations")
+	resp, err = server.Client().Get(server.URL + "/sila/v1/beacon/pool/attestations")
 	require.NoError(t, err)
 	defer resp.Body.Close()
 
@@ -322,13 +322,13 @@ func TestPoolSyncCommittees(t *testing.T) {
 	req, err := json.Marshal(msgs)
 	require.NoError(t, err)
 	// post attester slashing
-	resp, err := server.Client().Post(server.URL+"/sil/v1/beacon/pool/sync_committees", "application/json", bytes.NewBuffer(req))
+	resp, err := server.Client().Post(server.URL+"/sila/v1/beacon/pool/sync_committees", "application/json", bytes.NewBuffer(req))
 	require.NoError(t, err)
 	defer resp.Body.Close()
 
 	require.Equal(t, 200, resp.StatusCode)
 	// get attester slashings
-	resp, err = server.Client().Get(server.URL + "/sil/v1/validator/sync_committee_contribution?slot=1&subcommittee_index=0&beacon_block_root=0x0102030405060708000000000000000000000000000000000000000000000000")
+	resp, err = server.Client().Get(server.URL + "/sila/v1/validator/sync_committee_contribution?slot=1&subcommittee_index=0&beacon_block_root=0x0102030405060708000000000000000000000000000000000000000000000000")
 	require.NoError(t, err)
 	defer resp.Body.Close()
 
@@ -371,13 +371,13 @@ func TestPoolSyncContributionAndProofs(t *testing.T) {
 	req, err := json.Marshal(msgs)
 	require.NoError(t, err)
 	// post attester slashing
-	resp, err := server.Client().Post(server.URL+"/sil/v1/validator/contribution_and_proofs", "application/json", bytes.NewBuffer(req))
+	resp, err := server.Client().Post(server.URL+"/sila/v1/validator/contribution_and_proofs", "application/json", bytes.NewBuffer(req))
 	require.NoError(t, err)
 	defer resp.Body.Close()
 
 	require.Equal(t, 200, resp.StatusCode)
 	// get attester slashings
-	resp, err = server.Client().Get(server.URL + "/sil/v1/validator/sync_committee_contribution?slot=1&subcommittee_index=0&beacon_block_root=0x0102030405060708000000000000000000000000000000000000000000000000")
+	resp, err = server.Client().Get(server.URL + "/sila/v1/validator/sync_committee_contribution?slot=1&subcommittee_index=0&beacon_block_root=0x0102030405060708000000000000000000000000000000000000000000000000")
 	require.NoError(t, err)
 	defer resp.Body.Close()
 

@@ -37,7 +37,7 @@ func buildAttestationSubmission(
 			"signature":       hexutil.Encode(sig[:]),
 		}
 		return attestationSubmission{
-			path:    "/sil/v2/beacon/pool/attestations",
+			path:    "/sila/v2/beacon/pool/attestations",
 			body:    []any{single},
 			version: version.String(),
 		}
@@ -51,7 +51,7 @@ func buildAttestationSubmission(
 		"signature":        hexutil.Encode(sig[:]),
 	}
 	return attestationSubmission{
-		path: "/sil/v1/beacon/pool/attestations",
+		path: "/sila/v1/beacon/pool/attestations",
 		body: []any{legacy},
 	}
 }

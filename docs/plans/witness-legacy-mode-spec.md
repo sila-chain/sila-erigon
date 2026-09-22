@@ -6,8 +6,8 @@
 Merkle-Patricia proof, the contract bytecodes, the preimages of the accessed keys, and the ancestor headers
 needed to re-execute that block and re-derive its post-state root with no access to the full state. This
 document specifies the **legacy** output — the default, full form consumed by the downstream prover. A second
-mode, **canonical**, emits the minimized form the `sila/execution-spec-tests` **zksavm@v0.4.0** corpus
-encodes (the `executionWitness` field of those fixtures), matching rsil's `canonical` mode; it is
+mode, **canonical**, emits the minimized form the `sila/execution-spec-tests` **zkevm@v0.4.0** corpus
+encodes (the `executionWitness` field of those fixtures), matching reth's `canonical` mode; it is
 state-root-critical and is referenced here only where it differs from legacy.
 
 ## Method

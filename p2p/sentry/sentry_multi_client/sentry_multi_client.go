@@ -83,12 +83,12 @@ func (cs *MultiClient) RecvUploadMessageLoop(
 	wg *sync.WaitGroup,
 ) {
 	ids := []sentryproto.MessageId{
-		sil.ToProto[direct.SIL68][sil.GetBlockBodiesMsg],
-		sil.ToProto[direct.SIL68][sil.GetReceiptsMsg],
-		sil.ToProto[direct.SIL69][sil.GetReceiptsMsg],
-		sil.ToProto[direct.SIL70][sil.GetReceiptsMsg],
+		sil.ToProto[direct.ETH68][sil.GetBlockBodiesMsg],
+		sil.ToProto[direct.ETH68][sil.GetReceiptsMsg],
+		sil.ToProto[direct.ETH69][sil.GetReceiptsMsg],
+		sil.ToProto[direct.ETH70][sil.GetReceiptsMsg],
 		// sil/71 (SIP-8159) BAL exchange
-		sil.ToProto[direct.SIL71][sil.GetBlockAccessListsMsg],
+		sil.ToProto[direct.ETH71][sil.GetBlockAccessListsMsg],
 		wit.ToProto[direct.WIT0][wit.GetWitnessMsg],
 	}
 	streamFactory := func(streamCtx context.Context, sentry sentryproto.SentryClient) (grpc.ClientStream, error) {
@@ -104,7 +104,7 @@ func (cs *MultiClient) RecvUploadHeadersMessageLoop(
 	wg *sync.WaitGroup,
 ) {
 	ids := []sentryproto.MessageId{
-		sil.ToProto[direct.SIL68][sil.GetBlockHeadersMsg],
+		sil.ToProto[direct.ETH68][sil.GetBlockHeadersMsg],
 	}
 	streamFactory := func(streamCtx context.Context, sentry sentryproto.SentryClient) (grpc.ClientStream, error) {
 		return sentry.Messages(streamCtx, &sentryproto.MessagesRequest{Ids: ids}, grpc.WaitForReady(true))
@@ -119,13 +119,13 @@ func (cs *MultiClient) RecvMessageLoop(
 	wg *sync.WaitGroup,
 ) {
 	ids := []sentryproto.MessageId{
-		sil.ToProto[direct.SIL68][sil.BlockHeadersMsg],
-		sil.ToProto[direct.SIL68][sil.BlockBodiesMsg],
-		sil.ToProto[direct.SIL68][sil.NewBlockHashesMsg],
-		sil.ToProto[direct.SIL68][sil.NewBlockMsg],
+		sil.ToProto[direct.ETH68][sil.BlockHeadersMsg],
+		sil.ToProto[direct.ETH68][sil.BlockBodiesMsg],
+		sil.ToProto[direct.ETH68][sil.NewBlockHashesMsg],
+		sil.ToProto[direct.ETH68][sil.NewBlockMsg],
 		wit.ToProto[direct.WIT0][wit.NewWitnessMsg],
 		wit.ToProto[direct.WIT0][wit.WitnessMsg],
-		sil.ToProto[direct.SIL69][sil.BlockRangeUpdateMsg],
+		sil.ToProto[direct.ETH69][sil.BlockRangeUpdateMsg],
 	}
 	streamFactory := func(streamCtx context.Context, sentry sentryproto.SentryClient) (grpc.ClientStream, error) {
 		return sentry.Messages(streamCtx, &sentryproto.MessagesRequest{Ids: ids}, grpc.WaitForReady(true))
@@ -351,7 +351,7 @@ func (cs *MultiClient) getReceipts66(ctx context.Context, inreq *sentryproto.Inb
 	return cs.getReceiptsInner(ctx, inreq.PeerId, sentryClient, requestParams{
 		id:         query.RequestId,
 		query:      query.GetReceiptsPacket,
-		silVersion: direct.SIL68,
+		silVersion: direct.ETH68,
 	})
 }
 
@@ -363,7 +363,7 @@ func (cs *MultiClient) getReceipts69(ctx context.Context, inreq *sentryproto.Inb
 	return cs.getReceiptsInner(ctx, inreq.PeerId, sentryClient, requestParams{
 		id:         query.RequestId,
 		query:      query.GetReceiptsPacket,
-		silVersion: direct.SIL69,
+		silVersion: direct.ETH69,
 	})
 }
 
@@ -375,7 +375,7 @@ func (cs *MultiClient) getReceipts70(ctx context.Context, inreq *sentryproto.Inb
 	return cs.getReceiptsInner(ctx, inreq.PeerId, sentryClient, requestParams{
 		id:                     query.RequestId,
 		query:                  query.GetReceiptsPacket,
-		silVersion:             direct.SIL70,
+		silVersion:             direct.ETH70,
 		firstBlockReceiptIndex: query.FirstBlockReceiptIndex,
 	})
 }
@@ -391,8 +391,8 @@ type requestParams struct {
 // getReceiptsInner handles GetReceipts for all protocol versions.
 func (cs *MultiClient) getReceiptsInner(ctx context.Context, peerId *typesproto.H512, sentryClient sentryproto.SentryClient, p requestParams) error {
 	sizeLimit := sil.NoSizeLimit
-	if p.silVersion >= direct.SIL70 {
-		sizeLimit = sil.Sil70ResponseSizeLimit
+	if p.silVersion >= direct.ETH70 {
+		sizeLimit = sil.Eth70ResponseSizeLimit
 	}
 	opts := sil.ReceiptQueryOpts{
 		SilVersion:             p.silVersion,
@@ -431,7 +431,7 @@ func (cs *MultiClient) getReceiptsInner(ctx context.Context, peerId *typesproto.
 	}
 
 	var b []byte
-	if p.silVersion >= direct.SIL70 {
+	if p.silVersion >= direct.ETH70 {
 		b, err = rlp.EncodeToBytes(&sil.ReceiptsRLPPacket70{
 			RequestId:           p.id,
 			LastBlockIncomplete: lastBlockIncomplete,
@@ -448,7 +448,7 @@ func (cs *MultiClient) getReceiptsInner(ctx context.Context, peerId *typesproto.
 	}
 
 	msgId := sentryproto.MessageId_RECEIPTS_66
-	if p.silVersion >= direct.SIL70 {
+	if p.silVersion >= direct.ETH70 {
 		msgId = sentryproto.MessageId_RECEIPTS_70
 	}
 	outreq := sentryproto.SendMessageByIdRequest{
@@ -629,7 +629,7 @@ func (cs *MultiClient) addBlockWitnesses(ctx context.Context, inreq *sentryproto
 		if uint64(len(pages)) != totalPages {
 			// identify missing pages
 			var missingPages []uint64
-			for page := uint64(0); page < totalPages; page++ {
+			for page := range totalPages {
 				if _, exists := pages[page]; !exists {
 					missingPages = append(missingPages, page)
 				}
@@ -703,7 +703,7 @@ func (cs *MultiClient) addBlockWitnesses(ctx context.Context, inreq *sentryproto
 
 		// reconstruct complete witness data by concatenating pages in order
 		var completeWitness []byte
-		for page := uint64(0); page < totalPages; page++ {
+		for page := range totalPages {
 			pageData, exists := pages[page]
 			if !exists {
 				cs.logger.Debug("missing page in witness", "hash", witnessHash, "page", page)

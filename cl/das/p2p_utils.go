@@ -1,7 +1,7 @@
 package das
 
 import (
-	gosilkzg "github.com/crate-crypto/go-sil-kzg"
+	goethkzg "github.com/crate-crypto/go-eth-kzg"
 
 	"github.com/sila-chain/sila-erigon/cl/clparams"
 	"github.com/sila-chain/sila-erigon/cl/cltypes"
@@ -124,18 +124,18 @@ func verifyKZGProofsInternal(sidecar *cltypes.DataColumnSidecar, kzgCommitments 
 		cellIndices[i] = sidecar.Index
 	}
 
-	ckzgCommitments := make([]gosilkzg.KZGCommitment, kzgCommitments.Len())
+	ckzgCommitments := make([]goethkzg.KZGCommitment, kzgCommitments.Len())
 	for i := range ckzgCommitments {
 		copy(ckzgCommitments[i][:], kzgCommitments.Get(i)[:])
 	}
 
-	ckzgCells := make([]*gosilkzg.Cell, sidecar.Column.Len())
+	ckzgCells := make([]*goethkzg.Cell, sidecar.Column.Len())
 	for i := range ckzgCells {
 		cell := sidecar.Column.Get(i)
-		ckzgCells[i] = (*gosilkzg.Cell)(cell)
+		ckzgCells[i] = (*goethkzg.Cell)(cell)
 	}
 
-	ckzgProofs := make([]gosilkzg.KZGProof, sidecar.KzgProofs.Len())
+	ckzgProofs := make([]goethkzg.KZGProof, sidecar.KzgProofs.Len())
 	for i := range ckzgProofs {
 		copy(ckzgProofs[i][:], sidecar.KzgProofs.Get(i)[:])
 	}
@@ -149,7 +149,7 @@ func verifyKZGProofsInternal(sidecar *cltypes.DataColumnSidecar, kzgCommitments 
 }
 
 func ComputeCells(blobs *cltypes.Blob) ([]cltypes.Cell, error) {
-	cells, err := kzg.Ctx().ComputeCells((*gosilkzg.Blob)(blobs), 0 /* numGoRoutines */)
+	cells, err := kzg.Ctx().ComputeCells((*goethkzg.Blob)(blobs), 0 /* numGoRoutines */)
 	if err != nil {
 		return nil, err
 	}

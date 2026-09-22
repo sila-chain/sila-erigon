@@ -1,5 +1,5 @@
 import * as fs from "fs"
-import {JsonRpcProvider, Transaction, TransactionResponse} from "silers"
+import {JsonRpcProvider, Transaction, TransactionResponse} from "ethers"
 
 const args = new Map<string, string>()
 

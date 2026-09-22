@@ -164,14 +164,14 @@ func (r *HistoricalStatesReader) ReadHistoricalState(ctx context.Context, tx kv.
 
 	ret.SetHistoricalRoots(historicalRoots)
 
-	// Sil1
-	sil1DataVotes := solid.NewStaticListSSZ[*cltypes.Sil1Data](int(r.cfg.Sil1DataVotesLength()), 72)
-	if err := r.readSil1DataVotes(kvGetter, slotData.Sil1DataLength, slot, sil1DataVotes); err != nil {
-		return nil, fmt.Errorf("failed to read sil1 data votes: %w", err)
+	// Eth1
+	eth1DataVotes := solid.NewStaticListSSZ[*cltypes.Eth1Data](int(r.cfg.Eth1DataVotesLength()), 72)
+	if err := r.readEth1DataVotes(kvGetter, slotData.Eth1DataLength, slot, eth1DataVotes); err != nil {
+		return nil, fmt.Errorf("failed to read eth1 data votes: %w", err)
 	}
-	ret.SetSil1DataVotes(sil1DataVotes)
-	ret.SetSil1Data(slotData.Sil1Data)
-	ret.SetSil1DepositIndex(slotData.Sil1DepositIndex)
+	ret.SetEth1DataVotes(eth1DataVotes)
+	ret.SetEth1Data(slotData.Eth1Data)
+	ret.SetEth1DepositIndex(slotData.Eth1DepositIndex)
 	// Registry (Validators + Balances)
 	balancesBytes, err := r.reconstructBalances(tx, kvGetter, slotData.ValidatorLength, slot, kv.ValidatorBalance, kv.BalancesDump)
 	if err != nil {
@@ -441,34 +441,34 @@ func (r *HistoricalStatesReader) readHistoryHashVector(tx kv.Tx, kvGetter state_
 	return nil
 }
 
-func (r *HistoricalStatesReader) readSil1DataVotes(kvGetter state_accessors.GetValFn, sil1DataVotesLength, slot uint64, out *solid.ListSSZ[*cltypes.Sil1Data]) error {
+func (r *HistoricalStatesReader) readEth1DataVotes(kvGetter state_accessors.GetValFn, eth1DataVotesLength, slot uint64, out *solid.ListSSZ[*cltypes.Eth1Data]) error {
 	initialSlot := r.cfg.RoundSlotToVotePeriod(slot)
 	if initialSlot <= r.genesisState.Slot() {
 		// We need to prepend the genesis votes
-		for i := 0; i < r.genesisState.Sil1DataVotes().Len(); i++ {
-			out.Append(r.genesisState.Sil1DataVotes().Get(i))
+		for i := 0; i < r.genesisState.Eth1DataVotes().Len(); i++ {
+			out.Append(r.genesisState.Eth1DataVotes().Get(i))
 		}
 	}
 
-	endSlot := r.cfg.RoundSlotToVotePeriod(slot + r.cfg.SlotsPerEpoch*r.cfg.EpochsPerSil1VotingPeriod)
+	endSlot := r.cfg.RoundSlotToVotePeriod(slot + r.cfg.SlotsPerEpoch*r.cfg.EpochsPerEth1VotingPeriod)
 
 	for i := initialSlot; i < endSlot; i++ {
-		if out.Len() >= int(sil1DataVotesLength) {
+		if out.Len() >= int(eth1DataVotesLength) {
 			break
 		}
 		key := base_encoding.Encode64ToBytes4(i)
-		v, err := kvGetter(kv.Sil1DataVotes, key)
+		v, err := kvGetter(kv.Eth1DataVotes, key)
 		if err != nil {
 			return err
 		}
 		if len(v) == 0 {
 			continue
 		}
-		sil1Data := &cltypes.Sil1Data{}
-		if err := sil1Data.DecodeSSZ(v, 0); err != nil {
+		eth1Data := &cltypes.Eth1Data{}
+		if err := eth1Data.DecodeSSZ(v, 0); err != nil {
 			return err
 		}
-		out.Append(sil1Data)
+		out.Append(eth1Data)
 	}
 
 	return nil
@@ -966,7 +966,6 @@ func (r *HistoricalStatesReader) computeRelevantEpochs(slot uint64) (uint64, uin
 
 func (r *HistoricalStatesReader) tryCachingEpochsInParallell(tx kv.Tx, kvGetter state_accessors.GetValFn, activeIdxs [][]uint64, epochs []uint64) error {
 	var wg sync.WaitGroup
-	wg.Add(len(epochs))
 	for i, epoch := range epochs {
 		mixPosition := (epoch + r.cfg.EpochsPerHistoricalVector - r.cfg.MinSeedLookahead - 1) % r.cfg.EpochsPerHistoricalVector
 		mix, err := r.ReadRandaoMixBySlotAndIndex(tx, kvGetter, epochs[0]*r.cfg.SlotsPerEpoch, mixPosition)
@@ -974,11 +973,10 @@ func (r *HistoricalStatesReader) tryCachingEpochsInParallell(tx kv.Tx, kvGetter 
 			return err
 		}
 
-		go func(mix common.Hash, epoch uint64, idxs []uint64) {
-			defer wg.Done()
-
+		idxs := activeIdxs[i]
+		wg.Go(func() {
 			_, _ = r.ComputeCommittee(mix, idxs, epoch*r.cfg.SlotsPerEpoch, r.cfg.TargetCommitteeSize, 0)
-		}(mix, epoch, activeIdxs[i])
+		})
 	}
 	wg.Wait()
 	return nil

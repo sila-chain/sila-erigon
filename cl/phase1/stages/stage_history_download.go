@@ -33,6 +33,7 @@ import (
 	"github.com/sila-chain/sila-erigon/cl/phase1/execution_client/block_collector"
 	"github.com/sila-chain/sila-erigon/cl/phase1/forkchoice"
 	"github.com/sila-chain/sila-erigon/cl/phase1/network"
+	"github.com/sila-chain/sila-erigon/cl/utils"
 	"github.com/sila-chain/sila-erigon/common"
 	"github.com/sila-chain/sila-erigon/common/log/v3"
 	"github.com/sila-chain/sila-erigon/db/kv"
@@ -100,6 +101,19 @@ func elBackfillFinished(slot, elBlock, destinationSlot, destinationBlock uint64)
 	return false
 }
 
+// clampProgress derives (processed, total) for a backwards download, guarding the
+// unsigned subtractions against underflow when the floor and current counters
+// drift past the frozen highestBlockSeen. total grows to at least processed so a
+// backfill continuing below the floor estimate keeps advancing while the display
+// stays within 100%.
+func clampProgress(highestBlockSeen, floor, current uint64) (processed, total uint64) {
+	current = min(current, highestBlockSeen)
+	floor = min(floor, highestBlockSeen)
+	processed = highestBlockSeen - current
+	total = max(highestBlockSeen-floor, processed)
+	return
+}
+
 // SpawnStageBeaconsForward spawn the beacon forward stage
 func SpawnStageHistoryDownload(cfg StageHistoryReconstructionCfg, ctx context.Context, logger log.Logger) error {
 	// Wait for execution engine to be ready.
@@ -121,10 +135,10 @@ func SpawnStageHistoryDownload(cfg StageHistoryReconstructionCfg, ctx context.Co
 
 	var initialBeaconBlock *cltypes.SignedBeaconBlock
 
-	var currSil1Progress atomic.Int64
-	// initialSil1Progress holds the EL block number of the first (highest) beacon block seen.
+	var currEth1Progress atomic.Int64
+	// initialEth1Progress holds the EL block number of the first (highest) beacon block seen.
 	// Used for logging; kept separate to avoid accessing ExecutionPayload on GLOAS blocks.
-	var initialSil1Progress atomic.Int64
+	var initialEth1Progress atomic.Int64
 
 	destinationSlotForEL := uint64(math.MaxUint64)
 	if cfg.engine != nil && cfg.engine.SupportInsertion() && cfg.beaconCfg.SilaDenebForkEpoch != math.MaxUint64 {
@@ -145,10 +159,10 @@ func SpawnStageHistoryDownload(cfg StageHistoryReconstructionCfg, ctx context.Co
 		// Track EL block number for progress logging and batch-commit cadence.
 		if blk.Version() >= clparams.GloasVersion {
 			if envelope != nil {
-				currSil1Progress.Store(int64(envelope.Message.Payload.BlockNumber))
+				currEth1Progress.Store(int64(envelope.Message.Payload.BlockNumber))
 			}
 		} else if blk.Version() >= clparams.BellatrixVersion {
-			currSil1Progress.Store(int64(blk.Block.Body.ExecutionPayload.BlockNumber))
+			currEth1Progress.Store(int64(blk.Block.Body.ExecutionPayload.BlockNumber))
 		}
 
 		if initialBeaconBlock == nil {
@@ -156,10 +170,10 @@ func SpawnStageHistoryDownload(cfg StageHistoryReconstructionCfg, ctx context.Co
 			// Record initial EL block number for the logging goroutine.
 			if blk.Version() >= clparams.GloasVersion {
 				if envelope != nil {
-					initialSil1Progress.Store(int64(envelope.Message.Payload.BlockNumber))
+					initialEth1Progress.Store(int64(envelope.Message.Payload.BlockNumber))
 				}
 			} else if blk.Version() >= clparams.BellatrixVersion {
-				initialSil1Progress.Store(int64(blk.Block.Body.ExecutionPayload.BlockNumber))
+				initialEth1Progress.Store(int64(blk.Block.Body.ExecutionPayload.BlockNumber))
 			}
 		}
 
@@ -225,7 +239,7 @@ func SpawnStageHistoryDownload(cfg StageHistoryReconstructionCfg, ctx context.Co
 							return false, fmt.Errorf("error adding block to execution blocks collector: %s", err)
 						}
 					}
-					if currSil1Progress.Load()%100 == 0 {
+					if currEth1Progress.Load()%100 == 0 {
 						return false, tx.Commit()
 					}
 				}
@@ -263,7 +277,7 @@ func SpawnStageHistoryDownload(cfg StageHistoryReconstructionCfg, ctx context.Co
 		}
 		return hasDownloadEnoughForImmediateBlobsBackfilling &&
 				(!cfg.caplinConfig.ArchiveBlocks || slot <= cfg.sn.SegmentsMax()) &&
-				(elBackfillFinished(slot, uint64(currSil1Progress.Load()), destinationSlotForEL, destinationBlockForEL) || isInElSnapshots),
+				(elBackfillFinished(slot, uint64(currEth1Progress.Load()), destinationSlotForEL, destinationBlockForEL) || isInElSnapshots),
 			tx.Commit()
 	})
 
@@ -311,7 +325,7 @@ func SpawnStageHistoryDownload(cfg StageHistoryReconstructionCfg, ctx context.Co
 
 				logArgs = append(logArgs,
 					"slot", currProgress,
-					"blockNumber", currSil1Progress.Load(),
+					"blockNumber", currEth1Progress.Load(),
 					"blk/sec", fmt.Sprintf("%.1f", speed),
 					"snapshots", cfg.sn.SegmentsMax(),
 				)
@@ -322,8 +336,8 @@ func SpawnStageHistoryDownload(cfg StageHistoryReconstructionCfg, ctx context.Co
 					logArgs = append(logArgs, "frozenBlocks", cfg.engine.FrozenBlocks(ctx))
 					if !isDownloadingForBeacon {
 						// If we are not backfilling, we are in the EL phase.
-						// [Modified in Gloas:SIP7732] Use initialSil1Progress to avoid nil ExecutionPayload access.
-						highestBlockSeen = uint64(initialSil1Progress.Load())
+						// [Modified in Gloas:SIP7732] Use initialEth1Progress to avoid nil ExecutionPayload access.
+						highestBlockSeen = uint64(initialEth1Progress.Load())
 
 						h, err := cfg.engine.CurrentHeader(ctx)
 						if err != nil || h == nil {
@@ -343,26 +357,16 @@ func SpawnStageHistoryDownload(cfg StageHistoryReconstructionCfg, ctx context.Co
 				logger.Debug(logMsg, logArgs...)
 
 				if !isDownloadingForBeacon {
-					// Genesis block (0) is never collected, so the lowest reachable
-					// EL block number is 1. Clamp to avoid an off-by-one that makes
-					// progress stall at N-1/N.
-					effectiveLowest := max(lowestBlockToReach, 1)
-					toprocess := highestBlockSeen - effectiveLowest
-					processed := highestBlockSeen - uint64(currSil1Progress.Load())
-					remaining := float64(toprocess - processed)
+					// Genesis block (0) is never collected, so the lowest reachable EL block is 1.
+					processed, toprocess := clampProgress(highestBlockSeen, max(lowestBlockToReach, 1), uint64(currEth1Progress.Load()))
 					log.Info("Downloading Execution History", "progress",
 						fmt.Sprintf("%d/%d", processed, toprocess),
-						"ETA", (time.Duration(remaining/speed) * time.Second).String(),
+						"ETA", utils.ETA(toprocess-processed, speed),
 						"blk/sec", fmt.Sprintf("%.1f", speed))
 				} else {
-					// Beacon history downloads backward; lowestBlockToReach (the CL
-					// snapshot boundary) is only an estimate of the floor — a full or
-					// archive backfill keeps going below it toward genesis. Clamp the
-					// total to the work done so the X/Y display never runs past 100%.
-					beaconDone := highestBlockSeen - currProgress
-					beaconTotal := max(highestBlockSeen-lowestBlockToReach, beaconDone)
+					processed, toprocess := clampProgress(highestBlockSeen, lowestBlockToReach, currProgress)
 					log.Info("Downloading Beacon History", "progress",
-						fmt.Sprintf("%d/%d", beaconDone, beaconTotal),
+						fmt.Sprintf("%d/%d", processed, toprocess),
 						"blk/sec", fmt.Sprintf("%.1f", speed))
 				}
 				// More UX-friendly logging

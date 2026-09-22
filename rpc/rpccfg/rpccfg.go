@@ -21,6 +21,8 @@ package rpccfg
 
 import (
 	"time"
+
+	"github.com/sila-chain/sila-erigon/db/datadir"
 )
 
 // HTTPTimeouts represents the configuration params for the HTTP RPC server.
@@ -55,11 +57,32 @@ var DefaultHTTPTimeouts = HTTPTimeouts{
 	IdleTimeout:  120 * time.Second,
 }
 
-const DefaultSavmCallTimeout = 5 * time.Minute
+const DefaultEvmCallTimeout = 5 * time.Minute
 const DefaultOverlayGetLogsTimeout = 5 * time.Minute
 const DefaultOverlayReplayBlockTimeout = 10 * time.Second
 const DefaultRpcTxSyncDefaultTimeout = 25 * time.Second
 const DefaultRpcTxSyncMaxTimeout = 1 * time.Minute
+
+type BaseApiConfig struct {
+	SingleNodeMode    bool
+	EvmCallTimeout    time.Duration // 0 → DefaultEvmCallTimeout
+	Dirs              datadir.Dirs
+	BlockRangeLimit   int
+	GetLogsMaxResults int
+	LogQueryLimit     int
+}
+
+// SilApiConfig defines the configurable parameters for SilAPI
+type SilApiConfig struct {
+	GasCap                      uint64
+	FeeCap                      float64
+	ReturnDataLimit             int
+	AllowUnprotectedTxs         bool
+	MaxGetProofRewindBlockCount int
+	SubscribeLogsChannelSize    int
+	RpcTxSyncDefaultTimeout     time.Duration
+	RpcTxSyncMaxTimeout         time.Duration
+}
 
 var SlowLogBlackList = []string{
 	"sil_getBlock", "sil_getBlockByNumber", "sil_getBlockByHash", "sil_blockNumber",

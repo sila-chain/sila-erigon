@@ -20,7 +20,7 @@ import (
 	"github.com/sila-chain/sila-erigon/common"
 	"github.com/sila-chain/sila-erigon/common/empty"
 	"github.com/sila-chain/sila-erigon/common/hexutil"
-	"github.com/sila-chain/sila-erigon/execution/engineapi/engine_types"
+	"github.com/sila-chain/sila-erigon/execution/engineapi/silaEngine_types"
 	"github.com/sila-chain/sila-erigon/execution/protocol/rules/merge"
 	"github.com/sila-chain/sila-erigon/execution/types"
 	"github.com/sila-chain/sila-erigon/node/gointerfaces/typesproto"
@@ -161,7 +161,7 @@ func TestGloasPayloadHelpers(t *testing.T) {
 	want := common.HexToHash("0x1234")
 	hash, ok = gloasEnvelopePayloadHash(&cltypes.SignedExecutionPayloadEnvelope{
 		Message: &cltypes.ExecutionPayloadEnvelope{
-			Payload: &cltypes.Sil1Block{BlockHash: want},
+			Payload: &cltypes.Eth1Block{BlockHash: want},
 		},
 	})
 	require.True(t, ok)
@@ -211,7 +211,7 @@ func TestDrainPendingGloasPayloadsRequeuesNotValidatedPayload(t *testing.T) {
 		supportInsertion: true,
 		payloadStatus:    execution_client.PayloadStatusNotValidated,
 	}
-	payload := cltypes.NewSil1Block(clparams.GloasVersion, &cfg)
+	payload := cltypes.NewEth1Block(clparams.GloasVersion, &cfg)
 	payload.BlockHash = execHash
 	pending := forkchoice.PendingELPayload{
 		Block: &cltypes.SignedBeaconBlock{
@@ -292,7 +292,7 @@ func validAnchorEnvelopeFixture(t *testing.T, builderIndex uint64) (*clparams.Be
 	require.NoError(t, err)
 	requestsHash := cltypes.ComputeExecutionRequestHash(cltypes.GetExecutionRequestsList(&cfg, requests))
 
-	payload := cltypes.NewSil1Block(clparams.GloasVersion, &cfg)
+	payload := cltypes.NewEth1Block(clparams.GloasVersion, &cfg)
 	payload.ParentHash = parentHash
 	payload.FeeRecipient = feeRecipient
 	payload.PrevRandao = prevRandao
@@ -339,7 +339,7 @@ func signAnchorEnvelope(t *testing.T, st *state2.CachingBeaconState, privKey *bl
 	copy(env.Signature[:], privKey.Sign(signingRoot[:]).Bytes())
 }
 
-func anchorPayloadHeaderHash(t *testing.T, payload *cltypes.Sil1Block, parentRoot common.Hash, requestsHash common.Hash) common.Hash {
+func anchorPayloadHeaderHash(t *testing.T, payload *cltypes.Eth1Block, parentRoot common.Hash, requestsHash common.Hash) common.Hash {
 	t.Helper()
 
 	withdrawalsHash := types.DeriveSha(types.Withdrawals(nil))
@@ -381,12 +381,12 @@ type testExecutionEngine struct {
 	newPayloadCalls  int
 }
 
-func (t *testExecutionEngine) NewPayload(context.Context, *cltypes.Sil1Block, *common.Hash, []common.Hash, []hexutil.Bytes) (execution_client.PayloadStatus, error) {
+func (t *testExecutionEngine) NewPayload(context.Context, *cltypes.Eth1Block, *common.Hash, []common.Hash, []hexutil.Bytes) (execution_client.PayloadStatus, error) {
 	t.newPayloadCalls++
 	return t.payloadStatus, nil
 }
 
-func (t *testExecutionEngine) ForkChoiceUpdate(context.Context, common.Hash, common.Hash, common.Hash, *engine_types.PayloadAttributes, clparams.StateVersion) ([]byte, error) {
+func (t *testExecutionEngine) ForkChoiceUpdate(context.Context, common.Hash, common.Hash, common.Hash, *silaEngine_types.PayloadAttributes, clparams.StateVersion) ([]byte, error) {
 	return nil, nil
 }
 
@@ -420,7 +420,7 @@ func (t *testExecutionEngine) FrozenBlocks(context.Context) uint64 { return 0 }
 
 func (t *testExecutionEngine) HasGapInSnapshots(context.Context) bool { return false }
 
-func (t *testExecutionEngine) GetAssembledBlock(context.Context, []byte, clparams.StateVersion) (*cltypes.Sil1Block, *engine_types.BlobsBundle, *typesproto.RequestsBundle, *big.Int, error) {
+func (t *testExecutionEngine) GetAssembledBlock(context.Context, []byte, clparams.StateVersion) (*cltypes.Eth1Block, *silaEngine_types.BlobsBundle, *typesproto.RequestsBundle, *big.Int, error) {
 	return nil, nil, nil, nil, nil
 }
 
@@ -428,7 +428,7 @@ func (t *testExecutionEngine) GetBlobs(context.Context, []common.Hash, clparams.
 	return nil, nil, nil
 }
 
-func (t *testExecutionEngine) GetClientVersionV1(context.Context, *engine_types.ClientVersionV1) ([]engine_types.ClientVersionV1, error) {
+func (t *testExecutionEngine) GetClientVersionV1(context.Context, *silaEngine_types.ClientVersionV1) ([]silaEngine_types.ClientVersionV1, error) {
 	return nil, nil
 }
 

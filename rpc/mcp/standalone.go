@@ -842,7 +842,7 @@ func (s *StandaloneMCPServer) handleOtsGetContractCreator(ctx context.Context, r
 
 // ===== METRICS HANDLERS =====
 // In standalone mode, metrics are not available since they require in-process
-// access to Promsileus registries.
+// access to Prometheus registries.
 
 func (s *StandaloneMCPServer) handleMetricsList(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 	return mcp.NewToolResultText("Metrics are not available in standalone mode. Use the embedded MCP server (via Erigon's built-in --mcp flag) for metrics access."), nil
@@ -913,7 +913,7 @@ func (s *StandaloneMCPServer) handleResourceRecentBlocks(ctx context.Context, re
 
 	const recentBlockCount = 10
 	blocks := make([]json.RawMessage, 0, recentBlockCount)
-	for i := 0; i < recentBlockCount; i++ {
+	for i := range recentBlockCount {
 		blockNum := new(big.Int).Sub(currentBlock, big.NewInt(int64(i)))
 		hexNum := fmt.Sprintf("0x%x", blockNum)
 		var block json.RawMessage

@@ -160,7 +160,7 @@ func upgradeGenesisState(s *state.CachingBeaconState, from, to clparams.StateVer
 				return err
 			}
 		case clparams.SilaDenebVersion:
-			if err := s.UpgradeToSilaDeneb(); err != nil {
+			if err := s.UpgradeToDeneb(); err != nil {
 				return err
 			}
 		case clparams.ElectraVersion:
@@ -168,7 +168,7 @@ func upgradeGenesisState(s *state.CachingBeaconState, from, to clparams.StateVer
 				return err
 			}
 		case clparams.SilaFuluVersion:
-			if err := s.UpgradeToSilaFulu(); err != nil {
+			if err := s.UpgradeToFulu(); err != nil {
 				return err
 			}
 		case clparams.GloasVersion:
@@ -181,7 +181,7 @@ func upgradeGenesisState(s *state.CachingBeaconState, from, to clparams.StateVer
 }
 
 func RunCaplinService(ctx context.Context, engine execution_client.ExecutionEngine, config clparams.CaplinConfig,
-	dirs datadir.Dirs, sil1Getter snapshot_format.ExecutionBlockReaderByNumber,
+	dirs datadir.Dirs, eth1Getter snapshot_format.ExecutionBlockReaderByNumber,
 	snDownloader dbservices.DownloaderClient, creds credentials.TransportCredentials, snBuildSema *semaphore.Weighted) error {
 
 	var networkConfig *clparams.NetworkConfig
@@ -212,7 +212,7 @@ func RunCaplinService(ctx context.Context, engine execution_client.ExecutionEngi
 
 		// Detect actual state version from fork.current_version embedded in the SSZ bytes.
 		// SSZ layout: genesis_time(8) + genesis_validators_root(32) + slot(8) + fork.previous_version(4) → offset 52.
-		// External genesis tools (e.g. silpandaops) may not yet support the latest fork, so the
+		// External genesis tools (e.g. ethpandaops) may not yet support the latest fork, so the
 		// SSZ could be at an older version (e.g. SilaFulu) even when the config expects GLOAS at epoch 0.
 		targetVersion := beaconConfig.GetCurrentStateVersion(beaconConfig.GenesisEpoch)
 		actualVersion := targetVersion
@@ -261,12 +261,19 @@ func RunCaplinService(ctx context.Context, engine execution_client.ExecutionEngi
 		config.NetworkId = clparams.NetworkType(beaconConfig.DepositNetworkID)
 	}
 
-	if len(config.BootstrapNodes) > 0 {
-		networkConfig.BootNodes = config.BootstrapNodes
+	config.ApplyNetworkOverrides(networkConfig)
+	discoveryNodes, directBootnodes, unsupportedBootnodes, err := clp2p.ParseBootstrapNodes(networkConfig.BootNodes)
+	if err != nil {
+		return err
 	}
-
-	if len(config.StaticPeers) > 0 {
-		networkConfig.StaticPeers = config.StaticPeers
+	for _, bootnode := range unsupportedBootnodes {
+		log.Warn("Ignoring unsupported Consensus bootstrap node", "bootnode", bootnode)
+	}
+	networkConfig.BootNodes = discoveryNodes
+	if len(directBootnodes) > 0 {
+		staticPeers := make([]string, 0, len(networkConfig.StaticPeers)+len(directBootnodes))
+		staticPeers = append(staticPeers, networkConfig.StaticPeers...)
+		networkConfig.StaticPeers = append(staticPeers, directBootnodes...)
 	}
 	if genesisState != nil {
 		genesisDb.Initialize(genesisState)
@@ -281,7 +288,7 @@ func RunCaplinService(ctx context.Context, engine execution_client.ExecutionEngi
 	if err != nil {
 		return err
 	}
-	silClock := sil_clock.NewSilaClock(state.GenesisTime(), state.GenesisValidatorsRoot(), beaconConfig)
+	silClock := sil_clock.NewEthereumClock(state.GenesisTime(), state.GenesisValidatorsRoot(), beaconConfig)
 
 	pruneBlobDistance := uint64(128600)
 	if config.ArchiveBlobs || config.BlobPruningDisabled {
@@ -315,8 +322,8 @@ func RunCaplinService(ctx context.Context, engine execution_client.ExecutionEngi
 	}
 	log.Info("Starting caplin")
 
-	if sil1Getter != nil {
-		sil1Getter.SetBeaconChainConfig(beaconConfig)
+	if eth1Getter != nil {
+		eth1Getter.SetBeaconChainConfig(beaconConfig)
 	}
 	if engineWithCfg, ok := engine.(*execution_client.ExecutionClientEngine); ok {
 		engineWithCfg.SetBeaconChainConfig(beaconConfig)
@@ -336,7 +343,7 @@ func RunCaplinService(ctx context.Context, engine execution_client.ExecutionEngi
 	freezeCfg := silconfig.Defaults.Snapshot
 	freezeCfg.ChainName = beaconConfig.ConfigName
 	csn := freezeblocks.NewCaplinSnapshots(freezeCfg, beaconConfig, dirs, logger)
-	rcsn := freezeblocks.NewBeaconSnapshotReader(csn, sil1Getter, beaconConfig)
+	rcsn := freezeblocks.NewBeaconSnapshotReader(csn, eth1Getter, beaconConfig)
 
 	epbsPool := pool.NewEpbsPool()
 	pool := pool.NewOperationsPool(beaconConfig)
@@ -623,6 +630,7 @@ func RunCaplinService(ctx context.Context, engine execution_client.ExecutionEngi
 			payloadAttestationService,
 			proposerPreferencesService,
 		)
+		apiHandler.StartPayloadPreparation(ctx)
 		go beacon.ListenAndServe(&beacon.LayeredBeaconHandler{
 			ArchiveApi: apiHandler,
 		}, config.BeaconAPIRouter)

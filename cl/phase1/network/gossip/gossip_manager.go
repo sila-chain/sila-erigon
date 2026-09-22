@@ -401,7 +401,7 @@ func (g *GossipManager) subscribeUpcomingTopics(digest common.Bytes4) error {
 }
 
 func extractTopicName(topic string) string {
-	// /sil2/[fork_digest]/[topic]/ssz_snappy
+	// /sila/[fork_digest]/[topic]/ssz_snappy
 	tokens := strings.Split(topic, "/")
 	if len(tokens) != 5 {
 		return ""
@@ -502,5 +502,5 @@ func (g *GossipManager) observeBandwidth(ctx context.Context, maxInboundTrafficP
 }
 
 func composeTopic(forkDigest common.Bytes4, name string) string {
-	return fmt.Sprintf("/sil2/%x/%s/%s", forkDigest, name, gossip.SSZSnappyCodec)
+	return fmt.Sprintf("/sila/%x/%s/%s", forkDigest, name, gossip.SSZSnappyCodec)
 }

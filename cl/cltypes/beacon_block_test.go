@@ -42,7 +42,7 @@ var beaconBodySSZ []byte
 func TestBeaconBody(t *testing.T) {
 	// Create sample data
 	randaoReveal := [96]byte{1, 2, 3}
-	sil1Data := &Sil1Data{}
+	eth1Data := &Eth1Data{}
 	graffiti := [32]byte{4, 5, 6}
 	proposerSlashings := solid.NewStaticListSSZ[*ProposerSlashing](MaxProposerSlashings, 416)
 	attesterSlashings := solid.NewDynamicListSSZ[*AttesterSlashing](MaxAttesterSlashings)
@@ -62,7 +62,7 @@ func TestBeaconBody(t *testing.T) {
 	// Test BeaconBody
 	body := &BeaconBody{
 		RandaoReveal:       randaoReveal,
-		Sil1Data:           sil1Data,
+		Eth1Data:           eth1Data,
 		Graffiti:           graffiti,
 		ProposerSlashings:  proposerSlashings,
 		AttesterSlashings:  attesterSlashings,
@@ -70,7 +70,7 @@ func TestBeaconBody(t *testing.T) {
 		Deposits:           deposits,
 		VoluntaryExits:     voluntaryExits,
 		SyncAggregate:      syncAggregate,
-		ExecutionPayload:   NewSil1BlockFromHeaderAndBody(block.Header(), block.RawBody(), &clparams.SilaMainnetBeaconConfig),
+		ExecutionPayload:   NewEth1BlockFromHeaderAndBody(block.Header(), block.RawBody(), &clparams.SilaMainnetBeaconConfig),
 		ExecutionChanges:   executionChanges,
 		BlobKzgCommitments: blobKzgCommitments,
 		Version:            version,
@@ -148,7 +148,7 @@ func TestBeaconBodyGetExecutionRequestsListElectraNil(t *testing.T) {
 	require.Len(t, requests, 0)
 }
 
-func TestBeaconBodyGetExecutionRequestsListSilaDenebNil(t *testing.T) {
+func TestBeaconBodyGetExecutionRequestsListDenebNil(t *testing.T) {
 	body := NewBeaconBody(&clparams.SilaMainnetBeaconConfig, clparams.SilaDenebVersion)
 	body.ExecutionRequests = nil
 
@@ -502,7 +502,7 @@ func TestNewBeaconBody_VersionSpecificFields(t *testing.T) {
 			}
 
 			// Common fields should always be set
-			assert.NotNil(t, body.Sil1Data)
+			assert.NotNil(t, body.Eth1Data)
 			assert.NotNil(t, body.ProposerSlashings)
 			assert.NotNil(t, body.AttesterSlashings)
 			assert.NotNil(t, body.Attestations)

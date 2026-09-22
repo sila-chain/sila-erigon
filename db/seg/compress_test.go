@@ -24,6 +24,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 
@@ -103,7 +104,7 @@ func prepareDictMetadata(t testing.TB, multiplier int, hasMetadata bool, metadat
 	defer c.Close()
 	k := bytes.Repeat([]byte("long"), multiplier)
 	v := bytes.Repeat([]byte("word"), multiplier)
-	for i := 0; i < keys; i++ {
+	for i := range keys {
 		if err = c.AddWord(nil); err != nil {
 			panic(err)
 		}
@@ -192,7 +193,7 @@ func TestCompressDict1(t *testing.T) {
 
 		if cs := checksum(d.filePath); cs != 3613725886 {
 			// it's ok if hash changed, but need re-generate all existing snapshot hashes
-			// in https://github.com/sila-chain/sila-erigon-snapshot
+			// in https://github.com/erigontech/erigon-snapshot
 			t.Errorf("result file hash changed, %d", cs)
 		}
 	})
@@ -263,7 +264,7 @@ func TestCompressDictCmp(t *testing.T) {
 
 	if cs := checksum(d.filePath); cs != 3613725886 {
 		// it's ok if hash changed, but need re-generate all existing snapshot hashes
-		// in https://github.com/sila-chain/sila-erigon-snapshot
+		// in https://github.com/erigontech/erigon-snapshot
 		t.Errorf("result file hash changed, %d", cs)
 	}
 }
@@ -406,7 +407,7 @@ func TestCompressSamplingCoversWholeFile(t *testing.T) {
 		defer c.Close()
 		c.superstringLimit = 1000
 
-		for i := 0; i < nWords; i++ {
+		for range nWords {
 			require.NoError(t, c.AddWord([]byte(word)))
 		}
 		count := c.superstringCount
@@ -423,4 +424,28 @@ func TestCompressSamplingCoversWholeFile(t *testing.T) {
 	require.Greater(t, full, uint64(1))
 	require.Equal(t, full, windowCount(4))
 	require.Equal(t, full, windowCount(8))
+}
+
+// Close must reclaim the pattern workers NewCompressor started. A caller that
+// gives up between NewCompressor and Compress leaks one goroutine per worker,
+// each pinning its suffix-array buffers, for the lifetime of the parent context.
+func TestCompressorCloseReleasesWorkers(t *testing.T) {
+	logger := log.New()
+	tmpDir := t.TempDir()
+	c, err := NewCompressor(t.Context(), t.Name(), filepath.Join(tmpDir, "compressed"), tmpDir, DefaultCfg, log.LvlDebug, logger)
+	require.NoError(t, err)
+	require.NoError(t, c.AddWord([]byte("word")))
+
+	c.Close()
+
+	done := make(chan struct{})
+	go func() {
+		c.wg.Wait()
+		close(done)
+	}()
+	select {
+	case <-done:
+	case <-time.After(10 * time.Second):
+		t.Fatal("Close() returned while pattern workers are still running")
+	}
 }

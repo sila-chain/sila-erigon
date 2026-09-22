@@ -61,7 +61,7 @@ _(Note: The container itself is built on multi-platform Linux architectures (lin
 
 **General Info**
 
-* The Docker images feature several binaries, including: `erigon`, `downloader`, `savm`, `caplin`, `capcli`, `integration`, `rpcdaemon`, `sentry`, and `txpool`.
+* The Docker images feature several binaries, including: `erigon`, `downloader`, `evm`, `caplin`, `capcli`, `integration`, `rpcdaemon`, `sentry`, and `txpool`.
 * The multi-platform Docker image is available for `linux/amd64/v2` and `linux/arm64` platforms and is now based on Debian Bookworm. There's no need to pull a different image for another supported platform.
 * All build flags are now passed to the release workflow, allowing users to view previously missed build information in the released binaries and Docker images. This change is also expected to result in better build optimization.
 * Docker images now contain the label `org.opencontainers.image.revision`, which refers to the commit ID from the Erigon project used to build the artifacts.
@@ -265,7 +265,7 @@ The basic Erigon configuration is suitable for most users who simply want to run
 First, clone the Erigon repository (you do not need to specify a branch):
 
 ```
-git clone https://github.com/sila-chain/sila-erigon.git
+git clone https://github.com/erigontech/erigon.git
 cd erigon
 ```
 
@@ -376,7 +376,7 @@ Then click on the "**New**" button and paste the following path:
 Open the Command Prompt and type the following:
 
 ```bash
-git clone https://github.com/sila-chain/sila-erigon.git
+git clone https://github.com/erigontech/erigon.git
 cd erigon
 ```
 

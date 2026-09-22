@@ -41,7 +41,7 @@ import (
 	"github.com/sila-chain/sila-erigon/execution/types/accounts"
 	"github.com/sila-chain/sila-erigon/execution/types/silutils"
 	"github.com/sila-chain/sila-erigon/execution/vm"
-	"github.com/sila-chain/sila-erigon/execution/vm/savmtypes"
+	"github.com/sila-chain/sila-erigon/execution/vm/evmtypes"
 	bortypes "github.com/sila-chain/sila-erigon/polygon/bor/types"
 )
 
@@ -195,7 +195,7 @@ func ExecuteBlockEphemerally(
 		TxRoot:      types.DeriveSha(includedTxs),
 		ReceiptRoot: receiptSha,
 		Bloom:       bloom,
-		LogsHash:    rlpHash(blockLogs),
+		LogsHash:    types.RlpHash(blockLogs),
 		Receipts:    receipts,
 		Difficulty:  (*math.HexOrDecimal256)(header.Difficulty.ToBig()),
 		GasUsed:     math.HexOrDecimal64(blockGasUsed),
@@ -227,8 +227,6 @@ func ExecuteBlockEphemerally(
 	return execRs, nil
 }
 
-var rlpHash = types.RlpHash
-
 func SysCallContract(contract accounts.Address, data []byte, chainConfig *chain.Config, ibs *state.IntraBlockState, header *types.Header, engine rules.EngineReader, constCall bool, vmCfg vm.Config) (result []byte, err error) {
 	isBor := chainConfig.Bor != nil
 	var author accounts.Address
@@ -237,11 +235,11 @@ func SysCallContract(contract accounts.Address, data []byte, chainConfig *chain.
 	} else {
 		author = params.SystemAddress
 	}
-	blockContext := NewSAVMBlockContext(header, GetHashFn(header, nil), engine, author, chainConfig)
+	blockContext := NewEVMBlockContext(header, GetHashFn(header, nil), engine, author, chainConfig)
 	return SysCallContractWithBlockContext(contract, data, chainConfig, ibs, blockContext, constCall, vmCfg)
 }
 
-func SysCallContractWithBlockContext(contract accounts.Address, data []byte, chainConfig *chain.Config, ibs *state.IntraBlockState, blockContext savmtypes.BlockContext, constCall bool, vmCfg vm.Config) (result []byte, err error) {
+func SysCallContractWithBlockContext(contract accounts.Address, data []byte, chainConfig *chain.Config, ibs *state.IntraBlockState, blockContext evmtypes.BlockContext, constCall bool, vmCfg vm.Config) (result []byte, err error) {
 	isBor := chainConfig.Bor != nil
 	msg := types.NewMessage(
 		params.SystemAddress,
@@ -261,24 +259,24 @@ func SysCallContractWithBlockContext(contract accounts.Address, data []byte, cha
 	vmConfig.NoReceipts = true
 	vmConfig.RestoreState = constCall
 	vmConfig.Tracer = nil // set to nil to avoid trace sysCallContract
-	// Create a new context to be used in the SAVM environment
-	var txContext savmtypes.TxContext
+	// Create a new context to be used in the EVM environment
+	var txContext evmtypes.TxContext
 	if isBor {
-		txContext = savmtypes.TxContext{}
+		txContext = evmtypes.TxContext{}
 	} else {
-		txContext = NewSAVMTxContext(msg)
+		txContext = NewEVMTxContext(msg)
 	}
-	savm := vm.NewSAVM(blockContext, txContext, ibs, chainConfig, vmConfig)
+	evm := vm.NewEVM(blockContext, txContext, ibs, chainConfig, vmConfig)
 	mdGas := mdgas.MdGas{
 		Regular: msg.Gas(),
 		State:   0, // pre-SilaAmsterdam: state-gas reservoir not used; spills into regular gas
 	}
-	if savm.ChainRules().IsSilaAmsterdam {
+	if evm.ChainRules().IsAmsterdam {
 		// SIP-8037: extra state-gas reservoir on top of the 30M regular budget
 		// so system calls keep their pre-SIP-8037 execution margin.
 		mdGas.State = params.StateGasSystemMaxSstores
 	}
-	ret, _, _, err := savm.Call(
+	ret, _, _, err := evm.Call(
 		msg.From(),
 		msg.To(),
 		msg.Data(),
@@ -310,16 +308,16 @@ func SysCreate(contract accounts.Address, data []byte, chainConfig *chain.Config
 		nil,   // maxFeePerBlobGas
 	)
 	vmConfig := vm.Config{NoReceipts: true}
-	// Create a new context to be used in the SAVM environment
+	// Create a new context to be used in the EVM environment
 	author := contract
-	txContext := NewSAVMTxContext(msg)
-	blockContext := NewSAVMBlockContext(header, GetHashFn(header, nil), nil, author, chainConfig)
-	savm := vm.NewSAVM(blockContext, txContext, ibs, chainConfig, vmConfig)
+	txContext := NewEVMTxContext(msg)
+	blockContext := NewEVMBlockContext(header, GetHashFn(header, nil), nil, author, chainConfig)
+	evm := vm.NewEVM(blockContext, txContext, ibs, chainConfig, vmConfig)
 	mdGas := mdgas.MdGas{
 		Regular: msg.Gas(),
 		State:   0, // state gas reservoir will consume from regular gas for sys calls
 	}
-	ret, _, err := savm.SysCreate(
+	ret, _, err := evm.SysCreate(
 		msg.From(),
 		msg.Data(),
 		mdGas,
@@ -344,6 +342,10 @@ func FinalizeBlockExecution(
 		return ret, err
 	}
 
+	if ibs.IsVersioned() {
+		ibs.StartAccessRecording()
+	}
+
 	if isMining {
 		newBlock, retRequests, err = engine.FinalizeAndAssemble(cc, header, ibs, txs, uncles, receipts, withdrawals, chainReader, syscall, nil, logger)
 	} else {
@@ -353,7 +355,7 @@ func FinalizeBlockExecution(
 		return nil, nil, err
 	}
 
-	blockContext := NewSAVMBlockContext(header, GetHashFn(header, nil), engine, accounts.NilAddress, cc)
+	blockContext := NewEVMBlockContext(header, GetHashFn(header, nil), engine, accounts.NilAddress, cc)
 	if err := ibs.CommitBlock(blockContext.Rules(cc), stateWriter); err != nil {
 		return nil, nil, fmt.Errorf("committing block %d failed: %w", header.Number.Uint64(), err)
 	}
@@ -374,6 +376,6 @@ func InitializeBlockExecution(engine rules.Engine, chain rules.ChainHeaderReader
 	if stateWriter == nil {
 		stateWriter = state.NewNoopWriter()
 	}
-	blockContext := NewSAVMBlockContext(header, GetHashFn(header, nil), engine, accounts.NilAddress, cc)
+	blockContext := NewEVMBlockContext(header, GetHashFn(header, nil), engine, accounts.NilAddress, cc)
 	return ibs.FinalizeTx(blockContext.Rules(cc), stateWriter)
 }

@@ -19,19 +19,19 @@ package metrics
 import (
 	"fmt"
 
-	"github.com/promsileus/client_golang/promsileus"
-	dto "github.com/promsileus/client_model/go"
+	"github.com/prometheus/client_golang/prometheus"
+	dto "github.com/prometheus/client_model/go"
 )
 
 type Counter interface {
-	promsileus.Counter
+	prometheus.Counter
 	ValueGetter
 	AddInt(v int)
 	AddUint64(v uint64)
 }
 
 type counter struct {
-	promsileus.Counter
+	prometheus.Counter
 }
 
 // GetValue returns native float64 value stored by this counter

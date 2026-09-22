@@ -35,7 +35,7 @@ import (
 	"github.com/sila-chain/sila-erigon/execution/types"
 	"github.com/sila-chain/sila-erigon/execution/types/accounts"
 	"github.com/sila-chain/sila-erigon/execution/vm"
-	"github.com/sila-chain/sila-erigon/execution/vm/savmtypes"
+	"github.com/sila-chain/sila-erigon/execution/vm/evmtypes"
 	"github.com/sila-chain/sila-erigon/rpc"
 	silapi2 "github.com/sila-chain/sila-erigon/rpc/silapi"
 )
@@ -54,7 +54,7 @@ func DoCall(
 	stateReader state.StateReader,
 	headerReader dbservices.HeaderReader,
 	callTimeout time.Duration,
-) (*savmtypes.ExecutionResult, error) {
+) (*evmtypes.ExecutionResult, error) {
 	// todo: Pending state is only known by the miner
 	/*
 		if blockNrOrHash.BlockNumber != nil && *blockNrOrHash.BlockNumber == rpc.PendingBlockNumber {
@@ -80,21 +80,21 @@ func DoCall(
 
 	effectiveHeader := blockOverrides.OverrideHeader(header)
 
-	// Get a new instance of the SAVM.
+	// Get a new instance of the EVM.
 	msg, err := args.ToMessage(gasCap, effectiveHeader.BaseFee)
 	if err != nil {
 		return nil, err
 	}
-	blockCtx := NewSAVMBlockContext(engine, effectiveHeader, blockNrOrHash.RequireCanonical, tx, headerReader, chainConfig)
+	blockCtx := NewEVMBlockContext(engine, effectiveHeader, blockNrOrHash.RequireCanonical, tx, headerReader, chainConfig)
 	if blockOverrides != nil {
 		if err := blockOverrides.Override(&blockCtx); err != nil {
 			return nil, err
 		}
 	}
-	txCtx := protocol.NewSAVMTxContext(msg)
-	savm := vm.NewSAVM(blockCtx, txCtx, state, chainConfig, vm.Config{NoBaseFee: true})
+	txCtx := protocol.NewEVMTxContext(msg)
+	evm := vm.NewEVM(blockCtx, txCtx, state, chainConfig, vm.Config{NoBaseFee: true})
 	// done is closed on return to stop the watcher goroutine before it can
-	// cancel the SAVM for a subsequent call.
+	// cancel the EVM for a subsequent call.
 	done := make(chan struct{})
 	defer close(done) // runs before cancel() (LIFO), so goroutine exits cleanly on success
 
@@ -103,7 +103,7 @@ func DoCall(
 		select {
 		case <-ctx.Done():
 			timedOut.Store(true)
-			savm.Cancel()
+			evm.Cancel()
 		case <-done:
 		}
 	}()
@@ -115,11 +115,11 @@ func DoCall(
 		if err := stateOverrides.Override(state, precompiles, rules); err != nil {
 			return nil, err
 		}
-		savm.SetPrecompiles(precompiles)
+		evm.SetPrecompiles(precompiles)
 	}
 
 	gp := new(protocol.GasPool).AddGas(msg.Gas()).AddBlobGas(msg.BlobGas())
-	result, err := protocol.ApplyMessage(savm, msg, gp, true /* refunds */, false /* gasBailout */, engine)
+	result, err := protocol.ApplyMessage(evm, msg, gp, true /* refunds */, false /* gasBailout */, engine)
 	if err != nil {
 		return nil, err
 	}
@@ -131,20 +131,20 @@ func DoCall(
 	return result, nil
 }
 
-func NewSAVMBlockContextWithOverrides(ctx context.Context, engine rules.EngineReader, header *types.Header, tx kv.Getter,
-	reader dbservices.CanonicalReader, config *chain.Config, blockOverrides *silapi2.BlockOverrides, blockHashOverrides silapi2.BlockHashOverrides) savmtypes.BlockContext {
+func NewEVMBlockContextWithOverrides(ctx context.Context, engine rules.EngineReader, header *types.Header, tx kv.Getter,
+	reader dbservices.CanonicalReader, config *chain.Config, blockOverrides *silapi2.BlockOverrides, blockHashOverrides silapi2.BlockHashOverrides) evmtypes.BlockContext {
 	blockHashFunc := MakeBlockHashProvider(ctx, tx, reader, blockHashOverrides)
-	blockContext := protocol.NewSAVMBlockContext(header, blockHashFunc, engine, accounts.NilAddress /* author */, config)
+	blockContext := protocol.NewEVMBlockContext(header, blockHashFunc, engine, accounts.NilAddress /* author */, config)
 	if blockOverrides != nil {
 		blockOverrides.OverrideBlockContext(&blockContext, blockHashOverrides)
 	}
 	return blockContext
 }
 
-func NewSAVMBlockContext(engine rules.EngineReader, header *types.Header, requireCanonical bool, tx kv.Getter,
-	headerReader dbservices.HeaderReader, config *chain.Config) savmtypes.BlockContext {
+func NewEVMBlockContext(engine rules.EngineReader, header *types.Header, requireCanonical bool, tx kv.Getter,
+	headerReader dbservices.HeaderReader, config *chain.Config) evmtypes.BlockContext {
 	blockHashFunc := MakeHeaderGetter(requireCanonical, tx, headerReader)
-	return protocol.NewSAVMBlockContext(header, blockHashFunc, engine, accounts.NilAddress /* author */, config)
+	return protocol.NewEVMBlockContext(header, blockHashFunc, engine, accounts.NilAddress /* author */, config)
 }
 
 type BlockHashProvider func(blockNum uint64) (common.Hash, error)
@@ -156,7 +156,7 @@ func MakeBlockHashProvider(ctx context.Context, tx kv.Getter, reader dbservices.
 		}
 		blockHash, ok, err := reader.CanonicalHash(ctx, tx, blockNum)
 		if err != nil || !ok {
-			log.Debug("[savm] canonical hash not found", "blockNum", blockNum, "ok", ok, "err", err)
+			log.Debug("[evm] canonical hash not found", "blockNum", blockNum, "ok", ok, "err", err)
 		}
 		return blockHash, err
 	}
@@ -170,7 +170,7 @@ func MakeHeaderGetter(requireCanonical bool, tx kv.Getter, headerReader dbservic
 			return common.Hash{}, err
 		}
 		if h == nil {
-			log.Warn("[savm] header is nil", "blockNum", n)
+			log.Warn("[evm] header is nil", "blockNum", n)
 			return common.Hash{}, nil
 		}
 		return h.Hash(), nil
@@ -178,7 +178,7 @@ func MakeHeaderGetter(requireCanonical bool, tx kv.Getter, headerReader dbservic
 }
 
 type ReusableCaller struct {
-	savm            *vm.SAVM
+	evm            *vm.EVM
 	gasCap         uint64
 	baseFee        *uint256.Int
 	stateReader    state.StateReader
@@ -191,7 +191,7 @@ type ReusableCaller struct {
 func (r *ReusableCaller) DoCallWithNewGas(
 	ctx context.Context,
 	newGas uint64,
-	engine rules.EngineReader) (*savmtypes.ExecutionResult, error) {
+	engine rules.EngineReader) (*evmtypes.ExecutionResult, error) {
 	var cancel context.CancelFunc
 	if r.callTimeout > 0 {
 		ctx, cancel = context.WithTimeout(ctx, r.callTimeout)
@@ -205,36 +205,40 @@ func (r *ReusableCaller) DoCallWithNewGas(
 
 	r.message.ChangeGas(r.gasCap, newGas)
 
-	// reset the SAVM so that we can continue to use it with the new context
-	txCtx := protocol.NewSAVMTxContext(r.message)
+	// reset the EVM so that we can continue to use it with the new context
+	txCtx := protocol.NewEVMTxContext(r.message)
 	ibs := state.New(r.stateReader)
 	if r.stateOverrides != nil {
 		precompiles := vm.ActivePrecompiledContracts(r.rules)
 		if err := r.stateOverrides.Override(ibs, precompiles, r.rules); err != nil {
 			return nil, err
 		}
-		r.savm.SetPrecompiles(precompiles)
+		r.evm.SetPrecompiles(precompiles)
 	}
-	r.savm.Reset(txCtx, ibs)
+	r.evm.Reset(txCtx, ibs)
 
-	// done is closed on return to stop the watcher goroutine before it can
-	// cancel the shared SAVM for a subsequent call.
-	done := make(chan struct{})
-	defer close(done) // runs before cancel() (LIFO), so goroutine exits cleanly on success
-
+	// Cancel the EVM if the context is done while the call is running. The
+	// deferred stop() runs before cancel() (LIFO), so on normal return the
+	// callback can never fire and cancel the shared EVM during a later call.
 	var timedOut atomic.Bool
-	go func() {
-		select {
-		case <-ctx.Done():
-			timedOut.Store(true)
-			r.savm.Cancel()
-		case <-done:
+	cancelled := make(chan struct{})
+	stop := context.AfterFunc(ctx, func() {
+		defer close(cancelled)
+		timedOut.Store(true)
+		r.evm.Cancel()
+	})
+	// stop() does not wait for a callback that already started, so join it: a
+	// Cancel() landing after the next probe's Reset() aborts that probe, and an
+	// aborted frame reports err == nil.
+	defer func() {
+		if !stop() {
+			<-cancelled
 		}
 	}()
 
 	gp := new(protocol.GasPool).AddGas(r.message.Gas()).AddBlobGas(r.message.BlobGas())
 
-	result, err := protocol.ApplyMessage(r.savm, r.message, gp, true /* refunds */, false /* gasBailout */, engine)
+	result, err := protocol.ApplyMessage(r.evm, r.message, gp, true /* refunds */, false /* gasBailout */, engine)
 	if err != nil {
 		return nil, err
 	}
@@ -271,19 +275,19 @@ func NewReusableCaller(
 		return nil, err
 	}
 
-	blockCtx := NewSAVMBlockContext(engine, header, blockNrOrHash.RequireCanonical, tx, headerReader, chainConfig)
+	blockCtx := NewEVMBlockContext(engine, header, blockNrOrHash.RequireCanonical, tx, headerReader, chainConfig)
 
 	if blockOverrides != nil {
 		if err := blockOverrides.Override(&blockCtx); err != nil {
 			return nil, err
 		}
 	}
-	txCtx := protocol.NewSAVMTxContext(msg)
+	txCtx := protocol.NewEVMTxContext(msg)
 
-	savm := vm.NewSAVM(blockCtx, txCtx, ibs, chainConfig, vm.Config{NoBaseFee: true})
+	evm := vm.NewEVM(blockCtx, txCtx, ibs, chainConfig, vm.Config{NoBaseFee: true})
 
 	return &ReusableCaller{
-		savm:            savm,
+		evm:            evm,
 		baseFee:        baseFee,
 		gasCap:         gasCap,
 		callTimeout:    callTimeout,

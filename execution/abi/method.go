@@ -38,7 +38,7 @@ const (
 	// signature and no receive function is specified.
 	Fallback
 	// Receive represents the receive function.
-	// This function is executed on plain Siler transfers.
+	// This function is executed on plain Sila transfers.
 	Receive
 	// Function represents a normal function.
 	Function
@@ -164,7 +164,7 @@ func (method Method) IsConstant() bool {
 }
 
 // IsPayable returns the indicator whether the method can process
-// plain siler transfers.
+// plain sila transfers.
 func (method Method) IsPayable() bool {
 	return method.StateMutability == "payable" || method.Payable
 }

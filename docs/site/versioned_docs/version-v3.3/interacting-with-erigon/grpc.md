@@ -69,15 +69,15 @@ grpcurl -plaintext localhost:9090 remote.KV/Version
 
 ***
 
-## **SILBACKEND Interface**
+## **ETHBACKEND Interface**
 
-The SILBACKEND interface provides access to Sila-specific backend services including block data, transaction information, and network status.
+The ETHBACKEND interface provides access to Sila-specific backend services including block data, transaction information, and network status.
 
 **Available Services**
 
 | Service         | Description                                         |
 | --------------- | --------------------------------------------------- |
-| Silerbase       | Returns the coinbase address                        |
+| Etherbase       | Returns the coinbase address                        |
 | NetVersion      | Returns the network ID                              |
 | NetPeerCount    | Returns the number of connected peers               |
 | ProtocolVersion | Returns the Sila protocol version               |

@@ -386,7 +386,7 @@ func (s *Sync) applyNewBlockChainOnTip(ctx context.Context, blockChain []*types.
 	}
 
 	if source == EventSourceP2PNewBlock {
-		// https://github.com/sila-chain/devp2p/blob/master/caps/sil.md#block-propagation
+		// https://github.com/ethereum/devp2p/blob/master/caps/sil.md#block-propagation
 		// devp2p spec: when a NewBlock announcement message is received from a peer, the client first verifies the
 		// basic header validity of the block, checking whether the proof-of-work value is valid (replace PoW
 		// with Bor rules that we do as part of CanonicalChainBuilder.Connect).
@@ -414,7 +414,7 @@ func (s *Sync) applyNewBlockChainOnTip(ctx context.Context, blockChain []*types.
 	}
 
 	if source == EventSourceP2PNewBlock {
-		// https://github.com/sila-chain/devp2p/blob/master/caps/sil.md#block-propagation
+		// https://github.com/ethereum/devp2p/blob/master/caps/sil.md#block-propagation
 		// devp2p spec: After the header validity check, the client imports the block into its local chain by executing
 		// all transactions contained in the block, computing the block's 'post state'. The block's state-root hash
 		// must match the computed post state root. Once the block is fully processed, and considered valid,

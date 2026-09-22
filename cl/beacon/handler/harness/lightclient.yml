@@ -5,28 +5,28 @@ tests:
   - name: bootstrap
     actual:
       handler: i
-      path: /sil/v1/beacon/light_client/bootstrap/{{.Vars.head_hash}}
+      path: /sila/v1/beacon/light_client/bootstrap/{{.Vars.head_hash}}
     expect:
       file: "light_client_bootstrap_1"
       fs: td
   - name: optimistic
     actual:
       handler: i
-      path: /sil/v1/beacon/light_client/optimistic_update
+      path: /sila/v1/beacon/light_client/optimistic_update
     expect:
       file: "light_client_optimistic_1"
       fs: td
   - name: finality
     actual:
       handler: i
-      path: /sil/v1/beacon/light_client/finality_update
+      path: /sila/v1/beacon/light_client/finality_update
     expect:
       file: "light_client_finality_1"
       fs: td
   - name: updates
     actual:
       handler: i
-      path: /sil/v1/beacon/light_client/updates?start_period=1&count=3
+      path: /sila/v1/beacon/light_client/updates?start_period=1&count=3
     expect:
       file: "light_client_update_1"
       fs: td

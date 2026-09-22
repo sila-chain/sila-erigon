@@ -61,7 +61,7 @@ func TestUnpack(t *testing.T) {
 
 type unpackTest struct {
 	def  string // ABI definition JSON
-	enc  string // savm return data
+	enc  string // evm return data
 	want any    // the expected output
 	err  string // empty or error if expected
 }

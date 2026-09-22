@@ -43,7 +43,7 @@ import (
 	"github.com/sila-chain/sila-erigon/rpc/requests"
 	"github.com/sila-chain/sila-erigon/txnprovider/shutter"
 	"github.com/sila-chain/sila-erigon/txnprovider/shutter/internal/testhelpers"
-	"github.com/sila-chain/sila-erigon/txnprovider/shutter/shuttsrcfg"
+	"github.com/sila-chain/sila-erigon/txnprovider/shutter/shuttercfg"
 )
 
 func TestShutterBlockBuilding(t *testing.T) {
@@ -208,7 +208,7 @@ type blockBuildingUniverse struct {
 	acc5                 common.Address
 	transactor           testhelpers.EncryptedTransactor
 	txnInclusionVerifier engineapitester.TxnInclusionVerifier
-	shutterConfig        shuttsrcfg.Config
+	shutterConfig        shuttercfg.Config
 	shutterCoordinator   testhelpers.ShutterBlockBuildingCoordinator
 }
 
@@ -257,7 +257,7 @@ func initBlockBuildingUniverse(ctx context.Context, t *testing.T) blockBuildingU
 	require.NoError(t, err)
 	contractDeployer := crypto.PubkeyToAddress(contractDeployerPrivKey.PublicKey)
 	chainIdU256 := genesis.Config.ChainID
-	shutterConfig := shuttsrcfg.ConfigByChainName(chainspec.Chiado.Config.ChainName)
+	shutterConfig := shuttercfg.ConfigByChainName(chainspec.Chiado.Config.ChainName)
 	shutterConfig.BootstrapNodes = []string{decryptionKeySenderPeerAddr}
 	shutterConfig.PrivateKey = eat.NodeKey
 	shutterConfig.ListenPort = uint64(shutterPort)
@@ -293,20 +293,20 @@ func initBlockBuildingUniverse(ctx context.Context, t *testing.T) blockBuildingU
 	encryptorAccPrivKey, err := crypto.GenerateKey()
 	require.NoError(t, err)
 	encryptorAcc := crypto.PubkeyToAddress(encryptorAccPrivKey.PublicKey)
-	oneSil := new(big.Int).Exp(big.NewInt(10), big.NewInt(18), nil)
-	topUp1, err := transactor.SubmitSimpleTransfer(bank.PrivKey(), acc1, oneSil)
+	oneEth := new(big.Int).Exp(big.NewInt(10), big.NewInt(18), nil)
+	topUp1, err := transactor.SubmitSimpleTransfer(bank.PrivKey(), acc1, oneEth)
 	require.NoError(t, err)
-	topUp2, err := transactor.SubmitSimpleTransfer(bank.PrivKey(), acc2, oneSil)
+	topUp2, err := transactor.SubmitSimpleTransfer(bank.PrivKey(), acc2, oneEth)
 	require.NoError(t, err)
-	topUp3, err := transactor.SubmitSimpleTransfer(bank.PrivKey(), acc3, oneSil)
+	topUp3, err := transactor.SubmitSimpleTransfer(bank.PrivKey(), acc3, oneEth)
 	require.NoError(t, err)
-	topUp4, err := transactor.SubmitSimpleTransfer(bank.PrivKey(), acc4, oneSil)
+	topUp4, err := transactor.SubmitSimpleTransfer(bank.PrivKey(), acc4, oneEth)
 	require.NoError(t, err)
-	topUp5, err := transactor.SubmitSimpleTransfer(bank.PrivKey(), acc5, oneSil)
+	topUp5, err := transactor.SubmitSimpleTransfer(bank.PrivKey(), acc5, oneEth)
 	require.NoError(t, err)
-	topUp6, err := transactor.SubmitSimpleTransfer(bank.PrivKey(), contractDeployer, oneSil)
+	topUp6, err := transactor.SubmitSimpleTransfer(bank.PrivKey(), contractDeployer, oneEth)
 	require.NoError(t, err)
-	topUp7, err := transactor.SubmitSimpleTransfer(bank.PrivKey(), encryptorAcc, oneSil)
+	topUp7, err := transactor.SubmitSimpleTransfer(bank.PrivKey(), encryptorAcc, oneEth)
 	require.NoError(t, err)
 	block, err := cl.BuildBlock(ctx)
 	require.NoError(t, err)

@@ -140,10 +140,10 @@ func TestNormalizeCheckpointURL(t *testing.T) {
 	tests := []struct {
 		input, want string
 	}{
-		{"https://checkpoint-sync.example.io", "https://checkpoint-sync.example.io/sil/v2/debug/beacon/states/finalized"},
-		{"https://checkpoint-sync.example.io/", "https://checkpoint-sync.example.io/sil/v2/debug/beacon/states/finalized"},
-		{"https://checkpoint-sync.example.io/sil/v2/debug/beacon/states/finalized", "https://checkpoint-sync.example.io/sil/v2/debug/beacon/states/finalized"},
-		{"https://example.io/sil/v2/debug/beacon/states/head", "https://example.io/sil/v2/debug/beacon/states/head"},
+		{"https://checkpoint-sync.example.io", "https://checkpoint-sync.example.io/sila/v2/debug/beacon/states/finalized"},
+		{"https://checkpoint-sync.example.io/", "https://checkpoint-sync.example.io/sila/v2/debug/beacon/states/finalized"},
+		{"https://checkpoint-sync.example.io/sila/v2/debug/beacon/states/finalized", "https://checkpoint-sync.example.io/sila/v2/debug/beacon/states/finalized"},
+		{"https://example.io/sila/v2/debug/beacon/states/head", "https://example.io/sila/v2/debug/beacon/states/head"},
 	}
 	for _, tt := range tests {
 		got := normalizeCheckpointURL(tt.input)
@@ -176,7 +176,7 @@ func TestLocalCheckpointSyncFromFile(t *testing.T) {
 
 	genesisState, err := st.Copy()
 	require.NoError(t, err)
-	genesisState.AddSil1DataVote(cltypes.NewSil1Data()) // Add some data to the genesis state so that it is different from the state read from the file
+	genesisState.AddEth1DataVote(cltypes.NewEth1Data()) // Add some data to the genesis state so that it is different from the state read from the file
 
 	syncer := NewLocalCheckpointSyncer(genesisState, f)
 	state, err := syncer.GetLatestBeaconState(context.Background())

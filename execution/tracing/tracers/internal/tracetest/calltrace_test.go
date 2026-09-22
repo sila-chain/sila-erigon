@@ -47,7 +47,7 @@ import (
 	"github.com/sila-chain/sila-erigon/execution/types"
 	"github.com/sila-chain/sila-erigon/execution/types/accounts"
 	"github.com/sila-chain/sila-erigon/execution/vm"
-	"github.com/sila-chain/sila-erigon/execution/vm/savmtypes"
+	"github.com/sila-chain/sila-erigon/execution/vm/evmtypes"
 )
 
 type callContext struct {
@@ -146,7 +146,7 @@ func testCallTracer(tracerName string, dirPath string, t *testing.T) {
 			}
 			// Configure a blockchain with the given prestate
 			signer := types.MakeSigner(test.Genesis.Config, uint64(test.Context.Number), uint64(test.Context.Time))
-			context := savmtypes.BlockContext{
+			context := evmtypes.BlockContext{
 				CanTransfer: protocol.CanTransfer,
 				Transfer:    misc.Transfer,
 				Coinbase:    accounts.InternAddress(test.Context.Miner),
@@ -178,10 +178,10 @@ func testCallTracer(tracerName string, dirPath string, t *testing.T) {
 			if err != nil {
 				t.Fatalf("failed to prepare transaction for tracing: %v", err)
 			}
-			txContext := protocol.NewSAVMTxContext(msg)
-			savm := vm.NewSAVM(context, txContext, statedb, test.Genesis.Config, vm.Config{Tracer: tracer.Hooks})
-			tracer.OnTxStart(savm.GetVMContext(), tx, msg.From())
-			vmRet, err := protocol.ApplyMessage(savm, msg, new(protocol.GasPool).AddGas(tx.GetGasLimit()).AddBlobGas(tx.GetBlobGas()), true /* refunds */, false /* gasBailout */, nil /* engine */)
+			txContext := protocol.NewEVMTxContext(msg)
+			evm := vm.NewEVM(context, txContext, statedb, test.Genesis.Config, vm.Config{Tracer: tracer.Hooks})
+			tracer.OnTxStart(evm.GetVMContext(), tx, msg.From())
+			vmRet, err := protocol.ApplyMessage(evm, msg, new(protocol.GasPool).AddGas(tx.GetGasLimit()).AddBlobGas(tx.GetBlobGas()), true /* refunds */, false /* gasBailout */, nil /* engine */)
 			if err != nil {
 				t.Fatalf("failed to execute transaction: %v", err)
 			}
@@ -224,15 +224,15 @@ func testCallTracer(tracerName string, dirPath string, t *testing.T) {
 	}
 }
 
-// savmLog0 is a 5-byte SAVM snippet that emits a zero-topic, zero-data LOG0.
-var savmLog0 = []byte{byte(vm.PUSH1), 0x00, byte(vm.PUSH1), 0x00, byte(vm.LOG0)}
+// evmLog0 is a 5-byte EVM snippet that emits a zero-topic, zero-data LOG0.
+var evmLog0 = []byte{byte(vm.PUSH1), 0x00, byte(vm.PUSH1), 0x00, byte(vm.LOG0)}
 
-// savmRevert is a 5-byte SAVM snippet that REVERTs with no return data.
-var savmRevert = []byte{byte(vm.PUSH1), 0x00, byte(vm.PUSH1), 0x00, byte(vm.REVERT)}
+// evmRevert is a 5-byte EVM snippet that REVERTs with no return data.
+var evmRevert = []byte{byte(vm.PUSH1), 0x00, byte(vm.PUSH1), 0x00, byte(vm.REVERT)}
 
-// savmCallTo returns a 34-byte SAVM snippet that CALLs a 20-byte address whose last byte is addr.
+// evmCallTo returns a 34-byte EVM snippet that CALLs a 20-byte address whose last byte is addr.
 // The return value is discarded (POP).
-func savmCallTo(addr byte) []byte {
+func evmCallTo(addr byte) []byte {
 	return []byte{
 		byte(vm.PUSH1), 0x00, // retSize
 		byte(vm.PUSH1), 0x00, // retOffset
@@ -258,11 +258,11 @@ func TestCallTracerWithLogPositionAfterRevert(t *testing.T) {
 		addrB = common.HexToAddress("0x00000000000000000000000000000000000000bb")
 	)
 
-	codeB := savmRevert
+	codeB := evmRevert
 
-	codeA := savmLog0
-	codeA = append(codeA, savmCallTo(0xbb)...)
-	codeA = append(codeA, savmLog0...)
+	codeA := evmLog0
+	codeA = append(codeA, evmCallTo(0xbb)...)
+	codeA = append(codeA, evmLog0...)
 	codeA = append(codeA, byte(vm.STOP))
 
 	privkey, err := crypto.HexToECDSA("0000000000000000deadbeef00000000000000000000000000000000deadbeef")
@@ -281,11 +281,11 @@ func TestCallTracerWithLogPositionAfterRevert(t *testing.T) {
 		t.Fatalf("err %v", err)
 	}
 	origin, _ := signer.Sender(tx)
-	txContext := savmtypes.TxContext{
+	txContext := evmtypes.TxContext{
 		Origin:   origin,
 		GasPrice: *uint256.NewInt(1),
 	}
-	context := savmtypes.BlockContext{
+	context := evmtypes.BlockContext{
 		CanTransfer: protocol.CanTransfer,
 		Transfer:    misc.Transfer,
 		Coinbase:    accounts.ZeroAddress,
@@ -314,13 +314,13 @@ func TestCallTracerWithLogPositionAfterRevert(t *testing.T) {
 		t.Fatalf("failed to create call tracer: %v", err)
 	}
 	statedb.SetHooks(tracer.Hooks)
-	savm := vm.NewSAVM(context, txContext, statedb, chainspec.SilaMainnet.Config, vm.Config{Tracer: tracer.Hooks})
+	evm := vm.NewEVM(context, txContext, statedb, chainspec.SilaMainnet.Config, vm.Config{Tracer: tracer.Hooks})
 	msg, err := tx.AsMessage(*signer, nil, rules)
 	if err != nil {
 		t.Fatalf("failed to prepare transaction for tracing: %v", err)
 	}
-	tracer.OnTxStart(savm.GetVMContext(), tx, msg.From())
-	st := protocol.NewTxnExecutor(savm, msg, new(protocol.GasPool).AddGas(tx.GetGasLimit()).AddBlobGas(tx.GetBlobGas()))
+	tracer.OnTxStart(evm.GetVMContext(), tx, msg.From())
+	st := protocol.NewTxnExecutor(evm, msg, new(protocol.GasPool).AddGas(tx.GetGasLimit()).AddBlobGas(tx.GetBlobGas()))
 	vmRet, err := st.Execute(true /* refunds */, false /* gasBailout */)
 	if err != nil {
 		t.Fatalf("failed to execute transaction: %v", err)
@@ -357,12 +357,12 @@ func TestCallTracerWithLogPositionMixedSubcalls(t *testing.T) {
 	)
 
 	codeB := []byte{byte(vm.STOP)} // succeeds
-	codeC := savmRevert
+	codeC := evmRevert
 
-	codeA := savmLog0
-	codeA = append(codeA, savmCallTo(0xbb)...)
-	codeA = append(codeA, savmCallTo(0xcc)...)
-	codeA = append(codeA, savmLog0...)
+	codeA := evmLog0
+	codeA = append(codeA, evmCallTo(0xbb)...)
+	codeA = append(codeA, evmCallTo(0xcc)...)
+	codeA = append(codeA, evmLog0...)
 	codeA = append(codeA, byte(vm.STOP))
 
 	privkey, err := crypto.HexToECDSA("0000000000000000deadbeef00000000000000000000000000000000deadbeef")
@@ -378,7 +378,7 @@ func TestCallTracerWithLogPositionMixedSubcalls(t *testing.T) {
 		t.Fatalf("err %v", err)
 	}
 	origin, _ := signer.Sender(tx)
-	context := savmtypes.BlockContext{
+	context := evmtypes.BlockContext{
 		CanTransfer: protocol.CanTransfer,
 		Transfer:    misc.Transfer,
 		Coinbase:    accounts.ZeroAddress,
@@ -408,13 +408,13 @@ func TestCallTracerWithLogPositionMixedSubcalls(t *testing.T) {
 		t.Fatalf("failed to create call tracer: %v", err)
 	}
 	statedb.SetHooks(tracer.Hooks)
-	savm := vm.NewSAVM(context, savmtypes.TxContext{Origin: origin, GasPrice: *uint256.NewInt(1)}, statedb, chainspec.SilaMainnet.Config, vm.Config{Tracer: tracer.Hooks})
+	evm := vm.NewEVM(context, evmtypes.TxContext{Origin: origin, GasPrice: *uint256.NewInt(1)}, statedb, chainspec.SilaMainnet.Config, vm.Config{Tracer: tracer.Hooks})
 	msg, err := tx.AsMessage(*signer, nil, rules)
 	if err != nil {
 		t.Fatalf("failed to prepare transaction for tracing: %v", err)
 	}
-	tracer.OnTxStart(savm.GetVMContext(), tx, msg.From())
-	st := protocol.NewTxnExecutor(savm, msg, new(protocol.GasPool).AddGas(tx.GetGasLimit()).AddBlobGas(tx.GetBlobGas()))
+	tracer.OnTxStart(evm.GetVMContext(), tx, msg.From())
+	st := protocol.NewTxnExecutor(evm, msg, new(protocol.GasPool).AddGas(tx.GetGasLimit()).AddBlobGas(tx.GetBlobGas()))
 	vmRet, err := st.Execute(true, false)
 	if err != nil {
 		t.Fatalf("failed to execute transaction: %v", err)
@@ -451,9 +451,9 @@ func TestCallTracerWithLogPositionInCreate(t *testing.T) {
 	)
 
 	// Init code: LOG_A, CALL addrC (succeeds), LOG_B, RETURN empty runtime
-	initCode := savmLog0
-	initCode = append(initCode, savmCallTo(0xcc)...)
-	initCode = append(initCode, savmLog0...)
+	initCode := evmLog0
+	initCode = append(initCode, evmCallTo(0xcc)...)
+	initCode = append(initCode, evmLog0...)
 	initCode = append(initCode, byte(vm.PUSH1), 0x00, byte(vm.PUSH1), 0x00, byte(vm.RETURN))
 	initLen := byte(len(initCode))
 
@@ -487,7 +487,7 @@ func TestCallTracerWithLogPositionInCreate(t *testing.T) {
 		t.Fatalf("err %v", err)
 	}
 	origin, _ := signer.Sender(tx)
-	context := savmtypes.BlockContext{
+	context := evmtypes.BlockContext{
 		CanTransfer: protocol.CanTransfer,
 		Transfer:    misc.Transfer,
 		Coinbase:    accounts.ZeroAddress,
@@ -516,13 +516,13 @@ func TestCallTracerWithLogPositionInCreate(t *testing.T) {
 		t.Fatalf("failed to create call tracer: %v", err)
 	}
 	statedb.SetHooks(tracer.Hooks)
-	savm := vm.NewSAVM(context, savmtypes.TxContext{Origin: origin, GasPrice: *uint256.NewInt(1)}, statedb, chainspec.SilaMainnet.Config, vm.Config{Tracer: tracer.Hooks})
+	evm := vm.NewEVM(context, evmtypes.TxContext{Origin: origin, GasPrice: *uint256.NewInt(1)}, statedb, chainspec.SilaMainnet.Config, vm.Config{Tracer: tracer.Hooks})
 	msg, err := tx.AsMessage(*signer, nil, rules)
 	if err != nil {
 		t.Fatalf("failed to prepare transaction for tracing: %v", err)
 	}
-	tracer.OnTxStart(savm.GetVMContext(), tx, msg.From())
-	st := protocol.NewTxnExecutor(savm, msg, new(protocol.GasPool).AddGas(tx.GetGasLimit()).AddBlobGas(tx.GetBlobGas()))
+	tracer.OnTxStart(evm.GetVMContext(), tx, msg.From())
+	st := protocol.NewTxnExecutor(evm, msg, new(protocol.GasPool).AddGas(tx.GetGasLimit()).AddBlobGas(tx.GetBlobGas()))
 	vmRet, err := st.Execute(true, false)
 	if err != nil {
 		t.Fatalf("failed to execute transaction: %v", err)
@@ -577,7 +577,7 @@ func benchTracer(b *testing.B, tracerName string, test *callTracerTest) {
 		b.Fatalf("failed to parse testcase input: %v", err)
 	}
 	signer := types.MakeSigner(test.Genesis.Config, uint64(test.Context.Number), uint64(test.Context.Time))
-	context := savmtypes.BlockContext{
+	context := evmtypes.BlockContext{
 		CanTransfer: protocol.CanTransfer,
 		Transfer:    misc.Transfer,
 		Coinbase:    accounts.InternAddress(test.Context.Miner),
@@ -593,7 +593,7 @@ func benchTracer(b *testing.B, tracerName string, test *callTracerTest) {
 	}
 	origin, _ := signer.Sender(tx)
 	baseFee := test.Context.BaseFee
-	txContext := savmtypes.TxContext{
+	txContext := evmtypes.TxContext{
 		Origin:   origin,
 		GasPrice: tx.GetEffectiveGasTip(baseFee),
 	}
@@ -609,9 +609,9 @@ func benchTracer(b *testing.B, tracerName string, test *callTracerTest) {
 		if err != nil {
 			b.Fatalf("failed to create call tracer: %v", err)
 		}
-		savm := vm.NewSAVM(context, txContext, statedb, test.Genesis.Config, vm.Config{Tracer: tracer.Hooks})
+		evm := vm.NewEVM(context, txContext, statedb, test.Genesis.Config, vm.Config{Tracer: tracer.Hooks})
 		snap := statedb.PushSnapshot()
-		st := protocol.NewTxnExecutor(savm, msg, new(protocol.GasPool).AddGas(tx.GetGasLimit()).AddBlobGas(tx.GetBlobGas()))
+		st := protocol.NewTxnExecutor(evm, msg, new(protocol.GasPool).AddGas(tx.GetGasLimit()).AddBlobGas(tx.GetBlobGas()))
 		if _, err = st.Execute(true /* refunds */, false /* gasBailout */); err != nil {
 			b.Fatalf("failed to execute transaction: %v", err)
 		}
@@ -644,11 +644,11 @@ func TestZeroValueToNotExitCall(t *testing.T) {
 		t.Fatalf("err %v", err)
 	}
 	origin, _ := signer.Sender(tx)
-	txContext := savmtypes.TxContext{
+	txContext := evmtypes.TxContext{
 		Origin:   origin,
 		GasPrice: *uint256.NewInt(1),
 	}
-	context := savmtypes.BlockContext{
+	context := evmtypes.BlockContext{
 		CanTransfer: protocol.CanTransfer,
 		Transfer:    misc.Transfer,
 		Coinbase:    accounts.ZeroAddress,
@@ -679,19 +679,19 @@ func TestZeroValueToNotExitCall(t *testing.T) {
 	defer dbTx.Rollback()
 
 	statedb, _ := testutil.MakePreState(rules, dbTx, alloc, context.BlockNumber)
-	// Create the tracer, the SAVM environment and run it
+	// Create the tracer, the EVM environment and run it
 	tracer, err := tracers.New("callTracer", nil, nil)
 	if err != nil {
 		t.Fatalf("failed to create call tracer: %v", err)
 	}
 	statedb.SetHooks(tracer.Hooks)
-	savm := vm.NewSAVM(context, txContext, statedb, chainspec.SilaMainnet.Config, vm.Config{Tracer: tracer.Hooks})
+	evm := vm.NewEVM(context, txContext, statedb, chainspec.SilaMainnet.Config, vm.Config{Tracer: tracer.Hooks})
 	msg, err := tx.AsMessage(*signer, nil, rules)
 	if err != nil {
 		t.Fatalf("failed to prepare transaction for tracing: %v", err)
 	}
-	tracer.OnTxStart(savm.GetVMContext(), tx, msg.From())
-	st := protocol.NewTxnExecutor(savm, msg, new(protocol.GasPool).AddGas(tx.GetGasLimit()).AddBlobGas(tx.GetBlobGas()))
+	tracer.OnTxStart(evm.GetVMContext(), tx, msg.From())
+	st := protocol.NewTxnExecutor(evm, msg, new(protocol.GasPool).AddGas(tx.GetGasLimit()).AddBlobGas(tx.GetBlobGas()))
 	vmRet, err := st.Execute(true /* refunds */, false /* gasBailout */)
 	if err != nil {
 		t.Fatalf("failed to execute transaction: %v", err)

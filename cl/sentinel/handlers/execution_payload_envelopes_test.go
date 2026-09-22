@@ -28,9 +28,9 @@ import (
 	chainspec "github.com/sila-chain/sila-erigon/execution/chain/spec"
 )
 
-// getGloasSilClockAndConfig returns an SilaClock and BeaconChainConfig
+// getGloasEthClockAndConfig returns an SilaClock and BeaconChainConfig
 // with all fork epochs set to 0, so that GLOAS is active from the start.
-func getGloasSilClockAndConfig(t *testing.T) (sil_clock.SilaClock, *clparams.BeaconChainConfig) {
+func getGloasEthClockAndConfig(t *testing.T) (sil_clock.SilaClock, *clparams.BeaconChainConfig) {
 	s, err := initial_state.GetGenesisState(chainspec.SilaMainnetChainID)
 	require.NoError(t, err)
 
@@ -44,7 +44,7 @@ func getGloasSilClockAndConfig(t *testing.T) (sil_clock.SilaClock, *clparams.Bea
 	cfg.GloasForkEpoch = 0
 	cfg.InitializeForkSchedule()
 
-	clock := sil_clock.NewSilaClock(s.GenesisTime(), s.GenesisValidatorsRoot(), cfg)
+	clock := sil_clock.NewEthereumClock(s.GenesisTime(), s.GenesisValidatorsRoot(), cfg)
 	return clock, cfg
 }
 
@@ -74,7 +74,7 @@ func TestExecutionPayloadEnvelopesByRangeHandler(t *testing.T) {
 	require.NoError(t, err)
 	defer tx.Rollback()
 
-	silClock, beaconCfg := getGloasSilClockAndConfig(t)
+	silClock, beaconCfg := getGloasEthClockAndConfig(t)
 
 	// Use a startSlot near the current slot so blocks fall within the serve range
 	// (the handler enforces minServeEpoch based on the current epoch).
@@ -110,8 +110,8 @@ func TestExecutionPayloadEnvelopesByRangeHandler(t *testing.T) {
 		blockRoot, err := header.HashSSZ()
 		require.NoError(t, err)
 
-		// Create a properly versioned Sil1Block for GLOAS
-		payload := cltypes.NewSil1Block(clparams.GloasVersion, beaconCfg)
+		// Create a properly versioned Eth1Block for GLOAS
+		payload := cltypes.NewEth1Block(clparams.GloasVersion, beaconCfg)
 		payload.Transactions = &solid.TransactionsSSZ{}
 		payload.Extra = solid.NewExtraData()
 		payload.Withdrawals = solid.NewStaticListSSZ[*cltypes.Withdrawal](int(beaconCfg.MaxWithdrawalsPerPayload), 44)
@@ -234,7 +234,7 @@ func TestExecutionPayloadEnvelopesByRootHandler(t *testing.T) {
 	require.NoError(t, err)
 	defer tx.Rollback()
 
-	silClock, beaconCfg := getGloasSilClockAndConfig(t)
+	silClock, beaconCfg := getGloasEthClockAndConfig(t)
 
 	// Use a startSlot near the current slot so blocks fall within the serve range
 	// (the handler enforces minServeEpoch based on the current epoch).
@@ -266,7 +266,7 @@ func TestExecutionPayloadEnvelopesByRootHandler(t *testing.T) {
 		blockRoot, err := header.HashSSZ()
 		require.NoError(t, err)
 
-		payload := cltypes.NewSil1Block(clparams.GloasVersion, beaconCfg)
+		payload := cltypes.NewEth1Block(clparams.GloasVersion, beaconCfg)
 		payload.Transactions = &solid.TransactionsSSZ{}
 		payload.Extra = solid.NewExtraData()
 		payload.Withdrawals = solid.NewStaticListSSZ[*cltypes.Withdrawal](int(beaconCfg.MaxWithdrawalsPerPayload), 44)
@@ -377,7 +377,7 @@ func TestExecutionPayloadEnvelopesByRootHandler_PreGloas(t *testing.T) {
 	_, indiciesDB := setupStore(t)
 	store := tests.NewMockBlockReader()
 
-	silClock := getSilClock(t)
+	silClock := getEthClock(t)
 	_, beaconCfg := clparams.GetConfigsByNetwork(1)
 
 	fcMock := mock_services.NewForkChoiceStorageMock(t)
@@ -432,7 +432,7 @@ func TestExecutionPayloadEnvelopesByRootHandlerRejectsOverLimit(t *testing.T) {
 	peersPool := peers.NewPool(host)
 	_, indiciesDB := setupStore(t)
 	store := tests.NewMockBlockReader()
-	silClock, beaconCfg := getGloasSilClockAndConfig(t)
+	silClock, beaconCfg := getGloasEthClockAndConfig(t)
 	beaconCfg.MaxRequestPayloads = 1
 	fcMock := mock_services.NewForkChoiceStorageMock(t)
 
@@ -489,7 +489,7 @@ func TestExecutionPayloadEnvelopesByRangeHandler_PreGloas(t *testing.T) {
 	store := tests.NewMockBlockReader()
 
 	// Use sila-mainnet config where GloasForkEpoch = MaxUint64 (pre-GLOAS)
-	silClock := getSilClock(t)
+	silClock := getEthClock(t)
 	_, beaconCfg := clparams.GetConfigsByNetwork(1)
 
 	fcMock := mock_services.NewForkChoiceStorageMock(t)

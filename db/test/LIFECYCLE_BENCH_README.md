@@ -69,7 +69,7 @@ go test -run='^$' -bench='BenchmarkReadAfterLifecycle' -benchtime=10x ./db/test/
 Bloatnet (SIP-7928 test network, 700M gas/block) produces ~33k commitment keys
 per block vs sila-mainnet's ~1.4k. The `Bloatnet` variant uses 500 keys/tx to
 approximate this density, stressing commitment and merge paths without requiring
-full SAVM execution. This drives optimisation work for commitment parallelisation
+full EVM execution. This drives optimisation work for commitment parallelisation
 (16-way root decomposition) and background DB scheduling (merge/prune impact on
 execution throughput).
 
@@ -79,5 +79,5 @@ execution throughput).
 |---------|-----------|-------|
 | `db/state/` | `BenchmarkAggregator_Processing`, `BenchmarkInvertedIndexMergeFiles` | Aggregator throughput, merge cost |
 | `execution/commitment/` | `Benchmark_HexPatriciaHashed_Process`, `BenchmarkBranchData_ReplacePlainKeys` | Trie hashing, branch encoding |
-| `execution/vm/runtime/` | `BenchmarkSimpleLoop`, `BenchmarkSAVM_CREATE2` | SAVM opcode execution (in-memory state) |
+| `execution/vm/runtime/` | `BenchmarkSimpleLoop`, `BenchmarkEVM_CREATE2` | EVM opcode execution (in-memory state) |
 | `cmd/scripts/exec_bench/` | `exec_bench.sh` | Integration: serial vs parallel block replay |

@@ -20,6 +20,9 @@ import (
 	"context"
 	"testing"
 
+	"github.com/stretchr/testify/require"
+	"go.uber.org/mock/gomock"
+
 	"github.com/sila-chain/sila-erigon/cl/antiquary/tests"
 	"github.com/sila-chain/sila-erigon/cl/beacon/beaconevents"
 	"github.com/sila-chain/sila-erigon/cl/beacon/synced_data"
@@ -27,10 +30,8 @@ import (
 	"github.com/sila-chain/sila-erigon/cl/cltypes"
 	"github.com/sila-chain/sila-erigon/cl/phase1/core/state"
 	"github.com/sila-chain/sila-erigon/cl/pool"
-	"github.com/sila-chain/sila-erigon/cl/utils"
 	"github.com/sila-chain/sila-erigon/common"
-	"github.com/stretchr/testify/require"
-	"go.uber.org/mock/gomock"
+	"github.com/sila-chain/sila-erigon/common/crypto"
 )
 
 type blsToExecutionChangeTestContext struct {
@@ -105,7 +106,7 @@ func syncHeadState(t *testing.T, syncedData *synced_data.SyncedDataManager, st *
 }
 
 func matchingWithdrawalCredentials(cfg *clparams.BeaconChainConfig, from common.Bytes48) common.Hash {
-	hashedFrom := utils.Sha256(from[:])
+	hashedFrom := crypto.Sha256(from[:])
 	wc := common.Hash{byte(cfg.BLSWithdrawalPrefixByte)}
 	copy(wc[1:], hashedFrom[1:])
 	return wc
@@ -147,7 +148,7 @@ func TestBlsToExecutionChangeProcessMessage(t *testing.T) {
 			name: "invalid withdrawal credentials prefix",
 			prepare: func(t *testing.T, testCtx *blsToExecutionChangeTestContext, st *state.CachingBeaconState, msg *SignedBLSToExecutionChangeForGossip) {
 				wc := matchingWithdrawalCredentials(testCtx.beaconCfg, msg.SignedBLSToExecutionChange.Message.From)
-				wc[0] = byte(testCtx.beaconCfg.SIL1AddressWithdrawalPrefixByte)
+				wc[0] = byte(testCtx.beaconCfg.ETH1AddressWithdrawalPrefixByte)
 				st.ValidatorSet().SetWithdrawalCredentialForValidatorAtIndex(int(validatorIndex), wc)
 				syncHeadState(t, testCtx.syncedData, st)
 			},

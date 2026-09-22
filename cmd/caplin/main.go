@@ -79,7 +79,7 @@ func runCaplinNode(ctx context.Context, cliCtx *cli.Command) error {
 	log.Info("[Phase1]", "chain", cliCtx.String(utils.ChainFlag.Name))
 	log.Info("[Phase1] Running Caplin")
 
-	// setup periodic logging and promsileus updates
+	// setup periodic logging and prometheus updates
 	go mem.LogMemStats(ctx, log.Root())
 	go disk.UpdateDiskStats(ctx, log.Root())
 

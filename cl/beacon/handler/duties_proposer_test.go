@@ -150,7 +150,7 @@ func TestGetDutiesProposerAdvancesHeadCopyAcrossTargetFork(t *testing.T) {
 
 	fuluHead, err := isolatedPostState.Copy()
 	require.NoError(t, err)
-	require.NoError(t, fuluHead.UpgradeToSilaFulu())
+	require.NoError(t, fuluHead.UpgradeToFulu())
 	require.Equal(t, clparams.SilaFuluVersion, fuluHead.Version())
 
 	fcu.HeadVal = headRoot
@@ -206,7 +206,7 @@ func TestGetDutiesProposerUsesTargetForkBeforeHeadFork(t *testing.T) {
 
 	gloasHead, err := isolatedPostState.Copy()
 	require.NoError(t, err)
-	require.NoError(t, gloasHead.UpgradeToSilaFulu())
+	require.NoError(t, gloasHead.UpgradeToFulu())
 	require.NoError(t, gloasHead.UpgradeToGloas())
 	require.Equal(t, clparams.GloasVersion, gloasHead.Version())
 
@@ -301,7 +301,7 @@ func TestGetDutiesProposerFutureEpochTooFarReturnsBadRequest(t *testing.T) {
 
 	headEpoch := postState.Slot() / handler.beaconChainCfg.SlotsPerEpoch
 	epoch := headEpoch + maxEpochsLookaheadForDuties + 1
-	request := httptest.NewRequest(http.MethodGet, "/sil/v1/validator/duties/proposer/"+strconv.FormatUint(epoch, 10), nil)
+	request := httptest.NewRequest(http.MethodGet, "/sila/v1/validator/duties/proposer/"+strconv.FormatUint(epoch, 10), http.NoBody)
 	recorder := httptest.NewRecorder()
 	handler.mux.ServeHTTP(recorder, request)
 	require.Equal(t, http.StatusBadRequest, recorder.Code, recorder.Body.String())
@@ -342,14 +342,14 @@ func TestGetDutiesProposerEpochOverflowReturnsBadRequest(t *testing.T) {
 	_, _, _, _, _, handler, _, _, _, _ := setupTestingHandler(t, clparams.BellatrixVersion, log.Root(), true)
 
 	epoch := uint64(math.MaxUint64)
-	request := httptest.NewRequest(http.MethodGet, "/sil/v1/validator/duties/proposer/"+strconv.FormatUint(epoch, 10), nil)
+	request := httptest.NewRequest(http.MethodGet, "/sila/v1/validator/duties/proposer/"+strconv.FormatUint(epoch, 10), http.NoBody)
 	recorder := httptest.NewRecorder()
 	handler.mux.ServeHTTP(recorder, request)
 	require.Equal(t, http.StatusBadRequest, recorder.Code, recorder.Body.String())
 	require.Contains(t, recorder.Body.String(), "overflows")
 }
 
-func TestGetDutiesProposerV2UsesSilaFuluDependentRoot(t *testing.T) {
+func TestGetDutiesProposerV2UsesFuluDependentRoot(t *testing.T) {
 	_, blocks, _, _, postState, handler, _, syncedData, fcu, _ := setupTestingHandler(t, clparams.ElectraVersion, log.Root(), true)
 
 	headRoot, err := blocks[len(blocks)-1].Block.HashSSZ()
@@ -371,7 +371,7 @@ func TestGetDutiesProposerV2UsesSilaFuluDependentRoot(t *testing.T) {
 
 	fuluHead, err := isolatedPostState.Copy()
 	require.NoError(t, err)
-	require.NoError(t, fuluHead.UpgradeToSilaFulu())
+	require.NoError(t, fuluHead.UpgradeToFulu())
 	require.Equal(t, clparams.SilaFuluVersion, fuluHead.Version())
 
 	fcu.HeadVal = headRoot
@@ -380,8 +380,8 @@ func TestGetDutiesProposerV2UsesSilaFuluDependentRoot(t *testing.T) {
 	require.True(t, ok)
 	require.NoError(t, manager.OnHeadStateWithBlockRoot(fuluHead, headRoot))
 
-	v1 := getProposerDutiesForPath(t, handler, "/sil/v1/validator/duties/proposer/"+strconv.FormatUint(targetEpoch, 10))
-	v2 := getProposerDutiesForPath(t, handler, "/sil/v2/validator/duties/proposer/"+strconv.FormatUint(targetEpoch, 10))
+	v1 := getProposerDutiesForPath(t, handler, "/sila/v1/validator/duties/proposer/"+strconv.FormatUint(targetEpoch, 10))
+	v2 := getProposerDutiesForPath(t, handler, "/sila/v2/validator/duties/proposer/"+strconv.FormatUint(targetEpoch, 10))
 	expectedV2Root, err := fuluHead.GetBlockRootAtSlot((targetEpoch-1)*handler.beaconChainCfg.SlotsPerEpoch - 1)
 	require.NoError(t, err)
 
@@ -418,7 +418,7 @@ func TestGetAttesterDutiesEpochOverflowReturnsBadRequest(t *testing.T) {
 
 	epoch := uint64(math.MaxUint64)
 	body := strings.NewReader(`["0"]`)
-	request := httptest.NewRequest(http.MethodPost, "/sil/v1/validator/duties/attester/"+strconv.FormatUint(epoch, 10), body)
+	request := httptest.NewRequest(http.MethodPost, "/sila/v1/validator/duties/attester/"+strconv.FormatUint(epoch, 10), body)
 	recorder := httptest.NewRecorder()
 	handler.mux.ServeHTTP(recorder, request)
 	require.Equal(t, http.StatusBadRequest, recorder.Code, recorder.Body.String())
@@ -430,7 +430,7 @@ func TestPostPtcDutiesEpochOverflowReturnsBadRequest(t *testing.T) {
 
 	epoch := uint64(math.MaxUint64)
 	body := strings.NewReader(`["0"]`)
-	request := httptest.NewRequest(http.MethodPost, "/sil/v1/validator/duties/ptc/"+strconv.FormatUint(epoch, 10), body)
+	request := httptest.NewRequest(http.MethodPost, "/sila/v1/validator/duties/ptc/"+strconv.FormatUint(epoch, 10), body)
 	recorder := httptest.NewRecorder()
 	handler.mux.ServeHTTP(recorder, request)
 	require.Equal(t, http.StatusBadRequest, recorder.Code, recorder.Body.String())
@@ -440,13 +440,13 @@ func TestPostPtcDutiesEpochOverflowReturnsBadRequest(t *testing.T) {
 func getProposerDutiesForEpoch(t *testing.T, handler *ApiHandler, epoch uint64) proposerDutiesResponse {
 	t.Helper()
 
-	return getProposerDutiesForPath(t, handler, "/sil/v1/validator/duties/proposer/"+strconv.FormatUint(epoch, 10))
+	return getProposerDutiesForPath(t, handler, "/sila/v1/validator/duties/proposer/"+strconv.FormatUint(epoch, 10))
 }
 
 func getProposerDutiesForPath(t *testing.T, handler *ApiHandler, path string) proposerDutiesResponse {
 	t.Helper()
 
-	request := httptest.NewRequest(http.MethodGet, path, nil)
+	request := httptest.NewRequest(http.MethodGet, path, http.NoBody)
 	recorder := httptest.NewRecorder()
 	handler.mux.ServeHTTP(recorder, request)
 	require.Equal(t, http.StatusOK, recorder.Code, recorder.Body.String())

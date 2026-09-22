@@ -26,7 +26,7 @@ import (
 	mapset "github.com/deckarep/golang-set/v2"
 
 	"github.com/sila-chain/sila-erigon/common"
-	enginetypes "github.com/sila-chain/sila-erigon/execution/engineapi/engine_types"
+	enginetypes "github.com/sila-chain/sila-erigon/execution/engineapi/silaEngine_types"
 	"github.com/sila-chain/sila-erigon/execution/types"
 	"github.com/sila-chain/sila-erigon/rpc/requests"
 )

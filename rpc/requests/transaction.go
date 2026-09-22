@@ -31,13 +31,13 @@ import (
 	"github.com/sila-chain/sila-erigon/rpc/silapi"
 )
 
-type SILEstimateGas struct {
+type ETHEstimateGas struct {
 	CommonResponse
 	Number hexutil.Uint64 `json:"result"`
 }
 
 func (reqGen *requestGenerator) EstimateGas(args bind.CallMsg, blockRef BlockNumber) (uint64, error) {
-	var b SILEstimateGas
+	var b ETHEstimateGas
 
 	gas := hexutil.Uint64(args.Gas)
 
@@ -108,13 +108,13 @@ func (reqGen *requestGenerator) EstimateGas(args bind.CallMsg, blockRef BlockNum
 
 func (req *requestGenerator) estimateGas(callArgs string, blockRef BlockNumber) (RPCMethod, string) {
 	const template = `{"jsonrpc":"2.0","method":%q,"params":[%s,"%s"],"id":%d}`
-	return Methods.SILEstimateGas, fmt.Sprintf(template, Methods.SILEstimateGas, callArgs, blockRef, req.reqID)
+	return Methods.ETHEstimateGas, fmt.Sprintf(template, Methods.ETHEstimateGas, callArgs, blockRef, req.reqID)
 }
 
 func (reqGen *requestGenerator) GasPrice() (*big.Int, error) {
 	var result hexutil.Big
 
-	if err := reqGen.rpcCall(context.Background(), &result, Methods.SILGasPrice); err != nil {
+	if err := reqGen.rpcCall(context.Background(), &result, Methods.ETHGasPrice); err != nil {
 		return nil, err
 	}
 
@@ -124,7 +124,7 @@ func (reqGen *requestGenerator) GasPrice() (*big.Int, error) {
 func (reqGen *requestGenerator) Call(args silapi.CallArgs, blockRef rpc.BlockReference, overrides *silapi.StateOverrides) ([]byte, error) {
 	var result hexutil.Bytes
 
-	if err := reqGen.rpcCall(context.Background(), &result, Methods.SILCall, args, blockRef, overrides); err != nil {
+	if err := reqGen.rpcCall(context.Background(), &result, Methods.ETHCall, args, blockRef, overrides); err != nil {
 		return nil, err
 	}
 
@@ -139,7 +139,7 @@ func (reqGen *requestGenerator) SendTransaction(signedTx types.Transaction) (com
 		return common.Hash{}, fmt.Errorf("failed to marshal binary: %v", err)
 	}
 
-	if err := reqGen.rpcCall(context.Background(), &result, Methods.SILSendRawTransaction, hexutil.Bytes(buf.Bytes())); err != nil {
+	if err := reqGen.rpcCall(context.Background(), &result, Methods.ETHSendRawTransaction, hexutil.Bytes(buf.Bytes())); err != nil {
 		return common.Hash{}, err
 	}
 
@@ -167,7 +167,7 @@ func (reqGen *requestGenerator) SendRawTransactionSync(signedTx types.Transactio
 		return nil, fmt.Errorf("failed to marshal binary: %v", err)
 	}
 
-	if err := reqGen.rpcCallOnce(context.Background(), &result, Methods.SILSendRawTransactionSync, hexutil.Bytes(buf.Bytes()), timeoutMs); err != nil {
+	if err := reqGen.rpcCallOnce(context.Background(), &result, Methods.ETHSendRawTransactionSync, hexutil.Bytes(buf.Bytes()), timeoutMs); err != nil {
 		return nil, err
 	}
 
@@ -177,7 +177,7 @@ func (reqGen *requestGenerator) SendRawTransactionSync(signedTx types.Transactio
 func (req *requestGenerator) GetTransactionByHash(hash common.Hash) (*silapi.RPCTransaction, error) {
 	var result silapi.RPCTransaction
 
-	if err := req.rpcCall(context.Background(), &result, Methods.SILGetTransactionByHash, hash); err != nil {
+	if err := req.rpcCall(context.Background(), &result, Methods.ETHGetTransactionByHash, hash); err != nil {
 		return nil, err
 	}
 
@@ -187,7 +187,7 @@ func (req *requestGenerator) GetTransactionByHash(hash common.Hash) (*silapi.RPC
 func (req *requestGenerator) GetTransactionReceipt(ctx context.Context, hash common.Hash) (*types.Receipt, error) {
 	var result types.Receipt
 
-	if err := req.rpcCall(ctx, &result, Methods.SILGetTransactionReceipt, hash); err != nil {
+	if err := req.rpcCall(ctx, &result, Methods.ETHGetTransactionReceipt, hash); err != nil {
 		return nil, err
 	}
 
@@ -197,7 +197,7 @@ func (req *requestGenerator) GetTransactionReceipt(ctx context.Context, hash com
 func (req *requestGenerator) GetBlockReceipts(ctx context.Context, blockRef rpc.BlockNumberOrHash) (types.Receipts, error) {
 	var result types.Receipts
 
-	if err := req.rpcCall(ctx, &result, Methods.SILGetBlockReceipts, blockRef); err != nil {
+	if err := req.rpcCall(ctx, &result, Methods.ETHGetBlockReceipts, blockRef); err != nil {
 		return nil, err
 	}
 

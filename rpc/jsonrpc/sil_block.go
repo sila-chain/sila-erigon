@@ -28,6 +28,7 @@ import (
 	"github.com/sila-chain/sila-erigon/common/log/v3"
 	"github.com/sila-chain/sila-erigon/common/math"
 	"github.com/sila-chain/sila-erigon/db/kv"
+	"github.com/sila-chain/sila-erigon/db/rawdb"
 	"github.com/sila-chain/sila-erigon/execution/chain"
 	"github.com/sila-chain/sila-erigon/execution/protocol"
 	"github.com/sila-chain/sila-erigon/execution/protocol/misc"
@@ -87,7 +88,7 @@ func (api *APIImpl) CallBundle(ctx context.Context, txHashes []common.Hash, stat
 		}
 		txs = append(txs, txn)
 	}
-	defer func(start time.Time) { log.Trace("Executing SAVM call finished", "runtime", time.Since(start)) }(time.Now())
+	defer func(start time.Time) { log.Trace("Executing EVM call finished", "runtime", time.Since(start)) }(time.Now())
 
 	stateBlockNumber, hash, latest, err := rpchelper.GetBlockNumber(ctx, stateBlockNumberOrHash, tx, api._blockReader, api.filters)
 	if err != nil {
@@ -131,16 +132,16 @@ func (api *APIImpl) CallBundle(ctx context.Context, txHashes []common.Hash, stat
 	}
 
 	signer := types.MakeSigner(chainConfig, blockNumber, timestamp)
-	blockCtx := transactions.NewSAVMBlockContext(engine, header, stateBlockNumberOrHash.RequireCanonical, tx, api._blockReader, chainConfig)
+	blockCtx := transactions.NewEVMBlockContext(engine, header, stateBlockNumberOrHash.RequireCanonical, tx, api._blockReader, chainConfig)
 	rules := blockCtx.Rules(chainConfig)
 	firstMsg, err := txs[0].AsMessage(*signer, header.BaseFee, rules)
 	if err != nil {
 		return nil, err
 	}
 
-	txCtx := protocol.NewSAVMTxContext(firstMsg)
-	// Get a new instance of the SAVM
-	savm := vm.NewSAVM(blockCtx, txCtx, ibs, chainConfig, vm.Config{})
+	txCtx := protocol.NewEVMTxContext(firstMsg)
+	// Get a new instance of the EVM
+	evm := vm.NewEVM(blockCtx, txCtx, ibs, chainConfig, vm.Config{})
 
 	timeoutMilliSeconds := int64(5000)
 	if timeoutMilliSecondsPtr != nil {
@@ -148,9 +149,9 @@ func (api *APIImpl) CallBundle(ctx context.Context, txHashes []common.Hash, stat
 	}
 	timeout := time.Millisecond * time.Duration(timeoutMilliSeconds)
 
-	_, storeSAVM, cleanup := setupSAVMTimeout(ctx, timeout)
+	_, storeEVM, cleanup := setupEVMTimeout(ctx, timeout)
 	defer cleanup()
-	storeSAVM(savm)
+	storeEVM(evm)
 
 	// Setup the gas pool (also for unmetered requests)
 	// and apply the message.
@@ -167,15 +168,15 @@ func (api *APIImpl) CallBundle(ctx context.Context, txHashes []common.Hash, stat
 		}
 		msg.SetCheckNonce(false)
 		msg.SetCheckGas(false)
-		// Recreate SAVM with the correct txCtx for this transaction
-		savm = vm.NewSAVM(blockCtx, protocol.NewSAVMTxContext(msg), ibs, chainConfig, vm.Config{})
-		storeSAVM(savm)
+		// Recreate EVM with the correct txCtx for this transaction
+		evm = vm.NewEVM(blockCtx, protocol.NewEVMTxContext(msg), ibs, chainConfig, vm.Config{})
+		storeEVM(evm)
 		// Execute the transaction message
-		result, err := protocol.ApplyMessage(savm, msg, gp, true /* refunds */, false /* gasBailout */, engine)
+		result, err := protocol.ApplyMessage(evm, msg, gp, true /* refunds */, false /* gasBailout */, engine)
 		if err != nil {
 			return nil, err
 		}
-		if savm.Cancelled() {
+		if evm.Cancelled() {
 			return nil, fmt.Errorf("execution aborted (timeout = %v)", timeout)
 		}
 		if err = ibs.FinalizeTx(rules, state.NewNoopWriter()); err != nil {
@@ -319,6 +320,81 @@ func (api *APIImpl) GetBlockByHash(ctx context.Context, numberOrHash rpc.BlockNu
 	}
 
 	return response, err
+}
+
+// GetBlockAccessList returns the block access list for a given block (SIP-7928).
+func (api *APIImpl) GetBlockAccessList(ctx context.Context, numberOrHash rpc.BlockNumberOrHash) ([]*silapi.RPCAccountAccess, error) {
+	tx, err := api.db.BeginTemporalRo(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
+	data, err := api.blockAccessListBytes(ctx, tx, numberOrHash)
+	if errors.Is(err, errBlockAccessListNotFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	bal, err := types.DecodeBlockAccessListBytes(data)
+	if err != nil {
+		return nil, err
+	}
+	return silapi.MarshalBlockAccessList(bal), nil
+}
+
+var errBlockAccessListNotFound = errors.New("block access list not found")
+
+func blockAccessListResourceNotFoundError() *rpc.CustomError {
+	return &rpc.CustomError{Code: -32001, Message: "Resource not found"}
+}
+
+func blockAccessListPrunedHistoryError() *rpc.CustomError {
+	return &rpc.CustomError{Code: 4444, Message: "Pruned history unavailable"}
+}
+
+func (api *BaseAPI) blockAccessListBytes(ctx context.Context, tx kv.TemporalTx, numberOrHash rpc.BlockNumberOrHash) ([]byte, error) {
+	if numberOrHash.BlockNumber != nil && *numberOrHash.BlockNumber == rpc.PendingBlockNumber {
+		return nil, errBlockAccessListNotFound
+	}
+	blockNum, blockHash, _, err := rpchelper.GetCanonicalBlockNumber(ctx, numberOrHash, tx, api._blockReader, api.filters)
+	if err != nil {
+		if errors.As(err, &rpc.BlockNotFoundErr{}) {
+			return nil, errBlockAccessListNotFound
+		}
+		return nil, err
+	}
+	header, err := api._blockReader.Header(ctx, tx, blockHash, blockNum)
+	if err != nil {
+		return nil, err
+	}
+	if header == nil {
+		return nil, errBlockAccessListNotFound
+	}
+	chainConfig, err := api.chainConfig(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
+	if !chainConfig.IsAmsterdam(header.Time) {
+		return nil, blockAccessListResourceNotFoundError()
+	}
+	data, err := rawdb.ReadBlockAccessListBytes(tx, blockHash, blockNum)
+	if err != nil {
+		return nil, err
+	}
+	if len(data) == 0 {
+		data, err = api.balRegenerator.GetBlockAccessListBytes(ctx, chainConfig, tx, blockHash, blockNum)
+		if errors.Is(err, state.PrunedError) {
+			return nil, blockAccessListPrunedHistoryError()
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	if len(data) == 0 {
+		return nil, blockAccessListPrunedHistoryError()
+	}
+	return data, nil
 }
 
 // GetBlockTransactionCountByNumber implements sil_getBlockTransactionCountByNumber. Returns the number of transactions in a block given the block's block number.

@@ -46,7 +46,7 @@ func TemporalDBWithDirs(t testing.TB, dirs datadir.Dirs) kv.TemporalRwDB {
 	// thoroughly exercised by the unit and integration tests in the main repo
 	// (execution/state, execution/stagedsync, db/kv/mdbx, db/state, etc.) which
 	// run on all platforms. The spec-test suites here
-	// (sila/execution-spec-tests, legacy blockchain tests) verify SAVM and
+	// (sila/execution-spec-tests, legacy blockchain tests) verify EVM and
 	// consensus correctness, which is platform-independent; running them on
 	// Linux is sufficient. Unset ERIGON_SKIP_EXECUTION_TESTS to force locally.
 	skipIfRequested(t)

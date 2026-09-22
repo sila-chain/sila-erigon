@@ -11,10 +11,10 @@ import (
 
 	"github.com/sila-chain/sila-erigon/common"
 	"github.com/sila-chain/sila-erigon/common/log/v3"
+	"github.com/sila-chain/sila-erigon/db/datadir"
 	"github.com/sila-chain/sila-erigon/db/dbservices"
 	"github.com/sila-chain/sila-erigon/db/kv"
-	"github.com/sila-chain/sila-erigon/db/kv/dbcfg"
-	"github.com/sila-chain/sila-erigon/db/kv/temporal"
+	"github.com/sila-chain/sila-erigon/db/kv/temporal/temporaltest"
 	"github.com/sila-chain/sila-erigon/db/rawdb"
 	"github.com/sila-chain/sila-erigon/execution/rlp"
 	"github.com/sila-chain/sila-erigon/execution/types"
@@ -137,8 +137,8 @@ func TestMultiClient_GetReceipts69(t *testing.T) {
 	}
 
 	// Verify typed receipt (DynamicFee, type 2) — this is the critical case:
-	// SIL69 requires typed receipts to be list-encoded [type, status, gas, logs],
-	// NOT the old byte-string envelope (type_byte || rlp(data)) used in SIL68.
+	// ETH69 requires typed receipts to be list-encoded [type, status, gas, logs],
+	// NOT the old byte-string envelope (type_byte || rlp(data)) used in ETH68.
 	receipt1 := receiptsList[1]
 	if receipt1.Type != types.DynamicFeeTxType {
 		t.Errorf("Expected receipt[1] Type %d (DynamicFee), got %d", types.DynamicFeeTxType, receipt1.Type)
@@ -279,7 +279,7 @@ func (m *balHeaderNumberReader) HeaderNumber(_ context.Context, _ kv.Getter, has
 func TestGetBlockAccessLists71_AnswersAndSends(t *testing.T) {
 	ctx := context.Background()
 
-	db := temporal.NewTestDB(t, dbcfg.ChainDB)
+	db := temporaltest.NewTestDB(t, datadir.New(t.TempDir()))
 	rwTx, err := db.BeginRw(ctx)
 	if err != nil {
 		t.Fatalf("begin rw: %v", err)

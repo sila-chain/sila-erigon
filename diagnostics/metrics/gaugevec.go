@@ -1,23 +1,23 @@
 package metrics
 
-import "github.com/promsileus/client_golang/promsileus"
+import "github.com/prometheus/client_golang/prometheus"
 
-// Since we wrapped promsileus.Gauge into a custom interface, we need to wrap promsileus.GaugeVec into a custom struct
+// Since we wrapped prometheus.Gauge into a custom interface, we need to wrap prometheus.GaugeVec into a custom struct
 type GaugeVec struct {
-	*promsileus.GaugeVec
+	*prometheus.GaugeVec
 }
 
-func (gv *GaugeVec) Collect(ch chan<- promsileus.Metric) {
+func (gv *GaugeVec) Collect(ch chan<- prometheus.Metric) {
 	gv.MetricVec.Collect(ch)
 }
 
-func (gv *GaugeVec) CurryWith(labels promsileus.Labels) (*GaugeVec, error) {
+func (gv *GaugeVec) CurryWith(labels prometheus.Labels) (*GaugeVec, error) {
 	gv2, err := gv.GaugeVec.CurryWith(labels)
 	return &GaugeVec{gv2}, err
 
 }
 
-func (gv *GaugeVec) Delete(labels promsileus.Labels) bool {
+func (gv *GaugeVec) Delete(labels prometheus.Labels) bool {
 	return gv.GaugeVec.MetricVec.Delete(labels)
 }
 
@@ -25,15 +25,15 @@ func (gv *GaugeVec) DeleteLabelValues(lvs ...string) bool {
 	return gv.GaugeVec.MetricVec.DeleteLabelValues(lvs...)
 }
 
-func (gv *GaugeVec) DeletePartialMatch(labels promsileus.Labels) int {
+func (gv *GaugeVec) DeletePartialMatch(labels prometheus.Labels) int {
 	return gv.GaugeVec.MetricVec.DeletePartialMatch(labels)
 }
 
-func (gv *GaugeVec) Describe(ch chan<- *promsileus.Desc) {
+func (gv *GaugeVec) Describe(ch chan<- *prometheus.Desc) {
 	gv.GaugeVec.MetricVec.Describe(ch)
 }
 
-func (gv *GaugeVec) GetMetricWith(labels promsileus.Labels) (Gauge, error) {
+func (gv *GaugeVec) GetMetricWith(labels prometheus.Labels) (Gauge, error) {
 	g, err := gv.GaugeVec.GetMetricWith(labels)
 	return &gauge{g}, err
 }
@@ -43,7 +43,7 @@ func (gv *GaugeVec) GetMetricWithLabelValues(lvs ...string) (Gauge, error) {
 	return &gauge{g}, err
 }
 
-func (gv *GaugeVec) MustCurryWith(labels promsileus.Labels) *GaugeVec {
+func (gv *GaugeVec) MustCurryWith(labels prometheus.Labels) *GaugeVec {
 	return &GaugeVec{gv.GaugeVec.MustCurryWith(labels)}
 }
 
@@ -51,7 +51,7 @@ func (gv *GaugeVec) Reset() {
 	gv.GaugeVec.MetricVec.Reset()
 }
 
-func (gv *GaugeVec) With(labels promsileus.Labels) Gauge {
+func (gv *GaugeVec) With(labels prometheus.Labels) Gauge {
 	return &gauge{gv.GaugeVec.With(labels)}
 }
 

@@ -115,7 +115,7 @@ Configure separate log directories for each instance:
 --log.dir.path=/logs/sepolia
 ```
 
-For Promsileus monitoring, each instance should expose metrics on different ports.
+For Prometheus monitoring, each instance should expose metrics on different ports.
 
 ## Performance Optimization
 

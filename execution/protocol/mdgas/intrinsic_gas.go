@@ -33,14 +33,14 @@ type IntrinsicGasCalcArgs struct {
 	IsContractCreation bool
 	IsSelfTransfer     bool
 	HasValue           bool
-	IsSIP2             bool
-	IsSIP2028          bool
-	IsSIP3860          bool
-	IsSIP7623          bool
-	IsSIP7976          bool
-	IsSIP7981          bool
-	IsSIP8037          bool
-	IsSIP2780          bool
+	IsEIP2             bool
+	IsEIP2028          bool
+	IsEIP3860          bool
+	IsEIP7623          bool
+	IsEIP7976          bool
+	IsEIP7981          bool
+	IsEIP8037          bool
+	IsEIP2780          bool
 	IsAATxn            bool
 }
 
@@ -75,29 +75,29 @@ func CalcIntrinsicGas(args IntrinsicGasCalcArgs) (IntrinsicGasCalcResult, bool) 
 	dataLen := uint64(len(args.Data))
 	// Set the starting gas for the raw transaction
 	switch {
-	case args.IsSIP2780:
-		result.RegularGas = params.TxBaseSIP2780
+	case args.IsEIP2780:
+		result.RegularGas = params.TxBaseEIP2780
 		if args.IsContractCreation {
-			result.RegularGas += params.CreateAccessSIP2780
+			result.RegularGas += params.CreateAccessEIP2780
 			result.StateGas = params.StateGasNewAccount
 			if args.HasValue {
-				result.RegularGas += params.TransferLogCostSIP2780
+				result.RegularGas += params.TransferLogCostEIP2780
 			}
 		} else if !args.IsSelfTransfer {
-			result.RegularGas += params.ColdAccountAccessSIP2780
+			result.RegularGas += params.ColdAccountAccessEIP2780
 			if args.HasValue {
-				result.RegularGas += params.TransferLogCostSIP2780 + params.TxValueCostSIP2780
+				result.RegularGas += params.TransferLogCostEIP2780 + params.TxValueCostEIP2780
 			}
 		}
-	case args.IsContractCreation && args.IsSIP2:
+	case args.IsContractCreation && args.IsEIP2:
 		result.RegularGas = params.TxGasContractCreation
 	case args.IsAATxn:
 		result.RegularGas = params.TxAAGas
 	default:
 		result.RegularGas = params.TxGas
 	}
-	if args.IsSIP2780 {
-		result.FloorGasCost = params.TxBaseSIP2780
+	if args.IsEIP2780 {
+		result.FloorGasCost = params.TxBaseEIP2780
 	} else {
 		result.FloorGasCost = params.TxGas
 	}
@@ -107,8 +107,8 @@ func CalcIntrinsicGas(args IntrinsicGasCalcArgs) (IntrinsicGasCalcResult, bool) 
 		// Zero and non-zero bytes are priced differently
 		// Make sure we don't exceed uint64 for all data combinations
 		nonZeroGas := params.TxDataNonZeroGasFrontier
-		if args.IsSIP2028 {
-			nonZeroGas = params.TxDataNonZeroGasSIP2028
+		if args.IsEIP2028 {
+			nonZeroGas = params.TxDataNonZeroGasEIP2028
 		}
 
 		product, overflow := math.SafeMul(nz, nonZeroGas)
@@ -131,7 +131,7 @@ func CalcIntrinsicGas(args IntrinsicGasCalcArgs) (IntrinsicGasCalcResult, bool) 
 			return IntrinsicGasCalcResult{}, true
 		}
 
-		if args.IsContractCreation && args.IsSIP3860 {
+		if args.IsContractCreation && args.IsEIP3860 {
 			numWords := toWordSize(dataLen)
 			product, overflow = math.SafeMul(numWords, params.InitCodeWordGas)
 			if overflow {
@@ -145,9 +145,9 @@ func CalcIntrinsicGas(args IntrinsicGasCalcArgs) (IntrinsicGasCalcResult, bool) 
 	}
 	if args.AccessListLen > 0 {
 		var addressGas, storageKeyGas uint64
-		if args.IsSIP8037 {
-			addressGas = params.TxAccessListAddressGasSIP8038
-			storageKeyGas = params.TxAccessListStorageKeyGasSIP8038
+		if args.IsEIP8037 {
+			addressGas = params.TxAccessListAddressGasEIP8038
+			storageKeyGas = params.TxAccessListStorageKeyGasEIP8038
 		} else {
 			addressGas = params.TxAccessListAddressGas
 			storageKeyGas = params.TxAccessListStorageKeyGas
@@ -198,13 +198,13 @@ func CalcIntrinsicGas(args IntrinsicGasCalcArgs) (IntrinsicGasCalcResult, bool) 
 	// SIP-7981 spec requires SIP-7976 as a precondition. Selecting the rate on
 	// either flag keeps the access-list floor surcharge (charged at floor rate
 	// in RegularGas) consistent with the FloorGasCost rate.
-	if args.IsSIP7976 || args.IsSIP7981 {
-		costPerToken = params.TxTotalCostFloorPerTokenSIP7976
+	if args.IsEIP7976 || args.IsEIP7981 {
+		costPerToken = params.TxTotalCostFloorPerTokenEIP7976
 	} else {
 		costPerToken = params.TxTotalCostFloorPerToken
 	}
-	if args.IsSIP7623 && dataLen > 0 {
-		if args.IsSIP7976 {
+	if args.IsEIP7623 && dataLen > 0 {
+		if args.IsEIP7976 {
 			var overflow bool
 			calldataFloorTokens, overflow = math.SafeMul(dataLen, params.TxStandardTokensPerByte)
 			if overflow {
@@ -221,7 +221,7 @@ func CalcIntrinsicGas(args IntrinsicGasCalcArgs) (IntrinsicGasCalcResult, bool) 
 			}
 		}
 	}
-	if args.IsSIP7981 {
+	if args.IsEIP7981 {
 		accessListBytes, overflow := math.SafeMul(args.AccessListLen, params.TxAccessListAddressBytes)
 		if overflow {
 			return IntrinsicGasCalcResult{}, true
@@ -269,8 +269,8 @@ func CalcIntrinsicGas(args IntrinsicGasCalcArgs) (IntrinsicGasCalcResult, bool) 
 	}
 
 	// Add the cost of authorizations
-	if args.IsSIP8037 {
-		regularCost, overflow := math.SafeMul(args.AuthorizationsLen, params.PerAuthRegularCostSIP8038)
+	if args.IsEIP8037 {
+		regularCost, overflow := math.SafeMul(args.AuthorizationsLen, params.PerAuthRegularCostEIP8038)
 		if overflow {
 			return IntrinsicGasCalcResult{}, true
 		}

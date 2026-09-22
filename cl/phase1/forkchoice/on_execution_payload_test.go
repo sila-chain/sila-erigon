@@ -37,7 +37,7 @@ func TestValidateEnvelopeAgainstBlock_NoBid(t *testing.T) {
 	cfg := &clparams.SilaMainnetBeaconConfig
 	f := &ForkChoiceStore{beaconCfg: cfg}
 
-	payload := cltypes.NewSil1Block(clparams.GloasVersion, cfg)
+	payload := cltypes.NewEth1Block(clparams.GloasVersion, cfg)
 	payload.SlotNumber = 100 // Must match block.Slot to pass slot_number check
 	envelope := &cltypes.SignedExecutionPayloadEnvelope{
 		Message: &cltypes.ExecutionPayloadEnvelope{
@@ -69,7 +69,7 @@ func TestValidateEnvelopeAgainstBlock_SlotNumberMismatch(t *testing.T) {
 	f := &ForkChoiceStore{beaconCfg: cfg}
 
 	blockHash := common.HexToHash("0x1234")
-	payload := cltypes.NewSil1Block(clparams.GloasVersion, cfg)
+	payload := cltypes.NewEth1Block(clparams.GloasVersion, cfg)
 	payload.BlockHash = blockHash
 	payload.SlotNumber = 200 // Different from block slot
 
@@ -110,7 +110,7 @@ func TestValidateEnvelopeAgainstBlock_BuilderIndexMismatch(t *testing.T) {
 	envelope := &cltypes.SignedExecutionPayloadEnvelope{
 		Message: &cltypes.ExecutionPayloadEnvelope{
 			BuilderIndex: 1,
-			Payload: &cltypes.Sil1Block{
+			Payload: &cltypes.Eth1Block{
 				BlockHash:  blockHash,
 				SlotNumber: 100, // Match block.Slot to pass slot_number check
 			},
@@ -179,7 +179,7 @@ func TestValidateEnvelopeAgainstBlock_BlockHashMismatch(t *testing.T) {
 	envelope := &cltypes.SignedExecutionPayloadEnvelope{
 		Message: &cltypes.ExecutionPayloadEnvelope{
 			BuilderIndex: 1,
-			Payload: &cltypes.Sil1Block{
+			Payload: &cltypes.Eth1Block{
 				BlockHash:  common.HexToHash("0x1111"), // Different hash
 				SlotNumber: 100,                        // Match block.Slot
 			},
@@ -261,7 +261,7 @@ func TestValidatePayloadWithEL_NoEngine(t *testing.T) {
 	}
 
 	envelope := &cltypes.ExecutionPayloadEnvelope{
-		Payload: cltypes.NewSil1Block(clparams.GloasVersion, cfg),
+		Payload: cltypes.NewEth1Block(clparams.GloasVersion, cfg),
 	}
 
 	body := cltypes.NewBeaconBody(cfg, clparams.GloasVersion)
@@ -324,7 +324,7 @@ func TestValidatePayloadWithELDoesNotRelockForkChoiceMu(t *testing.T) {
 				executionPayloadGasLimit: executionPayloadGasLimit,
 			}
 			envelope := &cltypes.ExecutionPayloadEnvelope{
-				Payload: &cltypes.Sil1Block{BlockHash: executionBlockHash},
+				Payload: &cltypes.Eth1Block{BlockHash: executionBlockHash},
 			}
 			body := cltypes.NewBeaconBody(cfg, clparams.GloasVersion)
 			body.SignedExecutionPayloadBid = &cltypes.SignedExecutionPayloadBid{

@@ -37,7 +37,7 @@ type ExecutionHeaderData struct {
 }
 
 type ExecutionHeaderMessage struct {
-	Header             *cltypes.Sil1Header                    `json:"header"`
+	Header             *cltypes.Eth1Header                    `json:"header"`
 	BlobKzgCommitments *solid.ListSSZ[*cltypes.KZGCommitment] `json:"blob_kzg_commitments"`
 	ExecutionRequests  *cltypes.ExecutionRequests             `json:"execution_requests,omitempty"`
 	Value              string                                 `json:"value"`

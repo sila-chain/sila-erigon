@@ -1531,8 +1531,8 @@
             "type": "erigon-qa",
             "uid": "cdvi0t6pgnldse"
           },
-          "parsedQuery": "db.getCollection(\"TestResults\").aggregate([{\"$match\":{\"test\":\"tip-tracking\",\"repo\":\"erigon\",\"chain\":\"bor-sila-mainnet\",\"branch\":\"main\",\"outcome\":{\"$ne\":\"failure\"}}},{\"$project\":{\"date\":1,\"total-sync-time_%\":\"$results.measures.total-sync-time_%\",\"dir-size-increment_%\":\"$results.measures.dir-size-increment_%\"}}])\n",
-          "query": "db.getCollection(\"TestResults\").aggregate([\n    {\n        $match: {\n            test: \"tip-tracking\",\n            repo: \"erigon\",\n            chain: \"bor-sila-mainnet\",\n            branch: \"main\",\n            outcome: { $ne: \"failure\" },\n        }\n    },\n    {\n        $project: {\n            date: 1,\n            'total-sync-time_%': '$results.measures.total-sync-time_%',\n            'dir-size-increment_%': '$results.measures.dir-size-increment_%'\n        }\n    }\n])\n",
+          "parsedQuery": "db.getCollection(\"TestResults\").aggregate([{\"$match\":{\"test\":\"tip-tracking\",\"repo\":\"erigon\",\"chain\":\"bor-mainnet\",\"branch\":\"main\",\"outcome\":{\"$ne\":\"failure\"}}},{\"$project\":{\"date\":1,\"total-sync-time_%\":\"$results.measures.total-sync-time_%\",\"dir-size-increment_%\":\"$results.measures.dir-size-increment_%\"}}])\n",
+          "query": "db.getCollection(\"TestResults\").aggregate([\n    {\n        $match: {\n            test: \"tip-tracking\",\n            repo: \"erigon\",\n            chain: \"bor-mainnet\",\n            branch: \"main\",\n            outcome: { $ne: \"failure\" },\n        }\n    },\n    {\n        $project: {\n            date: 1,\n            'total-sync-time_%': '$results.measures.total-sync-time_%',\n            'dir-size-increment_%': '$results.measures.dir-size-increment_%'\n        }\n    }\n])\n",
           "queryType": "query",
           "refId": "A"
         },
@@ -1542,8 +1542,8 @@
             "uid": "cdvi0t6pgnldse"
           },
           "hide": false,
-          "parsedQuery": "db.getCollection(\"TestResults\").aggregate([{\"$match\":{\"test\":\"tip-tracking\",\"repo\":\"erigon\",\"chain\":\"bor-sila-mainnet\",\"branch\":\"main\",\"outcome\":\"failure\"}},{\"$project\":{\"date\":1,\"failure\":{\"$literal\":0}}}])\n",
-          "query": "db.getCollection(\"TestResults\").aggregate([\n    {\n        $match: {\n            test: \"tip-tracking\",\n            repo: \"erigon\",\n            chain: \"bor-sila-mainnet\",\n            branch: \"main\",\n            outcome: \"failure\",\n        }\n    },\n    {\n        $project: {\n            date: 1,\n            'failure': { $literal: 0 },\n        }\n    }\n])\n",
+          "parsedQuery": "db.getCollection(\"TestResults\").aggregate([{\"$match\":{\"test\":\"tip-tracking\",\"repo\":\"erigon\",\"chain\":\"bor-mainnet\",\"branch\":\"main\",\"outcome\":\"failure\"}},{\"$project\":{\"date\":1,\"failure\":{\"$literal\":0}}}])\n",
+          "query": "db.getCollection(\"TestResults\").aggregate([\n    {\n        $match: {\n            test: \"tip-tracking\",\n            repo: \"erigon\",\n            chain: \"bor-mainnet\",\n            branch: \"main\",\n            outcome: \"failure\",\n        }\n    },\n    {\n        $project: {\n            date: 1,\n            'failure': { $literal: 0 },\n        }\n    }\n])\n",
           "queryType": "query",
           "refId": "FAILURE"
         }

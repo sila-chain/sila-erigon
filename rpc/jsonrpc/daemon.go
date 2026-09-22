@@ -26,11 +26,26 @@ import (
 	"github.com/sila-chain/sila-erigon/node/gointerfaces/txpoolproto"
 	"github.com/sila-chain/sila-erigon/polygon/bor"
 	"github.com/sila-chain/sila-erigon/rpc"
+	"github.com/sila-chain/sila-erigon/rpc/rpccfg"
 	"github.com/sila-chain/sila-erigon/rpc/rpchelper"
 )
 
-func NewSilApiConfig(cfg *httpcfg.HttpCfg) *SilApiConfig {
-	return &SilApiConfig{
+func NewBaseApiConfig(cfg *httpcfg.HttpCfg) *rpccfg.BaseApiConfig {
+	if cfg == nil {
+		return &rpccfg.BaseApiConfig{}
+	}
+	return &rpccfg.BaseApiConfig{
+		SingleNodeMode:    cfg.WithDatadir,
+		EvmCallTimeout:    cfg.EvmCallTimeout,
+		Dirs:              cfg.Dirs,
+		BlockRangeLimit:   cfg.BlockRangeLimit,
+		GetLogsMaxResults: cfg.GetLogsMaxResults,
+		LogQueryLimit:     cfg.LogQueryLimit,
+	}
+}
+
+func NewEthApiConfig(cfg *httpcfg.HttpCfg) *rpccfg.SilApiConfig {
+	return &rpccfg.SilApiConfig{
 		GasCap:                      cfg.Gascap,
 		FeeCap:                      cfg.Feecap,
 		ReturnDataLimit:             cfg.ReturnDataLimit,
@@ -49,8 +64,8 @@ func APIList(db kv.TemporalRoDB, sil rpchelper.ApiBackend, txPool txpoolproto.Tx
 	logger log.Logger, bridgeReader bridgeReader, spanProducersReader spanProducersReader,
 	testingEntry *rpc.API,
 ) (list []rpc.API) {
-	base := NewBaseApi(filters, stateCache, blockReader, cfg.WithDatadir, cfg.SavmCallTimeout, engine, cfg.Dirs, bridgeReader, cfg.BlockRangeLimit, cfg.GetLogsMaxResults, cfg.LogQueryLimit)
-	silImpl := NewSilAPI(base, db, sil, txPool, mining, NewSilApiConfig(cfg), logger)
+	base := NewBaseApi(filters, stateCache, blockReader, engine, bridgeReader, NewBaseApiConfig(cfg))
+	silImpl := NewEthAPI(base, db, sil, txPool, mining, NewEthApiConfig(cfg), logger)
 	erigonImpl := NewErigonAPI(base, db, sil)
 	txpoolImpl := NewTxPoolAPI(base, db, txPool)
 	netImpl := NewNetAPIImpl(sil)

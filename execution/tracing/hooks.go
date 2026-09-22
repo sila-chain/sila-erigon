@@ -52,7 +52,7 @@ type IntraBlockState interface {
 	GetRefund() uint64
 }
 
-// VMContext provides the context for the SAVM execution.
+// VMContext provides the context for the EVM execution.
 type VMContext struct {
 	Coinbase    accounts.Address
 	BlockNumber uint64
@@ -129,7 +129,7 @@ type (
 	// this hook is invoked when the SIP-4788 system call is about to be executed to set the
 	// beacon block root.
 	//
-	// After this hook, the SAVM call tracing will happened as usual so you will receive a `OnEnter/OnExit`
+	// After this hook, the EVM call tracing will happened as usual so you will receive a `OnEnter/OnExit`
 	// as well as state hooks between this hook and the `OnSystemCallEndHook`.
 	//
 	// Note that system call happens outside normal transaction execution, so the `OnTxStart/OnTxEnd` hooks
@@ -213,9 +213,9 @@ const (
 	BalanceIncreaseRewardMineUncle BalanceChangeReason = 1
 	// BalanceIncreaseRewardMineBlock is a reward for mining a block.
 	BalanceIncreaseRewardMineBlock BalanceChangeReason = 2
-	// BalanceIncreaseWithdrawal is siler withdrawn from the beacon chain.
+	// BalanceIncreaseWithdrawal is sila withdrawn from the beacon chain.
 	BalanceIncreaseWithdrawal BalanceChangeReason = 3
-	// BalanceIncreaseGenesisBalance is siler allocated at the genesis block.
+	// BalanceIncreaseGenesisBalance is sila allocated at the genesis block.
 	BalanceIncreaseGenesisBalance BalanceChangeReason = 4
 
 	// Transaction fees
@@ -224,16 +224,16 @@ const (
 	// BalanceDecreaseGasBuy is spent to purchase gas for execution a transaction.
 	// Part of this gas will be burnt as per SIP-1559 rules.
 	BalanceDecreaseGasBuy BalanceChangeReason = 6
-	// BalanceIncreaseGasReturn is siler returned for unused gas at the end of execution.
+	// BalanceIncreaseGasReturn is sila returned for unused gas at the end of execution.
 	BalanceIncreaseGasReturn BalanceChangeReason = 7
 
 	// DAO fork
-	// BalanceIncreaseDaoContract is siler sent to the DAO refund contract.
+	// BalanceIncreaseDaoContract is sila sent to the DAO refund contract.
 	BalanceIncreaseDaoContract BalanceChangeReason = 8
-	// BalanceDecreaseDaoAccount is siler taken from a DAO account to be moved to the refund contract.
+	// BalanceDecreaseDaoAccount is sila taken from a DAO account to be moved to the refund contract.
 	BalanceDecreaseDaoAccount BalanceChangeReason = 9
 
-	// BalanceChangeTransfer is siler transferred via a call.
+	// BalanceChangeTransfer is sila transferred via a call.
 	// it is a decrease for the sender and an increase for the recipient.
 	BalanceChangeTransfer BalanceChangeReason = 10
 	// BalanceChangeTouchAccount is a transfer of zero value. It is only there to
@@ -244,7 +244,7 @@ const (
 	BalanceIncreaseSelfdestruct BalanceChangeReason = 12
 	// BalanceDecreaseSelfdestruct is deducted from a contract due to self-destruct.
 	BalanceDecreaseSelfdestruct BalanceChangeReason = 13
-	// BalanceDecreaseSelfdestructBurn is siler that is sent to an already self-destructed
+	// BalanceDecreaseSelfdestructBurn is sila that is sent to an already self-destructed
 	// account within the same txn (captured at end of tx).
 	// Note it doesn't account for a self-destruct which appoints itself as recipient.
 	BalanceDecreaseSelfdestructBurn BalanceChangeReason = 14
@@ -300,7 +300,7 @@ const (
 	GasChangeCallContractCreation2 GasChangeReason = 9
 	// GasChangeCallCodeStorage is the amount of gas that will be charged for code storage.
 	GasChangeCallCodeStorage GasChangeReason = 10
-	// GasChangeCallOpCode is the amount of gas that will be charged for an opcode executed by the SAVM, exact opcode that was
+	// GasChangeCallOpCode is the amount of gas that will be charged for an opcode executed by the EVM, exact opcode that was
 	// performed can be check by `OnOpcode` handling.
 	GasChangeCallOpCode GasChangeReason = 11
 	// GasChangeCallPrecompiledContract is the amount of gas that will be charged for a precompiled contract execution.
@@ -345,7 +345,7 @@ const (
 	NonceChangeRevert NonceChangeReason = 6
 
 	// NonceChangeSelfdestruct is emitted when the nonce is reset to zero due to a self-destruct.
-	// Spelling (lowsrcase "d") matches geth; CodeChangeSelfDestruct uses capital "D" — same
+	// Spelling (lowercase "d") matches geth; CodeChangeSelfDestruct uses capital "D" — same
 	// inconsistency carried for parity.
 	NonceChangeSelfdestruct NonceChangeReason = 7
 )

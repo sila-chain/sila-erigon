@@ -91,7 +91,7 @@ backend.chainDB.OnFilesChange(...)     // callback registration
 
 Target (component):
 ```go
-dlProvider := downloadsrcomp.New(config)
+dlProvider := downloadercomp.New(config)
 dlProvider.Initialize(ctx)
 domain.Register(dlProvider)
 // Events handle the rest — no manual callback wiring

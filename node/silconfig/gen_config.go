@@ -9,14 +9,14 @@ import (
 	"github.com/sila-chain/sila-erigon/cl/clparams"
 	"github.com/sila-chain/sila-erigon/common"
 	"github.com/sila-chain/sila-erigon/db/datadir"
-	"github.com/sila-chain/sila-erigon/db/downloader/downloadsrcfg"
+	"github.com/sila-chain/sila-erigon/db/downloader/downloadercfg"
 	"github.com/sila-chain/sila-erigon/db/kv/prune"
-	"github.com/sila-chain/sila-erigon/execution/builder/buildsrcfg"
+	"github.com/sila-chain/sila-erigon/execution/builder/buildercfg"
 	"github.com/sila-chain/sila-erigon/execution/chain"
 	"github.com/sila-chain/sila-erigon/execution/protocol/rules/silash/silashcfg"
 	"github.com/sila-chain/sila-erigon/execution/types"
 	"github.com/sila-chain/sila-erigon/rpc/gasprice/gaspricecfg"
-	"github.com/sila-chain/sila-erigon/txnprovider/shutter/shuttsrcfg"
+	"github.com/sila-chain/sila-erigon/txnprovider/shutter/shuttercfg"
 	"github.com/sila-chain/sila-erigon/txnprovider/txpool/txpoolcfg"
 )
 
@@ -30,16 +30,16 @@ func (c Config) MarshalTOML() (interface{}, error) {
 		BatchSize                           datasize.ByteSize
 		BadBlockHash                        common.Hash
 		Snapshot                            BlocksFreezing
-		Downloader                          *downloadsrcfg.Cfg
+		Downloader                          *downloadercfg.Cfg
 		CaplinConfig                        clparams.CaplinConfig
 		Dirs                                datadir.Dirs
 		ExternalSnapshotDownloaderAddr      string
 		Whitelist                           map[uint64]common.Hash `toml:"-"`
-		Builder                             buildsrcfg.BuilderConfig
-		Silash                              silashcfg.Config
+		Builder                             buildercfg.BuilderConfig
+		Ethash                              silashcfg.Config
 		Aura                                chain.AuRaConfig
 		TxPool                              txpoolcfg.Config
-		Shutter                             shuttsrcfg.Config
+		Shutter                             shuttercfg.Config
 		GPO                                 gaspricecfg.Config
 		RPCGasCap                           uint64  `toml:",omitempty"`
 		RPCTxFeeCap                         float64 `toml:",omitempty"`
@@ -47,10 +47,10 @@ func (c Config) MarshalTOML() (interface{}, error) {
 		ExperimentalBAL                     bool
 		HeimdallURL                         string
 		WithoutHeimdall                     bool
-		Silstats                            string
+		Ethstats                            string
 		InternalCL                          bool
-		OverrideSilaOsakaTime                   *uint64 `toml:",omitempty"`
-		OverrideSilaAmsterdamTime               *uint64 `toml:",omitempty"`
+		OverrideOsakaTime                   *uint64 `toml:",omitempty"`
+		OverrideAmsterdamTime               *uint64 `toml:",omitempty"`
 		KeepStoredChainConfig               bool
 		PolygonPosSingleSlotFinality        bool
 		PolygonPosSingleSlotFinalityBlockAt uint64
@@ -77,7 +77,7 @@ func (c Config) MarshalTOML() (interface{}, error) {
 	enc.ExternalSnapshotDownloaderAddr = c.ExternalSnapshotDownloaderAddr
 	enc.Whitelist = c.Whitelist
 	enc.Builder = c.Builder
-	enc.Silash = c.Silash
+	enc.Ethash = c.Ethash
 	enc.Aura = c.Aura
 	enc.TxPool = c.TxPool
 	enc.Shutter = c.Shutter
@@ -88,10 +88,10 @@ func (c Config) MarshalTOML() (interface{}, error) {
 	enc.ExperimentalBAL = c.ExperimentalBAL
 	enc.HeimdallURL = c.HeimdallURL
 	enc.WithoutHeimdall = c.WithoutHeimdall
-	enc.Silstats = c.Silstats
+	enc.Ethstats = c.Ethstats
 	enc.InternalCL = c.InternalCL
-	enc.OverrideSilaOsakaTime = c.OverrideSilaOsakaTime
-	enc.OverrideSilaAmsterdamTime = c.OverrideSilaAmsterdamTime
+	enc.OverrideOsakaTime = c.OverrideOsakaTime
+	enc.OverrideAmsterdamTime = c.OverrideAmsterdamTime
 	enc.KeepStoredChainConfig = c.KeepStoredChainConfig
 	enc.PolygonPosSingleSlotFinality = c.PolygonPosSingleSlotFinality
 	enc.PolygonPosSingleSlotFinalityBlockAt = c.PolygonPosSingleSlotFinalityBlockAt
@@ -116,16 +116,16 @@ func (c *Config) UnmarshalTOML(unmarshal func(interface{}) error) error {
 		BatchSize                           *datasize.ByteSize
 		BadBlockHash                        *common.Hash
 		Snapshot                            *BlocksFreezing
-		Downloader                          *downloadsrcfg.Cfg
+		Downloader                          *downloadercfg.Cfg
 		CaplinConfig                        *clparams.CaplinConfig
 		Dirs                                *datadir.Dirs
 		ExternalSnapshotDownloaderAddr      *string
 		Whitelist                           map[uint64]common.Hash `toml:"-"`
-		Builder                             *buildsrcfg.BuilderConfig
-		Silash                              *silashcfg.Config
+		Builder                             *buildercfg.BuilderConfig
+		Ethash                              *silashcfg.Config
 		Aura                                *chain.AuRaConfig
 		TxPool                              *txpoolcfg.Config
-		Shutter                             *shuttsrcfg.Config
+		Shutter                             *shuttercfg.Config
 		GPO                                 *gaspricecfg.Config
 		RPCGasCap                           *uint64  `toml:",omitempty"`
 		RPCTxFeeCap                         *float64 `toml:",omitempty"`
@@ -133,10 +133,10 @@ func (c *Config) UnmarshalTOML(unmarshal func(interface{}) error) error {
 		ExperimentalBAL                     *bool
 		HeimdallURL                         *string
 		WithoutHeimdall                     *bool
-		Silstats                            *string
+		Ethstats                            *string
 		InternalCL                          *bool
-		OverrideSilaOsakaTime                   *uint64 `toml:",omitempty"`
-		OverrideSilaAmsterdamTime               *uint64 `toml:",omitempty"`
+		OverrideOsakaTime                   *uint64 `toml:",omitempty"`
+		OverrideAmsterdamTime               *uint64 `toml:",omitempty"`
 		KeepStoredChainConfig               *bool
 		PolygonPosSingleSlotFinality        *bool
 		PolygonPosSingleSlotFinalityBlockAt *uint64
@@ -192,8 +192,8 @@ func (c *Config) UnmarshalTOML(unmarshal func(interface{}) error) error {
 	if dec.Builder != nil {
 		c.Builder = *dec.Builder
 	}
-	if dec.Silash != nil {
-		c.Silash = *dec.Silash
+	if dec.Ethash != nil {
+		c.Ethash = *dec.Ethash
 	}
 	if dec.Aura != nil {
 		c.Aura = *dec.Aura
@@ -225,17 +225,17 @@ func (c *Config) UnmarshalTOML(unmarshal func(interface{}) error) error {
 	if dec.WithoutHeimdall != nil {
 		c.WithoutHeimdall = *dec.WithoutHeimdall
 	}
-	if dec.Silstats != nil {
-		c.Silstats = *dec.Silstats
+	if dec.Ethstats != nil {
+		c.Ethstats = *dec.Ethstats
 	}
 	if dec.InternalCL != nil {
 		c.InternalCL = *dec.InternalCL
 	}
-	if dec.OverrideSilaOsakaTime != nil {
-		c.OverrideSilaOsakaTime = dec.OverrideSilaOsakaTime
+	if dec.OverrideOsakaTime != nil {
+		c.OverrideOsakaTime = dec.OverrideOsakaTime
 	}
-	if dec.OverrideSilaAmsterdamTime != nil {
-		c.OverrideSilaAmsterdamTime = dec.OverrideSilaAmsterdamTime
+	if dec.OverrideAmsterdamTime != nil {
+		c.OverrideAmsterdamTime = dec.OverrideAmsterdamTime
 	}
 	if dec.KeepStoredChainConfig != nil {
 		c.KeepStoredChainConfig = *dec.KeepStoredChainConfig

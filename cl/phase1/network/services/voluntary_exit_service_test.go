@@ -41,7 +41,7 @@ type voluntaryExitTestSuite struct {
 	operationsPool       *pool.OperationsPool
 	emitters             *beaconevents.EventEmitter
 	syncedData           synced_data.SyncedData
-	silClock             *sil_clock.MockSilaClock
+	silClock             *sil_clock.MockEthereumClock
 	beaconCfg            *clparams.BeaconChainConfig
 	voluntaryExitService VoluntaryExitService
 
@@ -49,6 +49,7 @@ type voluntaryExitTestSuite struct {
 }
 
 func (t *voluntaryExitTestSuite) SetupTest() {
+	saveSignatureGlobals(t.T())
 	computeSigningRoot = func(_ ssz.HashableSSZ, domain []byte) ([32]byte, error) {
 		return [32]byte{}, nil
 	}
@@ -60,7 +61,7 @@ func (t *voluntaryExitTestSuite) SetupTest() {
 	_, st, _ := tests.GetBellatrixRandom()
 	t.syncedData = synced_data.NewSyncedDataManager(&clparams.SilaMainnetBeaconConfig, true)
 	t.syncedData.OnHeadState(st)
-	t.silClock = sil_clock.NewMockSilaClock(t.gomockCtrl)
+	t.silClock = sil_clock.NewMockEthereumClock(t.gomockCtrl)
 	t.beaconCfg = &clparams.BeaconChainConfig{}
 	batchSignatureVerifier := NewBatchSignatureVerifier(context.TODO(), nil)
 	batchSignatureVerifier.Start()

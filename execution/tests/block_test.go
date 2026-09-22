@@ -54,12 +54,12 @@ func TestLegacyBlockchain(t *testing.T) {
 	})
 }
 
-// TestLegacySilaCancunBlockchain runs the LegacyTests/SilaCancun hand-written
+// TestLegacyCancunBlockchain runs the LegacyTests/SilaCancun hand-written
 // BlockchainTests (ValidBlocks/InvalidBlocks) through the block executor — the
 // only path that surfaces parallel-exec consensus bugs (e.g. a coinbase tip not
-// burned on a same-tx SELFDESTRUCT), which TestLegacySilaCancunState's native
+// burned on a same-tx SELFDESTRUCT), which TestLegacyCancunState's native
 // single-transaction path cannot.
-func TestLegacySilaCancunBlockchain(t *testing.T) {
+func TestLegacyCancunBlockchain(t *testing.T) {
 	if testing.Short() {
 		t.Skip()
 	}
@@ -76,7 +76,7 @@ func TestLegacySilaCancunBlockchain(t *testing.T) {
 	dir := filepath.Join(legacyDir, "LegacyTests", "SilaCancun", "BlockchainTests")
 	bt.SkipLoad(`.*\.meta/.*`)
 
-	// GeneralStateTests run natively via TestLegacySilaCancunState; re-running all of
+	// GeneralStateTests run natively via TestLegacyCancunState; re-running all of
 	// them through the per-test block executor here is prohibitively slow.
 	bt.SkipLoad(`GeneralStateTests`)
 	// PoW total-difficulty reorg / multi-chain / fork-transition families: the

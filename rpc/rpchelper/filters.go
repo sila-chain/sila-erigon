@@ -27,7 +27,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/promsileus/client_golang/promsileus"
+	"github.com/prometheus/client_golang/prometheus"
 
 	"google.golang.org/grpc"
 
@@ -141,11 +141,11 @@ func New(ctx context.Context, config FiltersConfig, silBackend ApiBackend, txPoo
 		if silBackend == nil {
 			return
 		}
-		activeSubscriptionsLogsClientGauge.With(promsileus.Labels{clientLabelName: "silBackend_Events"}).Inc()
+		activeSubscriptionsLogsClientGauge.With(prometheus.Labels{clientLabelName: "silBackend_Events"}).Inc()
 		for {
 			select {
 			case <-ctx.Done():
-				activeSubscriptionsLogsClientGauge.With(promsileus.Labels{clientLabelName: "silBackend_Events"}).Dec()
+				activeSubscriptionsLogsClientGauge.With(prometheus.Labels{clientLabelName: "silBackend_Events"}).Dec()
 				return
 			default:
 			}
@@ -153,7 +153,7 @@ func New(ctx context.Context, config FiltersConfig, silBackend ApiBackend, txPoo
 			if err := silBackend.Subscribe(ctx, ff.OnNewEvent); err != nil {
 				select {
 				case <-ctx.Done():
-					activeSubscriptionsLogsClientGauge.With(promsileus.Labels{clientLabelName: "silBackend_Events"}).Dec()
+					activeSubscriptionsLogsClientGauge.With(prometheus.Labels{clientLabelName: "silBackend_Events"}).Dec()
 					return
 				default:
 				}
@@ -170,18 +170,18 @@ func New(ctx context.Context, config FiltersConfig, silBackend ApiBackend, txPoo
 		if silBackend == nil {
 			return
 		}
-		activeSubscriptionsLogsClientGauge.With(promsileus.Labels{clientLabelName: "silBackend_Logs"}).Inc()
+		activeSubscriptionsLogsClientGauge.With(prometheus.Labels{clientLabelName: "silBackend_Logs"}).Inc()
 		for {
 			select {
 			case <-ctx.Done():
-				activeSubscriptionsLogsClientGauge.With(promsileus.Labels{clientLabelName: "silBackend_Logs"}).Dec()
+				activeSubscriptionsLogsClientGauge.With(prometheus.Labels{clientLabelName: "silBackend_Logs"}).Dec()
 				return
 			default:
 			}
 			if err := silBackend.SubscribeLogs(ctx, ff.OnNewLogs, &ff.logsRequestor); err != nil {
 				select {
 				case <-ctx.Done():
-					activeSubscriptionsLogsClientGauge.With(promsileus.Labels{clientLabelName: "silBackend_Logs"}).Dec()
+					activeSubscriptionsLogsClientGauge.With(prometheus.Labels{clientLabelName: "silBackend_Logs"}).Dec()
 					return
 				default:
 				}
@@ -198,11 +198,11 @@ func New(ctx context.Context, config FiltersConfig, silBackend ApiBackend, txPoo
 		if silBackend == nil {
 			return
 		}
-		activeSubscriptionsLogsClientGauge.With(promsileus.Labels{clientLabelName: "silBackend_Receipts"}).Inc()
+		activeSubscriptionsLogsClientGauge.With(prometheus.Labels{clientLabelName: "silBackend_Receipts"}).Inc()
 		for {
 			select {
 			case <-ctx.Done():
-				activeSubscriptionsLogsClientGauge.With(promsileus.Labels{clientLabelName: "silBackend_Receipts"}).Dec()
+				activeSubscriptionsLogsClientGauge.With(prometheus.Labels{clientLabelName: "silBackend_Receipts"}).Dec()
 				return
 			default:
 			}
@@ -218,7 +218,7 @@ func New(ctx context.Context, config FiltersConfig, silBackend ApiBackend, txPoo
 			}); err != nil {
 				select {
 				case <-ctx.Done():
-					activeSubscriptionsLogsClientGauge.With(promsileus.Labels{clientLabelName: "silBackend_Receipts"}).Dec()
+					activeSubscriptionsLogsClientGauge.With(prometheus.Labels{clientLabelName: "silBackend_Receipts"}).Dec()
 					return
 				default:
 				}
@@ -233,18 +233,18 @@ func New(ctx context.Context, config FiltersConfig, silBackend ApiBackend, txPoo
 
 	if txPool != nil {
 		go func() {
-			activeSubscriptionsLogsClientGauge.With(promsileus.Labels{clientLabelName: "txPool_PendingTxs"}).Inc()
+			activeSubscriptionsLogsClientGauge.With(prometheus.Labels{clientLabelName: "txPool_PendingTxs"}).Inc()
 			for {
 				select {
 				case <-ctx.Done():
-					activeSubscriptionsLogsClientGauge.With(promsileus.Labels{clientLabelName: "txPool_PendingTxs"}).Dec()
+					activeSubscriptionsLogsClientGauge.With(prometheus.Labels{clientLabelName: "txPool_PendingTxs"}).Dec()
 					return
 				default:
 				}
 				if err := ff.subscribeToPendingTransactions(ctx, txPool); err != nil {
 					select {
 					case <-ctx.Done():
-						activeSubscriptionsLogsClientGauge.With(promsileus.Labels{clientLabelName: "txPool_PendingTxs"}).Dec()
+						activeSubscriptionsLogsClientGauge.With(prometheus.Labels{clientLabelName: "txPool_PendingTxs"}).Dec()
 						return
 					default:
 					}
@@ -259,18 +259,18 @@ func New(ctx context.Context, config FiltersConfig, silBackend ApiBackend, txPoo
 
 		if !reflect.ValueOf(mining).IsNil() { //https://groups.google.com/g/golang-nuts/c/wnH302gBa4I
 			go func() {
-				activeSubscriptionsLogsClientGauge.With(promsileus.Labels{clientLabelName: "txPool_PendingBlock"}).Inc()
+				activeSubscriptionsLogsClientGauge.With(prometheus.Labels{clientLabelName: "txPool_PendingBlock"}).Inc()
 				for {
 					select {
 					case <-ctx.Done():
-						activeSubscriptionsLogsClientGauge.With(promsileus.Labels{clientLabelName: "txPool_PendingBlock"}).Dec()
+						activeSubscriptionsLogsClientGauge.With(prometheus.Labels{clientLabelName: "txPool_PendingBlock"}).Dec()
 						return
 					default:
 					}
 					if err := ff.subscribeToPendingBlocks(ctx, mining); err != nil {
 						select {
 						case <-ctx.Done():
-							activeSubscriptionsLogsClientGauge.With(promsileus.Labels{clientLabelName: "txPool_PendingBlock"}).Dec()
+							activeSubscriptionsLogsClientGauge.With(prometheus.Labels{clientLabelName: "txPool_PendingBlock"}).Dec()
 							return
 						default:
 						}
@@ -283,18 +283,18 @@ func New(ctx context.Context, config FiltersConfig, silBackend ApiBackend, txPoo
 				}
 			}()
 			go func() {
-				activeSubscriptionsLogsClientGauge.With(promsileus.Labels{clientLabelName: "txPool_PendingLogs"}).Inc()
+				activeSubscriptionsLogsClientGauge.With(prometheus.Labels{clientLabelName: "txPool_PendingLogs"}).Inc()
 				for {
 					select {
 					case <-ctx.Done():
-						activeSubscriptionsLogsClientGauge.With(promsileus.Labels{clientLabelName: "txPool_PendingLogs"}).Dec()
+						activeSubscriptionsLogsClientGauge.With(prometheus.Labels{clientLabelName: "txPool_PendingLogs"}).Dec()
 						return
 					default:
 					}
 					if err := ff.subscribeToPendingLogs(ctx, mining); err != nil {
 						select {
 						case <-ctx.Done():
-							activeSubscriptionsLogsClientGauge.With(promsileus.Labels{clientLabelName: "txPool_PendingLogs"}).Dec()
+							activeSubscriptionsLogsClientGauge.With(prometheus.Labels{clientLabelName: "txPool_PendingLogs"}).Dec()
 							return
 						default:
 						}
@@ -467,6 +467,7 @@ func (ff *Filters) HandlePendingBlock(reply *txpoolproto.OnPendingBlockReply) {
 	}
 	if err := rlp.DecodeBytes(reply.RplBlock, b); err != nil {
 		ff.logger.Warn("OnNewPendingBlock rpc filters, unprocessable payload", "err", err)
+		return
 	}
 
 	ff.mu.Lock()
@@ -909,10 +910,27 @@ func (ff *Filters) onNewHeader(event *remoteproto.SubscribeReply) error {
 		return fmt.Errorf("unprocessable payload: %w", err)
 	}
 
+	ff.invalidateStalePendingBlock(&header)
+
 	return ff.headsSubs.Range(func(k HeadsSubID, v Sub[*types.Header]) error {
 		v.Send(&header)
 		return nil
 	})
+}
+
+// invalidateStalePendingBlock drops the cached pending block once the chain
+// moves on without it: a header at or above its height, or a competing block
+// replacing its parent. A stale pending block would otherwise pin "pending"
+// reads to an outdated height until this node builds a payload again.
+func (ff *Filters) invalidateStalePendingBlock(header *types.Header) {
+	ff.mu.Lock()
+	defer ff.mu.Unlock()
+	if ff.pendingBlock == nil {
+		return
+	}
+	if header.Number.Uint64()+1 >= ff.pendingBlock.NumberU64() && header.Hash() != ff.pendingBlock.ParentHash() {
+		ff.pendingBlock = nil
+	}
 }
 
 // OnReceipts handles a new receipt event from the remote and processes it.

@@ -15,14 +15,14 @@ import (
 	"github.com/sila-chain/sila-erigon/execution/types"
 	"github.com/sila-chain/sila-erigon/rpc/contracts"
 	"github.com/sila-chain/sila-erigon/rpc/jsonrpc"
-	"github.com/sila-chain/sila-erigon/txnprovider/shutter/shuttsrcfg"
+	"github.com/sila-chain/sila-erigon/txnprovider/shutter/shuttercfg"
 )
 
 func TestEncryptedTxnsPoolReturnsCorrectTxnWithAReplaySequence(t *testing.T) {
 	t.Parallel()
 	// had this sequence of additions happen on chiado and caused an incorrect result
 	logger := testlog.Logger(t, log.LvlTrace)
-	p := NewEncryptedTxnsPool(logger, shuttsrcfg.Config{MaxPooledEncryptedTxns: 10_000}, nil, nil)
+	p := NewEncryptedTxnsPool(logger, shuttercfg.Config{MaxPooledEncryptedTxns: 10_000}, nil, nil)
 	p.addSubmission(EncryptedTxnSubmission{
 		EonIndex: 4,
 		TxnIndex: 38_273,
@@ -57,7 +57,7 @@ func TestEncryptedTxnsPoolReturnsCorrectTxnWithAReplaySequence(t *testing.T) {
 }
 
 func newTestEncryptedTxnsPool(t *testing.T, backend *contracts.MockBackend) *EncryptedTxnsPool {
-	config := shuttsrcfg.Config{
+	config := shuttercfg.Config{
 		SequencerContractAddress: "0x0000000000000000000000000000000000000bad",
 		MaxPooledEncryptedTxns:   1000,
 	}

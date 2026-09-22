@@ -363,14 +363,14 @@ func (b *BlobHistoryDownloader) processBatch(batch []*cltypes.SignedBeaconBlock)
 		}
 	}
 	if len(denebBlocks) > 0 {
-		b.recoverSilaDenebBlobs(denebBlocks)
+		b.recoverDenebBlobs(denebBlocks)
 	}
 	if len(fuluBlocks) > 0 {
-		b.recoverSilaFuluColumns(fuluBlocks)
+		b.recoverFuluColumns(fuluBlocks)
 	}
 }
 
-func (b *BlobHistoryDownloader) recoverSilaDenebBlobs(blocks []*cltypes.SignedBeaconBlock) {
+func (b *BlobHistoryDownloader) recoverDenebBlobs(blocks []*cltypes.SignedBeaconBlock) {
 	req, err := BlobsIdentifiersFromBlocks(blocks, b.beaconCfg)
 	if err != nil {
 		b.logger.Debug("[BlobHistoryDownloader] Error generating blob identifiers", "err", err)
@@ -401,9 +401,9 @@ func (b *BlobHistoryDownloader) recoverSilaDenebBlobs(blocks []*cltypes.SignedBe
 	}
 }
 
-// recoverSilaFuluColumns recovers blobs from SilaPeerDAS columns, bounding each attempt so
+// recoverFuluColumns recovers blobs from SilaPeerDAS columns, bounding each attempt so
 // columns no peer still serves can't block the backfill indefinitely.
-func (b *BlobHistoryDownloader) recoverSilaFuluColumns(blocks []*cltypes.SignedBeaconBlock) {
+func (b *BlobHistoryDownloader) recoverFuluColumns(blocks []*cltypes.SignedBeaconBlock) {
 	peerDas := b.peerDasGetter.GetPeerDas()
 	for _, block := range blocks {
 		// [Modified in Gloas:SIP7732] Use ColumnSyncableSignedBlock interface

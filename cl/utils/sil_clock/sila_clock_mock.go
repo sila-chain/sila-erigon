@@ -18,32 +18,32 @@ import (
 	gomock "go.uber.org/mock/gomock"
 )
 
-// MockSilaClock is a mock of SilaClock interface.
-type MockSilaClock struct {
+// MockEthereumClock is a mock of SilaClock interface.
+type MockEthereumClock struct {
 	ctrl     *gomock.Controller
-	recorder *MockSilaClockMockRecorder
+	recorder *MockEthereumClockMockRecorder
 	isgomock struct{}
 }
 
-// MockSilaClockMockRecorder is the mock recorder for MockSilaClock.
-type MockSilaClockMockRecorder struct {
-	mock *MockSilaClock
+// MockEthereumClockMockRecorder is the mock recorder for MockEthereumClock.
+type MockEthereumClockMockRecorder struct {
+	mock *MockEthereumClock
 }
 
-// NewMockSilaClock creates a new mock instance.
-func NewMockSilaClock(ctrl *gomock.Controller) *MockSilaClock {
-	mock := &MockSilaClock{ctrl: ctrl}
-	mock.recorder = &MockSilaClockMockRecorder{mock}
+// NewMockEthereumClock creates a new mock instance.
+func NewMockEthereumClock(ctrl *gomock.Controller) *MockEthereumClock {
+	mock := &MockEthereumClock{ctrl: ctrl}
+	mock.recorder = &MockEthereumClockMockRecorder{mock}
 	return mock
 }
 
 // EXPECT returns an object that allows the caller to indicate expected use.
-func (m *MockSilaClock) EXPECT() *MockSilaClockMockRecorder {
+func (m *MockEthereumClock) EXPECT() *MockEthereumClockMockRecorder {
 	return m.recorder
 }
 
 // ComputeForkDigest mocks base method.
-func (m *MockSilaClock) ComputeForkDigest(epoch uint64) (common.Bytes4, error) {
+func (m *MockEthereumClock) ComputeForkDigest(epoch uint64) (common.Bytes4, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "ComputeForkDigest", epoch)
 	ret0, _ := ret[0].(common.Bytes4)
@@ -52,37 +52,37 @@ func (m *MockSilaClock) ComputeForkDigest(epoch uint64) (common.Bytes4, error) {
 }
 
 // ComputeForkDigest indicates an expected call of ComputeForkDigest.
-func (mr *MockSilaClockMockRecorder) ComputeForkDigest(epoch any) *MockSilaClockComputeForkDigestCall {
+func (mr *MockEthereumClockMockRecorder) ComputeForkDigest(epoch any) *MockEthereumClockComputeForkDigestCall {
 	mr.mock.ctrl.T.Helper()
-	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ComputeForkDigest", reflect.TypeOf((*MockSilaClock)(nil).ComputeForkDigest), epoch)
-	return &MockSilaClockComputeForkDigestCall{Call: call}
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ComputeForkDigest", reflect.TypeOf((*MockEthereumClock)(nil).ComputeForkDigest), epoch)
+	return &MockEthereumClockComputeForkDigestCall{Call: call}
 }
 
-// MockSilaClockComputeForkDigestCall wrap *gomock.Call
-type MockSilaClockComputeForkDigestCall struct {
+// MockEthereumClockComputeForkDigestCall wrap *gomock.Call
+type MockEthereumClockComputeForkDigestCall struct {
 	*gomock.Call
 }
 
 // Return rewrite *gomock.Call.Return
-func (c *MockSilaClockComputeForkDigestCall) Return(digest common.Bytes4, err error) *MockSilaClockComputeForkDigestCall {
+func (c *MockEthereumClockComputeForkDigestCall) Return(digest common.Bytes4, err error) *MockEthereumClockComputeForkDigestCall {
 	c.Call = c.Call.Return(digest, err)
 	return c
 }
 
 // Do rewrite *gomock.Call.Do
-func (c *MockSilaClockComputeForkDigestCall) Do(f func(uint64) (common.Bytes4, error)) *MockSilaClockComputeForkDigestCall {
+func (c *MockEthereumClockComputeForkDigestCall) Do(f func(uint64) (common.Bytes4, error)) *MockEthereumClockComputeForkDigestCall {
 	c.Call = c.Call.Do(f)
 	return c
 }
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
-func (c *MockSilaClockComputeForkDigestCall) DoAndReturn(f func(uint64) (common.Bytes4, error)) *MockSilaClockComputeForkDigestCall {
+func (c *MockEthereumClockComputeForkDigestCall) DoAndReturn(f func(uint64) (common.Bytes4, error)) *MockEthereumClockComputeForkDigestCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
 
 // CurrentForkDigest mocks base method.
-func (m *MockSilaClock) CurrentForkDigest() (common.Bytes4, error) {
+func (m *MockEthereumClock) CurrentForkDigest() (common.Bytes4, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "CurrentForkDigest")
 	ret0, _ := ret[0].(common.Bytes4)
@@ -91,37 +91,37 @@ func (m *MockSilaClock) CurrentForkDigest() (common.Bytes4, error) {
 }
 
 // CurrentForkDigest indicates an expected call of CurrentForkDigest.
-func (mr *MockSilaClockMockRecorder) CurrentForkDigest() *MockSilaClockCurrentForkDigestCall {
+func (mr *MockEthereumClockMockRecorder) CurrentForkDigest() *MockEthereumClockCurrentForkDigestCall {
 	mr.mock.ctrl.T.Helper()
-	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CurrentForkDigest", reflect.TypeOf((*MockSilaClock)(nil).CurrentForkDigest))
-	return &MockSilaClockCurrentForkDigestCall{Call: call}
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CurrentForkDigest", reflect.TypeOf((*MockEthereumClock)(nil).CurrentForkDigest))
+	return &MockEthereumClockCurrentForkDigestCall{Call: call}
 }
 
-// MockSilaClockCurrentForkDigestCall wrap *gomock.Call
-type MockSilaClockCurrentForkDigestCall struct {
+// MockEthereumClockCurrentForkDigestCall wrap *gomock.Call
+type MockEthereumClockCurrentForkDigestCall struct {
 	*gomock.Call
 }
 
 // Return rewrite *gomock.Call.Return
-func (c *MockSilaClockCurrentForkDigestCall) Return(arg0 common.Bytes4, arg1 error) *MockSilaClockCurrentForkDigestCall {
+func (c *MockEthereumClockCurrentForkDigestCall) Return(arg0 common.Bytes4, arg1 error) *MockEthereumClockCurrentForkDigestCall {
 	c.Call = c.Call.Return(arg0, arg1)
 	return c
 }
 
 // Do rewrite *gomock.Call.Do
-func (c *MockSilaClockCurrentForkDigestCall) Do(f func() (common.Bytes4, error)) *MockSilaClockCurrentForkDigestCall {
+func (c *MockEthereumClockCurrentForkDigestCall) Do(f func() (common.Bytes4, error)) *MockEthereumClockCurrentForkDigestCall {
 	c.Call = c.Call.Do(f)
 	return c
 }
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
-func (c *MockSilaClockCurrentForkDigestCall) DoAndReturn(f func() (common.Bytes4, error)) *MockSilaClockCurrentForkDigestCall {
+func (c *MockEthereumClockCurrentForkDigestCall) DoAndReturn(f func() (common.Bytes4, error)) *MockEthereumClockCurrentForkDigestCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
 
 // ForkId mocks base method.
-func (m *MockSilaClock) ForkId() ([]byte, error) {
+func (m *MockEthereumClock) ForkId() ([]byte, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "ForkId")
 	ret0, _ := ret[0].([]byte)
@@ -130,37 +130,37 @@ func (m *MockSilaClock) ForkId() ([]byte, error) {
 }
 
 // ForkId indicates an expected call of ForkId.
-func (mr *MockSilaClockMockRecorder) ForkId() *MockSilaClockForkIdCall {
+func (mr *MockEthereumClockMockRecorder) ForkId() *MockEthereumClockForkIdCall {
 	mr.mock.ctrl.T.Helper()
-	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ForkId", reflect.TypeOf((*MockSilaClock)(nil).ForkId))
-	return &MockSilaClockForkIdCall{Call: call}
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ForkId", reflect.TypeOf((*MockEthereumClock)(nil).ForkId))
+	return &MockEthereumClockForkIdCall{Call: call}
 }
 
-// MockSilaClockForkIdCall wrap *gomock.Call
-type MockSilaClockForkIdCall struct {
+// MockEthereumClockForkIdCall wrap *gomock.Call
+type MockEthereumClockForkIdCall struct {
 	*gomock.Call
 }
 
 // Return rewrite *gomock.Call.Return
-func (c *MockSilaClockForkIdCall) Return(arg0 []byte, arg1 error) *MockSilaClockForkIdCall {
+func (c *MockEthereumClockForkIdCall) Return(arg0 []byte, arg1 error) *MockEthereumClockForkIdCall {
 	c.Call = c.Call.Return(arg0, arg1)
 	return c
 }
 
 // Do rewrite *gomock.Call.Do
-func (c *MockSilaClockForkIdCall) Do(f func() ([]byte, error)) *MockSilaClockForkIdCall {
+func (c *MockEthereumClockForkIdCall) Do(f func() ([]byte, error)) *MockEthereumClockForkIdCall {
 	c.Call = c.Call.Do(f)
 	return c
 }
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
-func (c *MockSilaClockForkIdCall) DoAndReturn(f func() ([]byte, error)) *MockSilaClockForkIdCall {
+func (c *MockEthereumClockForkIdCall) DoAndReturn(f func() ([]byte, error)) *MockEthereumClockForkIdCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
 
 // GenesisTime mocks base method.
-func (m *MockSilaClock) GenesisTime() uint64 {
+func (m *MockEthereumClock) GenesisTime() uint64 {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "GenesisTime")
 	ret0, _ := ret[0].(uint64)
@@ -168,37 +168,37 @@ func (m *MockSilaClock) GenesisTime() uint64 {
 }
 
 // GenesisTime indicates an expected call of GenesisTime.
-func (mr *MockSilaClockMockRecorder) GenesisTime() *MockSilaClockGenesisTimeCall {
+func (mr *MockEthereumClockMockRecorder) GenesisTime() *MockEthereumClockGenesisTimeCall {
 	mr.mock.ctrl.T.Helper()
-	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GenesisTime", reflect.TypeOf((*MockSilaClock)(nil).GenesisTime))
-	return &MockSilaClockGenesisTimeCall{Call: call}
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GenesisTime", reflect.TypeOf((*MockEthereumClock)(nil).GenesisTime))
+	return &MockEthereumClockGenesisTimeCall{Call: call}
 }
 
-// MockSilaClockGenesisTimeCall wrap *gomock.Call
-type MockSilaClockGenesisTimeCall struct {
+// MockEthereumClockGenesisTimeCall wrap *gomock.Call
+type MockEthereumClockGenesisTimeCall struct {
 	*gomock.Call
 }
 
 // Return rewrite *gomock.Call.Return
-func (c *MockSilaClockGenesisTimeCall) Return(arg0 uint64) *MockSilaClockGenesisTimeCall {
+func (c *MockEthereumClockGenesisTimeCall) Return(arg0 uint64) *MockEthereumClockGenesisTimeCall {
 	c.Call = c.Call.Return(arg0)
 	return c
 }
 
 // Do rewrite *gomock.Call.Do
-func (c *MockSilaClockGenesisTimeCall) Do(f func() uint64) *MockSilaClockGenesisTimeCall {
+func (c *MockEthereumClockGenesisTimeCall) Do(f func() uint64) *MockEthereumClockGenesisTimeCall {
 	c.Call = c.Call.Do(f)
 	return c
 }
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
-func (c *MockSilaClockGenesisTimeCall) DoAndReturn(f func() uint64) *MockSilaClockGenesisTimeCall {
+func (c *MockEthereumClockGenesisTimeCall) DoAndReturn(f func() uint64) *MockEthereumClockGenesisTimeCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
 
 // GenesisValidatorsRoot mocks base method.
-func (m *MockSilaClock) GenesisValidatorsRoot() common.Hash {
+func (m *MockEthereumClock) GenesisValidatorsRoot() common.Hash {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "GenesisValidatorsRoot")
 	ret0, _ := ret[0].(common.Hash)
@@ -206,37 +206,37 @@ func (m *MockSilaClock) GenesisValidatorsRoot() common.Hash {
 }
 
 // GenesisValidatorsRoot indicates an expected call of GenesisValidatorsRoot.
-func (mr *MockSilaClockMockRecorder) GenesisValidatorsRoot() *MockSilaClockGenesisValidatorsRootCall {
+func (mr *MockEthereumClockMockRecorder) GenesisValidatorsRoot() *MockEthereumClockGenesisValidatorsRootCall {
 	mr.mock.ctrl.T.Helper()
-	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GenesisValidatorsRoot", reflect.TypeOf((*MockSilaClock)(nil).GenesisValidatorsRoot))
-	return &MockSilaClockGenesisValidatorsRootCall{Call: call}
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GenesisValidatorsRoot", reflect.TypeOf((*MockEthereumClock)(nil).GenesisValidatorsRoot))
+	return &MockEthereumClockGenesisValidatorsRootCall{Call: call}
 }
 
-// MockSilaClockGenesisValidatorsRootCall wrap *gomock.Call
-type MockSilaClockGenesisValidatorsRootCall struct {
+// MockEthereumClockGenesisValidatorsRootCall wrap *gomock.Call
+type MockEthereumClockGenesisValidatorsRootCall struct {
 	*gomock.Call
 }
 
 // Return rewrite *gomock.Call.Return
-func (c *MockSilaClockGenesisValidatorsRootCall) Return(arg0 common.Hash) *MockSilaClockGenesisValidatorsRootCall {
+func (c *MockEthereumClockGenesisValidatorsRootCall) Return(arg0 common.Hash) *MockEthereumClockGenesisValidatorsRootCall {
 	c.Call = c.Call.Return(arg0)
 	return c
 }
 
 // Do rewrite *gomock.Call.Do
-func (c *MockSilaClockGenesisValidatorsRootCall) Do(f func() common.Hash) *MockSilaClockGenesisValidatorsRootCall {
+func (c *MockEthereumClockGenesisValidatorsRootCall) Do(f func() common.Hash) *MockEthereumClockGenesisValidatorsRootCall {
 	c.Call = c.Call.Do(f)
 	return c
 }
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
-func (c *MockSilaClockGenesisValidatorsRootCall) DoAndReturn(f func() common.Hash) *MockSilaClockGenesisValidatorsRootCall {
+func (c *MockEthereumClockGenesisValidatorsRootCall) DoAndReturn(f func() common.Hash) *MockEthereumClockGenesisValidatorsRootCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
 
 // GetCurrentEpoch mocks base method.
-func (m *MockSilaClock) GetCurrentEpoch() uint64 {
+func (m *MockEthereumClock) GetCurrentEpoch() uint64 {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "GetCurrentEpoch")
 	ret0, _ := ret[0].(uint64)
@@ -244,37 +244,37 @@ func (m *MockSilaClock) GetCurrentEpoch() uint64 {
 }
 
 // GetCurrentEpoch indicates an expected call of GetCurrentEpoch.
-func (mr *MockSilaClockMockRecorder) GetCurrentEpoch() *MockSilaClockGetCurrentEpochCall {
+func (mr *MockEthereumClockMockRecorder) GetCurrentEpoch() *MockEthereumClockGetCurrentEpochCall {
 	mr.mock.ctrl.T.Helper()
-	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetCurrentEpoch", reflect.TypeOf((*MockSilaClock)(nil).GetCurrentEpoch))
-	return &MockSilaClockGetCurrentEpochCall{Call: call}
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetCurrentEpoch", reflect.TypeOf((*MockEthereumClock)(nil).GetCurrentEpoch))
+	return &MockEthereumClockGetCurrentEpochCall{Call: call}
 }
 
-// MockSilaClockGetCurrentEpochCall wrap *gomock.Call
-type MockSilaClockGetCurrentEpochCall struct {
+// MockEthereumClockGetCurrentEpochCall wrap *gomock.Call
+type MockEthereumClockGetCurrentEpochCall struct {
 	*gomock.Call
 }
 
 // Return rewrite *gomock.Call.Return
-func (c *MockSilaClockGetCurrentEpochCall) Return(arg0 uint64) *MockSilaClockGetCurrentEpochCall {
+func (c *MockEthereumClockGetCurrentEpochCall) Return(arg0 uint64) *MockEthereumClockGetCurrentEpochCall {
 	c.Call = c.Call.Return(arg0)
 	return c
 }
 
 // Do rewrite *gomock.Call.Do
-func (c *MockSilaClockGetCurrentEpochCall) Do(f func() uint64) *MockSilaClockGetCurrentEpochCall {
+func (c *MockEthereumClockGetCurrentEpochCall) Do(f func() uint64) *MockEthereumClockGetCurrentEpochCall {
 	c.Call = c.Call.Do(f)
 	return c
 }
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
-func (c *MockSilaClockGetCurrentEpochCall) DoAndReturn(f func() uint64) *MockSilaClockGetCurrentEpochCall {
+func (c *MockEthereumClockGetCurrentEpochCall) DoAndReturn(f func() uint64) *MockEthereumClockGetCurrentEpochCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
 
 // GetCurrentSlot mocks base method.
-func (m *MockSilaClock) GetCurrentSlot() uint64 {
+func (m *MockEthereumClock) GetCurrentSlot() uint64 {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "GetCurrentSlot")
 	ret0, _ := ret[0].(uint64)
@@ -282,37 +282,37 @@ func (m *MockSilaClock) GetCurrentSlot() uint64 {
 }
 
 // GetCurrentSlot indicates an expected call of GetCurrentSlot.
-func (mr *MockSilaClockMockRecorder) GetCurrentSlot() *MockSilaClockGetCurrentSlotCall {
+func (mr *MockEthereumClockMockRecorder) GetCurrentSlot() *MockEthereumClockGetCurrentSlotCall {
 	mr.mock.ctrl.T.Helper()
-	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetCurrentSlot", reflect.TypeOf((*MockSilaClock)(nil).GetCurrentSlot))
-	return &MockSilaClockGetCurrentSlotCall{Call: call}
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetCurrentSlot", reflect.TypeOf((*MockEthereumClock)(nil).GetCurrentSlot))
+	return &MockEthereumClockGetCurrentSlotCall{Call: call}
 }
 
-// MockSilaClockGetCurrentSlotCall wrap *gomock.Call
-type MockSilaClockGetCurrentSlotCall struct {
+// MockEthereumClockGetCurrentSlotCall wrap *gomock.Call
+type MockEthereumClockGetCurrentSlotCall struct {
 	*gomock.Call
 }
 
 // Return rewrite *gomock.Call.Return
-func (c *MockSilaClockGetCurrentSlotCall) Return(arg0 uint64) *MockSilaClockGetCurrentSlotCall {
+func (c *MockEthereumClockGetCurrentSlotCall) Return(arg0 uint64) *MockEthereumClockGetCurrentSlotCall {
 	c.Call = c.Call.Return(arg0)
 	return c
 }
 
 // Do rewrite *gomock.Call.Do
-func (c *MockSilaClockGetCurrentSlotCall) Do(f func() uint64) *MockSilaClockGetCurrentSlotCall {
+func (c *MockEthereumClockGetCurrentSlotCall) Do(f func() uint64) *MockEthereumClockGetCurrentSlotCall {
 	c.Call = c.Call.Do(f)
 	return c
 }
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
-func (c *MockSilaClockGetCurrentSlotCall) DoAndReturn(f func() uint64) *MockSilaClockGetCurrentSlotCall {
+func (c *MockEthereumClockGetCurrentSlotCall) DoAndReturn(f func() uint64) *MockEthereumClockGetCurrentSlotCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
 
 // GetEpochAtSlot mocks base method.
-func (m *MockSilaClock) GetEpochAtSlot(slot uint64) uint64 {
+func (m *MockEthereumClock) GetEpochAtSlot(slot uint64) uint64 {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "GetEpochAtSlot", slot)
 	ret0, _ := ret[0].(uint64)
@@ -320,37 +320,37 @@ func (m *MockSilaClock) GetEpochAtSlot(slot uint64) uint64 {
 }
 
 // GetEpochAtSlot indicates an expected call of GetEpochAtSlot.
-func (mr *MockSilaClockMockRecorder) GetEpochAtSlot(slot any) *MockSilaClockGetEpochAtSlotCall {
+func (mr *MockEthereumClockMockRecorder) GetEpochAtSlot(slot any) *MockEthereumClockGetEpochAtSlotCall {
 	mr.mock.ctrl.T.Helper()
-	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetEpochAtSlot", reflect.TypeOf((*MockSilaClock)(nil).GetEpochAtSlot), slot)
-	return &MockSilaClockGetEpochAtSlotCall{Call: call}
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetEpochAtSlot", reflect.TypeOf((*MockEthereumClock)(nil).GetEpochAtSlot), slot)
+	return &MockEthereumClockGetEpochAtSlotCall{Call: call}
 }
 
-// MockSilaClockGetEpochAtSlotCall wrap *gomock.Call
-type MockSilaClockGetEpochAtSlotCall struct {
+// MockEthereumClockGetEpochAtSlotCall wrap *gomock.Call
+type MockEthereumClockGetEpochAtSlotCall struct {
 	*gomock.Call
 }
 
 // Return rewrite *gomock.Call.Return
-func (c *MockSilaClockGetEpochAtSlotCall) Return(arg0 uint64) *MockSilaClockGetEpochAtSlotCall {
+func (c *MockEthereumClockGetEpochAtSlotCall) Return(arg0 uint64) *MockEthereumClockGetEpochAtSlotCall {
 	c.Call = c.Call.Return(arg0)
 	return c
 }
 
 // Do rewrite *gomock.Call.Do
-func (c *MockSilaClockGetEpochAtSlotCall) Do(f func(uint64) uint64) *MockSilaClockGetEpochAtSlotCall {
+func (c *MockEthereumClockGetEpochAtSlotCall) Do(f func(uint64) uint64) *MockEthereumClockGetEpochAtSlotCall {
 	c.Call = c.Call.Do(f)
 	return c
 }
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
-func (c *MockSilaClockGetEpochAtSlotCall) DoAndReturn(f func(uint64) uint64) *MockSilaClockGetEpochAtSlotCall {
+func (c *MockEthereumClockGetEpochAtSlotCall) DoAndReturn(f func(uint64) uint64) *MockEthereumClockGetEpochAtSlotCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
 
 // GetSlotByTime mocks base method.
-func (m *MockSilaClock) GetSlotByTime(arg0 time.Time) uint64 {
+func (m *MockEthereumClock) GetSlotByTime(arg0 time.Time) uint64 {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "GetSlotByTime", arg0)
 	ret0, _ := ret[0].(uint64)
@@ -358,37 +358,37 @@ func (m *MockSilaClock) GetSlotByTime(arg0 time.Time) uint64 {
 }
 
 // GetSlotByTime indicates an expected call of GetSlotByTime.
-func (mr *MockSilaClockMockRecorder) GetSlotByTime(arg0 any) *MockSilaClockGetSlotByTimeCall {
+func (mr *MockEthereumClockMockRecorder) GetSlotByTime(arg0 any) *MockEthereumClockGetSlotByTimeCall {
 	mr.mock.ctrl.T.Helper()
-	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetSlotByTime", reflect.TypeOf((*MockSilaClock)(nil).GetSlotByTime), arg0)
-	return &MockSilaClockGetSlotByTimeCall{Call: call}
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetSlotByTime", reflect.TypeOf((*MockEthereumClock)(nil).GetSlotByTime), arg0)
+	return &MockEthereumClockGetSlotByTimeCall{Call: call}
 }
 
-// MockSilaClockGetSlotByTimeCall wrap *gomock.Call
-type MockSilaClockGetSlotByTimeCall struct {
+// MockEthereumClockGetSlotByTimeCall wrap *gomock.Call
+type MockEthereumClockGetSlotByTimeCall struct {
 	*gomock.Call
 }
 
 // Return rewrite *gomock.Call.Return
-func (c *MockSilaClockGetSlotByTimeCall) Return(arg0 uint64) *MockSilaClockGetSlotByTimeCall {
+func (c *MockEthereumClockGetSlotByTimeCall) Return(arg0 uint64) *MockEthereumClockGetSlotByTimeCall {
 	c.Call = c.Call.Return(arg0)
 	return c
 }
 
 // Do rewrite *gomock.Call.Do
-func (c *MockSilaClockGetSlotByTimeCall) Do(f func(time.Time) uint64) *MockSilaClockGetSlotByTimeCall {
+func (c *MockEthereumClockGetSlotByTimeCall) Do(f func(time.Time) uint64) *MockEthereumClockGetSlotByTimeCall {
 	c.Call = c.Call.Do(f)
 	return c
 }
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
-func (c *MockSilaClockGetSlotByTimeCall) DoAndReturn(f func(time.Time) uint64) *MockSilaClockGetSlotByTimeCall {
+func (c *MockEthereumClockGetSlotByTimeCall) DoAndReturn(f func(time.Time) uint64) *MockEthereumClockGetSlotByTimeCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
 
 // GetSlotTime mocks base method.
-func (m *MockSilaClock) GetSlotTime(slot uint64) time.Time {
+func (m *MockEthereumClock) GetSlotTime(slot uint64) time.Time {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "GetSlotTime", slot)
 	ret0, _ := ret[0].(time.Time)
@@ -396,37 +396,37 @@ func (m *MockSilaClock) GetSlotTime(slot uint64) time.Time {
 }
 
 // GetSlotTime indicates an expected call of GetSlotTime.
-func (mr *MockSilaClockMockRecorder) GetSlotTime(slot any) *MockSilaClockGetSlotTimeCall {
+func (mr *MockEthereumClockMockRecorder) GetSlotTime(slot any) *MockEthereumClockGetSlotTimeCall {
 	mr.mock.ctrl.T.Helper()
-	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetSlotTime", reflect.TypeOf((*MockSilaClock)(nil).GetSlotTime), slot)
-	return &MockSilaClockGetSlotTimeCall{Call: call}
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetSlotTime", reflect.TypeOf((*MockEthereumClock)(nil).GetSlotTime), slot)
+	return &MockEthereumClockGetSlotTimeCall{Call: call}
 }
 
-// MockSilaClockGetSlotTimeCall wrap *gomock.Call
-type MockSilaClockGetSlotTimeCall struct {
+// MockEthereumClockGetSlotTimeCall wrap *gomock.Call
+type MockEthereumClockGetSlotTimeCall struct {
 	*gomock.Call
 }
 
 // Return rewrite *gomock.Call.Return
-func (c *MockSilaClockGetSlotTimeCall) Return(arg0 time.Time) *MockSilaClockGetSlotTimeCall {
+func (c *MockEthereumClockGetSlotTimeCall) Return(arg0 time.Time) *MockEthereumClockGetSlotTimeCall {
 	c.Call = c.Call.Return(arg0)
 	return c
 }
 
 // Do rewrite *gomock.Call.Do
-func (c *MockSilaClockGetSlotTimeCall) Do(f func(uint64) time.Time) *MockSilaClockGetSlotTimeCall {
+func (c *MockEthereumClockGetSlotTimeCall) Do(f func(uint64) time.Time) *MockEthereumClockGetSlotTimeCall {
 	c.Call = c.Call.Do(f)
 	return c
 }
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
-func (c *MockSilaClockGetSlotTimeCall) DoAndReturn(f func(uint64) time.Time) *MockSilaClockGetSlotTimeCall {
+func (c *MockEthereumClockGetSlotTimeCall) DoAndReturn(f func(uint64) time.Time) *MockEthereumClockGetSlotTimeCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
 
 // IsSlotCurrentSlotWithMaximumClockDisparity mocks base method.
-func (m *MockSilaClock) IsSlotCurrentSlotWithMaximumClockDisparity(slot uint64) bool {
+func (m *MockEthereumClock) IsSlotCurrentSlotWithMaximumClockDisparity(slot uint64) bool {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "IsSlotCurrentSlotWithMaximumClockDisparity", slot)
 	ret0, _ := ret[0].(bool)
@@ -434,37 +434,37 @@ func (m *MockSilaClock) IsSlotCurrentSlotWithMaximumClockDisparity(slot uint64) 
 }
 
 // IsSlotCurrentSlotWithMaximumClockDisparity indicates an expected call of IsSlotCurrentSlotWithMaximumClockDisparity.
-func (mr *MockSilaClockMockRecorder) IsSlotCurrentSlotWithMaximumClockDisparity(slot any) *MockSilaClockIsSlotCurrentSlotWithMaximumClockDisparityCall {
+func (mr *MockEthereumClockMockRecorder) IsSlotCurrentSlotWithMaximumClockDisparity(slot any) *MockEthereumClockIsSlotCurrentSlotWithMaximumClockDisparityCall {
 	mr.mock.ctrl.T.Helper()
-	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "IsSlotCurrentSlotWithMaximumClockDisparity", reflect.TypeOf((*MockSilaClock)(nil).IsSlotCurrentSlotWithMaximumClockDisparity), slot)
-	return &MockSilaClockIsSlotCurrentSlotWithMaximumClockDisparityCall{Call: call}
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "IsSlotCurrentSlotWithMaximumClockDisparity", reflect.TypeOf((*MockEthereumClock)(nil).IsSlotCurrentSlotWithMaximumClockDisparity), slot)
+	return &MockEthereumClockIsSlotCurrentSlotWithMaximumClockDisparityCall{Call: call}
 }
 
-// MockSilaClockIsSlotCurrentSlotWithMaximumClockDisparityCall wrap *gomock.Call
-type MockSilaClockIsSlotCurrentSlotWithMaximumClockDisparityCall struct {
+// MockEthereumClockIsSlotCurrentSlotWithMaximumClockDisparityCall wrap *gomock.Call
+type MockEthereumClockIsSlotCurrentSlotWithMaximumClockDisparityCall struct {
 	*gomock.Call
 }
 
 // Return rewrite *gomock.Call.Return
-func (c *MockSilaClockIsSlotCurrentSlotWithMaximumClockDisparityCall) Return(arg0 bool) *MockSilaClockIsSlotCurrentSlotWithMaximumClockDisparityCall {
+func (c *MockEthereumClockIsSlotCurrentSlotWithMaximumClockDisparityCall) Return(arg0 bool) *MockEthereumClockIsSlotCurrentSlotWithMaximumClockDisparityCall {
 	c.Call = c.Call.Return(arg0)
 	return c
 }
 
 // Do rewrite *gomock.Call.Do
-func (c *MockSilaClockIsSlotCurrentSlotWithMaximumClockDisparityCall) Do(f func(uint64) bool) *MockSilaClockIsSlotCurrentSlotWithMaximumClockDisparityCall {
+func (c *MockEthereumClockIsSlotCurrentSlotWithMaximumClockDisparityCall) Do(f func(uint64) bool) *MockEthereumClockIsSlotCurrentSlotWithMaximumClockDisparityCall {
 	c.Call = c.Call.Do(f)
 	return c
 }
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
-func (c *MockSilaClockIsSlotCurrentSlotWithMaximumClockDisparityCall) DoAndReturn(f func(uint64) bool) *MockSilaClockIsSlotCurrentSlotWithMaximumClockDisparityCall {
+func (c *MockEthereumClockIsSlotCurrentSlotWithMaximumClockDisparityCall) DoAndReturn(f func(uint64) bool) *MockEthereumClockIsSlotCurrentSlotWithMaximumClockDisparityCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
 
 // LastFork mocks base method.
-func (m *MockSilaClock) LastFork() (common.Bytes4, error) {
+func (m *MockEthereumClock) LastFork() (common.Bytes4, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "LastFork")
 	ret0, _ := ret[0].(common.Bytes4)
@@ -473,37 +473,37 @@ func (m *MockSilaClock) LastFork() (common.Bytes4, error) {
 }
 
 // LastFork indicates an expected call of LastFork.
-func (mr *MockSilaClockMockRecorder) LastFork() *MockSilaClockLastForkCall {
+func (mr *MockEthereumClockMockRecorder) LastFork() *MockEthereumClockLastForkCall {
 	mr.mock.ctrl.T.Helper()
-	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "LastFork", reflect.TypeOf((*MockSilaClock)(nil).LastFork))
-	return &MockSilaClockLastForkCall{Call: call}
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "LastFork", reflect.TypeOf((*MockEthereumClock)(nil).LastFork))
+	return &MockEthereumClockLastForkCall{Call: call}
 }
 
-// MockSilaClockLastForkCall wrap *gomock.Call
-type MockSilaClockLastForkCall struct {
+// MockEthereumClockLastForkCall wrap *gomock.Call
+type MockEthereumClockLastForkCall struct {
 	*gomock.Call
 }
 
 // Return rewrite *gomock.Call.Return
-func (c *MockSilaClockLastForkCall) Return(arg0 common.Bytes4, arg1 error) *MockSilaClockLastForkCall {
+func (c *MockEthereumClockLastForkCall) Return(arg0 common.Bytes4, arg1 error) *MockEthereumClockLastForkCall {
 	c.Call = c.Call.Return(arg0, arg1)
 	return c
 }
 
 // Do rewrite *gomock.Call.Do
-func (c *MockSilaClockLastForkCall) Do(f func() (common.Bytes4, error)) *MockSilaClockLastForkCall {
+func (c *MockEthereumClockLastForkCall) Do(f func() (common.Bytes4, error)) *MockEthereumClockLastForkCall {
 	c.Call = c.Call.Do(f)
 	return c
 }
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
-func (c *MockSilaClockLastForkCall) DoAndReturn(f func() (common.Bytes4, error)) *MockSilaClockLastForkCall {
+func (c *MockEthereumClockLastForkCall) DoAndReturn(f func() (common.Bytes4, error)) *MockEthereumClockLastForkCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
 
 // NextForkDigest mocks base method.
-func (m *MockSilaClock) NextForkDigest() (common.Bytes4, error) {
+func (m *MockEthereumClock) NextForkDigest() (common.Bytes4, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "NextForkDigest")
 	ret0, _ := ret[0].(common.Bytes4)
@@ -512,37 +512,37 @@ func (m *MockSilaClock) NextForkDigest() (common.Bytes4, error) {
 }
 
 // NextForkDigest indicates an expected call of NextForkDigest.
-func (mr *MockSilaClockMockRecorder) NextForkDigest() *MockSilaClockNextForkDigestCall {
+func (mr *MockEthereumClockMockRecorder) NextForkDigest() *MockEthereumClockNextForkDigestCall {
 	mr.mock.ctrl.T.Helper()
-	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "NextForkDigest", reflect.TypeOf((*MockSilaClock)(nil).NextForkDigest))
-	return &MockSilaClockNextForkDigestCall{Call: call}
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "NextForkDigest", reflect.TypeOf((*MockEthereumClock)(nil).NextForkDigest))
+	return &MockEthereumClockNextForkDigestCall{Call: call}
 }
 
-// MockSilaClockNextForkDigestCall wrap *gomock.Call
-type MockSilaClockNextForkDigestCall struct {
+// MockEthereumClockNextForkDigestCall wrap *gomock.Call
+type MockEthereumClockNextForkDigestCall struct {
 	*gomock.Call
 }
 
 // Return rewrite *gomock.Call.Return
-func (c *MockSilaClockNextForkDigestCall) Return(arg0 common.Bytes4, arg1 error) *MockSilaClockNextForkDigestCall {
+func (c *MockEthereumClockNextForkDigestCall) Return(arg0 common.Bytes4, arg1 error) *MockEthereumClockNextForkDigestCall {
 	c.Call = c.Call.Return(arg0, arg1)
 	return c
 }
 
 // Do rewrite *gomock.Call.Do
-func (c *MockSilaClockNextForkDigestCall) Do(f func() (common.Bytes4, error)) *MockSilaClockNextForkDigestCall {
+func (c *MockEthereumClockNextForkDigestCall) Do(f func() (common.Bytes4, error)) *MockEthereumClockNextForkDigestCall {
 	c.Call = c.Call.Do(f)
 	return c
 }
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
-func (c *MockSilaClockNextForkDigestCall) DoAndReturn(f func() (common.Bytes4, error)) *MockSilaClockNextForkDigestCall {
+func (c *MockEthereumClockNextForkDigestCall) DoAndReturn(f func() (common.Bytes4, error)) *MockEthereumClockNextForkDigestCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
 
 // NextForkEpochIncludeBPO mocks base method.
-func (m *MockSilaClock) NextForkEpochIncludeBPO() uint64 {
+func (m *MockEthereumClock) NextForkEpochIncludeBPO() uint64 {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "NextForkEpochIncludeBPO")
 	ret0, _ := ret[0].(uint64)
@@ -550,37 +550,37 @@ func (m *MockSilaClock) NextForkEpochIncludeBPO() uint64 {
 }
 
 // NextForkEpochIncludeBPO indicates an expected call of NextForkEpochIncludeBPO.
-func (mr *MockSilaClockMockRecorder) NextForkEpochIncludeBPO() *MockSilaClockNextForkEpochIncludeBPOCall {
+func (mr *MockEthereumClockMockRecorder) NextForkEpochIncludeBPO() *MockEthereumClockNextForkEpochIncludeBPOCall {
 	mr.mock.ctrl.T.Helper()
-	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "NextForkEpochIncludeBPO", reflect.TypeOf((*MockSilaClock)(nil).NextForkEpochIncludeBPO))
-	return &MockSilaClockNextForkEpochIncludeBPOCall{Call: call}
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "NextForkEpochIncludeBPO", reflect.TypeOf((*MockEthereumClock)(nil).NextForkEpochIncludeBPO))
+	return &MockEthereumClockNextForkEpochIncludeBPOCall{Call: call}
 }
 
-// MockSilaClockNextForkEpochIncludeBPOCall wrap *gomock.Call
-type MockSilaClockNextForkEpochIncludeBPOCall struct {
+// MockEthereumClockNextForkEpochIncludeBPOCall wrap *gomock.Call
+type MockEthereumClockNextForkEpochIncludeBPOCall struct {
 	*gomock.Call
 }
 
 // Return rewrite *gomock.Call.Return
-func (c *MockSilaClockNextForkEpochIncludeBPOCall) Return(arg0 uint64) *MockSilaClockNextForkEpochIncludeBPOCall {
+func (c *MockEthereumClockNextForkEpochIncludeBPOCall) Return(arg0 uint64) *MockEthereumClockNextForkEpochIncludeBPOCall {
 	c.Call = c.Call.Return(arg0)
 	return c
 }
 
 // Do rewrite *gomock.Call.Do
-func (c *MockSilaClockNextForkEpochIncludeBPOCall) Do(f func() uint64) *MockSilaClockNextForkEpochIncludeBPOCall {
+func (c *MockEthereumClockNextForkEpochIncludeBPOCall) Do(f func() uint64) *MockEthereumClockNextForkEpochIncludeBPOCall {
 	c.Call = c.Call.Do(f)
 	return c
 }
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
-func (c *MockSilaClockNextForkEpochIncludeBPOCall) DoAndReturn(f func() uint64) *MockSilaClockNextForkEpochIncludeBPOCall {
+func (c *MockEthereumClockNextForkEpochIncludeBPOCall) DoAndReturn(f func() uint64) *MockEthereumClockNextForkEpochIncludeBPOCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
 
 // StateVersionByEpoch mocks base method.
-func (m *MockSilaClock) StateVersionByEpoch(arg0 uint64) clparams.StateVersion {
+func (m *MockEthereumClock) StateVersionByEpoch(arg0 uint64) clparams.StateVersion {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "StateVersionByEpoch", arg0)
 	ret0, _ := ret[0].(clparams.StateVersion)
@@ -588,37 +588,37 @@ func (m *MockSilaClock) StateVersionByEpoch(arg0 uint64) clparams.StateVersion {
 }
 
 // StateVersionByEpoch indicates an expected call of StateVersionByEpoch.
-func (mr *MockSilaClockMockRecorder) StateVersionByEpoch(arg0 any) *MockSilaClockStateVersionByEpochCall {
+func (mr *MockEthereumClockMockRecorder) StateVersionByEpoch(arg0 any) *MockEthereumClockStateVersionByEpochCall {
 	mr.mock.ctrl.T.Helper()
-	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "StateVersionByEpoch", reflect.TypeOf((*MockSilaClock)(nil).StateVersionByEpoch), arg0)
-	return &MockSilaClockStateVersionByEpochCall{Call: call}
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "StateVersionByEpoch", reflect.TypeOf((*MockEthereumClock)(nil).StateVersionByEpoch), arg0)
+	return &MockEthereumClockStateVersionByEpochCall{Call: call}
 }
 
-// MockSilaClockStateVersionByEpochCall wrap *gomock.Call
-type MockSilaClockStateVersionByEpochCall struct {
+// MockEthereumClockStateVersionByEpochCall wrap *gomock.Call
+type MockEthereumClockStateVersionByEpochCall struct {
 	*gomock.Call
 }
 
 // Return rewrite *gomock.Call.Return
-func (c *MockSilaClockStateVersionByEpochCall) Return(arg0 clparams.StateVersion) *MockSilaClockStateVersionByEpochCall {
+func (c *MockEthereumClockStateVersionByEpochCall) Return(arg0 clparams.StateVersion) *MockEthereumClockStateVersionByEpochCall {
 	c.Call = c.Call.Return(arg0)
 	return c
 }
 
 // Do rewrite *gomock.Call.Do
-func (c *MockSilaClockStateVersionByEpochCall) Do(f func(uint64) clparams.StateVersion) *MockSilaClockStateVersionByEpochCall {
+func (c *MockEthereumClockStateVersionByEpochCall) Do(f func(uint64) clparams.StateVersion) *MockEthereumClockStateVersionByEpochCall {
 	c.Call = c.Call.Do(f)
 	return c
 }
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
-func (c *MockSilaClockStateVersionByEpochCall) DoAndReturn(f func(uint64) clparams.StateVersion) *MockSilaClockStateVersionByEpochCall {
+func (c *MockEthereumClockStateVersionByEpochCall) DoAndReturn(f func(uint64) clparams.StateVersion) *MockEthereumClockStateVersionByEpochCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
 
 // StateVersionByForkDigest mocks base method.
-func (m *MockSilaClock) StateVersionByForkDigest(arg0 common.Bytes4) (clparams.StateVersion, error) {
+func (m *MockEthereumClock) StateVersionByForkDigest(arg0 common.Bytes4) (clparams.StateVersion, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "StateVersionByForkDigest", arg0)
 	ret0, _ := ret[0].(clparams.StateVersion)
@@ -627,31 +627,31 @@ func (m *MockSilaClock) StateVersionByForkDigest(arg0 common.Bytes4) (clparams.S
 }
 
 // StateVersionByForkDigest indicates an expected call of StateVersionByForkDigest.
-func (mr *MockSilaClockMockRecorder) StateVersionByForkDigest(arg0 any) *MockSilaClockStateVersionByForkDigestCall {
+func (mr *MockEthereumClockMockRecorder) StateVersionByForkDigest(arg0 any) *MockEthereumClockStateVersionByForkDigestCall {
 	mr.mock.ctrl.T.Helper()
-	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "StateVersionByForkDigest", reflect.TypeOf((*MockSilaClock)(nil).StateVersionByForkDigest), arg0)
-	return &MockSilaClockStateVersionByForkDigestCall{Call: call}
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "StateVersionByForkDigest", reflect.TypeOf((*MockEthereumClock)(nil).StateVersionByForkDigest), arg0)
+	return &MockEthereumClockStateVersionByForkDigestCall{Call: call}
 }
 
-// MockSilaClockStateVersionByForkDigestCall wrap *gomock.Call
-type MockSilaClockStateVersionByForkDigestCall struct {
+// MockEthereumClockStateVersionByForkDigestCall wrap *gomock.Call
+type MockEthereumClockStateVersionByForkDigestCall struct {
 	*gomock.Call
 }
 
 // Return rewrite *gomock.Call.Return
-func (c *MockSilaClockStateVersionByForkDigestCall) Return(arg0 clparams.StateVersion, arg1 error) *MockSilaClockStateVersionByForkDigestCall {
+func (c *MockEthereumClockStateVersionByForkDigestCall) Return(arg0 clparams.StateVersion, arg1 error) *MockEthereumClockStateVersionByForkDigestCall {
 	c.Call = c.Call.Return(arg0, arg1)
 	return c
 }
 
 // Do rewrite *gomock.Call.Do
-func (c *MockSilaClockStateVersionByForkDigestCall) Do(f func(common.Bytes4) (clparams.StateVersion, error)) *MockSilaClockStateVersionByForkDigestCall {
+func (c *MockEthereumClockStateVersionByForkDigestCall) Do(f func(common.Bytes4) (clparams.StateVersion, error)) *MockEthereumClockStateVersionByForkDigestCall {
 	c.Call = c.Call.Do(f)
 	return c
 }
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
-func (c *MockSilaClockStateVersionByForkDigestCall) DoAndReturn(f func(common.Bytes4) (clparams.StateVersion, error)) *MockSilaClockStateVersionByForkDigestCall {
+func (c *MockEthereumClockStateVersionByForkDigestCall) DoAndReturn(f func(common.Bytes4) (clparams.StateVersion, error)) *MockEthereumClockStateVersionByForkDigestCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }

@@ -2,7 +2,7 @@
   "chainName": "chiado",
   "chainId": 10200,
   "consensus": "aura",
-  "disabledSIPs": [170],
+  "disabledEIPs": [170],
   "homesteadBlock": 0,
   "sip150Block": 0,
   "sip155Block": 0,

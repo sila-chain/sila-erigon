@@ -71,7 +71,7 @@ func TestGetBlockReceiptsFrozenBlocks(t *testing.T) {
 			Alloc:  types.GenesisAlloc{devp2pTestAddr: {Balance: new(big.Int).Exp(big.NewInt(10), big.NewInt(18), nil)}},
 		}),
 		execmoduletester.WithKey(devp2pTestKey),
-		execmoduletester.WithSentryProtocol(direct.SIL70),
+		execmoduletester.WithSentryProtocol(direct.ETH70),
 	)
 	signer := types.LatestSignerForChainID(nil)
 	generated, err := blockgen.GenerateChain(m.ChainConfig, m.Genesis, m.Engine, m.DB, frozenChainLength, func(i int, block *blockgen.BlockGen) {
@@ -186,7 +186,7 @@ func TestGetBlockReceiptsFrozenBlocks(t *testing.T) {
 			require.NoError(t, err)
 			m.StreamWg.Wait()
 			m.ReceiveWg.Add(1)
-			for _, err = range m.Send(&sentryproto.InboundMessage{Id: sil.ToProto[direct.SIL70][sil.GetReceiptsMsg], Data: b, PeerId: m.PeerId}) {
+			for _, err = range m.Send(&sentryproto.InboundMessage{Id: sil.ToProto[direct.ETH70][sil.GetReceiptsMsg], Data: b, PeerId: m.PeerId}) {
 				require.NoError(t, err)
 			}
 			m.ReceiveWg.Wait()
@@ -252,7 +252,7 @@ func TestGetBlockAccessListsResponseMatrix(t *testing.T) {
 		SilaOsakaTime:                     common.NewUint64(0),
 		SilaAmsterdamTime:                 &amsterdamTime,
 		DepositContract:               common.HexToAddress("0x00000000219ab540356cBB839Cbe05303d7705Fa"),
-		Silash:                        new(chain.SilashConfig),
+		Ethash:                        new(chain.EthashConfig),
 	}
 	m := execmoduletester.New(
 		t,
@@ -264,7 +264,7 @@ func TestGetBlockAccessListsResponseMatrix(t *testing.T) {
 			},
 		}),
 		execmoduletester.WithKey(keyA),
-		execmoduletester.WithSentryProtocol(direct.SIL71),
+		execmoduletester.WithSentryProtocol(direct.ETH71),
 	)
 	signer := types.LatestSignerForChainID(m.ChainConfig.ChainID)
 	baseFee := uint256.NewInt(m.Genesis.BaseFee().Uint64())
@@ -389,13 +389,13 @@ func TestGetBlockAccessListsResponseMatrix(t *testing.T) {
 			require.NoError(t, err)
 			m.StreamWg.Wait()
 			m.ReceiveWg.Add(1)
-			for _, err = range m.Send(&sentryproto.InboundMessage{Id: sil.ToProto[direct.SIL71][sil.GetBlockAccessListsMsg], Data: b, PeerId: m.PeerId}) {
+			for _, err = range m.Send(&sentryproto.InboundMessage{Id: sil.ToProto[direct.ETH71][sil.GetBlockAccessListsMsg], Data: b, PeerId: m.PeerId}) {
 				require.NoError(t, err)
 			}
 			m.ReceiveWg.Wait()
 			sent, err := m.SentMessage(i)
 			require.NoError(t, err)
-			require.Equal(t, sil.ToProto[direct.SIL71][sil.BlockAccessListsMsg], sent.Id)
+			require.Equal(t, sil.ToProto[direct.ETH71][sil.BlockAccessListsMsg], sent.Id)
 			var resp sil.BlockAccessListsPacket66
 			require.NoError(t, rlp.DecodeBytes(sent.Data, &resp))
 			require.Equal(t, uint64(i+1), resp.RequestId)

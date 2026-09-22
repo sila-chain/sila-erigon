@@ -1,6 +1,7 @@
 package p2p
 
 import (
+	"bytes"
 	"context"
 	"crypto/ecdsa"
 	"net"
@@ -9,10 +10,17 @@ import (
 	"time"
 
 	"github.com/OffchainLabs/go-bitfield"
+	"github.com/libp2p/go-libp2p"
+	pubsub "github.com/libp2p/go-libp2p-pubsub"
+	"github.com/libp2p/go-libp2p/core/host"
+	"github.com/libp2p/go-libp2p/core/metrics"
+	"github.com/libp2p/go-libp2p/core/peer"
+	"github.com/multiformats/go-multiaddr"
+
 	"github.com/sila-chain/sila-erigon/cl/clparams"
+	peerdasstate "github.com/sila-chain/sila-erigon/cl/das/state"
 	"github.com/sila-chain/sila-erigon/cl/phase1/core/state/lru"
 	"github.com/sila-chain/sila-erigon/cl/utils/sil_clock"
-	"github.com/sila-chain/sila-erigon/common"
 	"github.com/sila-chain/sila-erigon/common/crypto"
 	"github.com/sila-chain/sila-erigon/common/log/v3"
 	elp2p "github.com/sila-chain/sila-erigon/p2p"
@@ -20,12 +28,6 @@ import (
 	"github.com/sila-chain/sila-erigon/p2p/enode"
 	"github.com/sila-chain/sila-erigon/p2p/enr"
 	p2pnat "github.com/sila-chain/sila-erigon/p2p/nat"
-	"github.com/libp2p/go-libp2p"
-	pubsub "github.com/libp2p/go-libp2p-pubsub"
-	"github.com/libp2p/go-libp2p/core/host"
-	"github.com/libp2p/go-libp2p/core/metrics"
-	"github.com/libp2p/go-libp2p/core/peer"
-	"github.com/multiformats/go-multiaddr"
 )
 
 type P2PConfig struct {
@@ -209,7 +211,7 @@ func (p *p2pManager) setupENR() error {
 	if p.cfg.SubscribeAllTopics {
 		// Advertise all 64 attestation subnets and all 4 sync committee subnets
 		// so that peers see us as a useful node and keep us connected.
-		for i := 0; i < 64; i++ {
+		for i := range 64 {
 			initialAttnets.SetBitAt(uint64(i), true)
 		}
 		initialSyncnets = bitfield.Bitvector4{byte(0x0f)}
@@ -220,10 +222,10 @@ func (p *p2pManager) setupENR() error {
 		initialAttnets.SetBitAt(0, true) // subnet 0
 		initialAttnets.SetBitAt(1, true) // subnet 1
 	}
-	node.Set(enr.WithEntry(p.cfg.NetworkConfig.Sil2key, forkId))
+	node.Set(enr.WithEntry(p.cfg.NetworkConfig.Eth2key, forkId))
 	node.Set(enr.WithEntry(p.cfg.NetworkConfig.AttSubnetKey, initialAttnets.Bytes()))
 	node.Set(enr.WithEntry(p.cfg.NetworkConfig.SyncCommsSubnetKey, initialSyncnets.Bytes()))
-	node.Set(enr.WithEntry(p.cfg.NetworkConfig.CgcKey, []byte{}))
+	node.Set(enr.WithEntry(p.cfg.NetworkConfig.CgcKey, peerdasstate.EncodeCgc(p.cfg.BeaconConfig.CustodyRequirement)))
 	node.Set(enr.WithEntry(p.cfg.NetworkConfig.NfdKey, nfd))
 	return nil
 }
@@ -253,7 +255,7 @@ func (s *p2pManager) updateENR() {
 			log.Warn("[Sentinel] Could not get fork id", "err", err)
 			break
 		}
-		node.Set(enr.WithEntry(s.cfg.NetworkConfig.Sil2key, forkId))
+		node.Set(enr.WithEntry(s.cfg.NetworkConfig.Eth2key, forkId))
 		log.Info("[Sentinel] Updated fork id and nfd")
 	}
 }
@@ -265,7 +267,7 @@ func (s *p2pManager) UpdateENRAttSubnets(subnetIndex int, on bool) {
 		log.Error("[Sentinel] Could not load AttSubnetKey", "err", err)
 		return
 	}
-	subnetField = common.Copy(subnetField)
+	subnetField = bytes.Clone(subnetField)
 	if subnetIndex < 0 {
 		log.Error("[Sentinel] Subnet index out of range", "subnetIndex", subnetIndex, "len", len(subnetField))
 		return
@@ -290,7 +292,7 @@ func (s *p2pManager) UpdateENRSyncNets(subnetIndex int, on bool) {
 		log.Error("[Sentinel] Could not load SyncCommsSubnetKey", "err", err)
 		return
 	}
-	subnetField = common.Copy(subnetField)
+	subnetField = bytes.Clone(subnetField)
 	if len(subnetField) <= subnetIndex/8 {
 		log.Error("[Sentinel] Sync subnet index out of range", "subnetIndex", subnetIndex, "len", len(subnetField))
 		return

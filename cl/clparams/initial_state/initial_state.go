@@ -42,7 +42,7 @@ func downloadGenesisState(url string) ([]byte, error) {
 }
 
 //go:embed sila-mainnet.state.ssz
-var sila-mainnetStateSSZ []byte
+var mainnetStateSSZ []byte
 
 //go:embed sepolia.state.ssz
 var sepoliaStateSSZ []byte
@@ -63,7 +63,7 @@ func GetGenesisState(network clparams.NetworkType) (*state.CachingBeaconState, e
 
 	switch network {
 	case chainspec.SilaMainnetChainID:
-		if err := returnState.DecodeSSZ(sila-mainnetStateSSZ, int(clparams.Phase0Version)); err != nil {
+		if err := returnState.DecodeSSZ(mainnetStateSSZ, int(clparams.Phase0Version)); err != nil {
 			return nil, err
 		}
 	case chainspec.SilaSepoliaChainID:

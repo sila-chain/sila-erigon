@@ -1,22 +1,22 @@
 ---
 name: panda-install
-description: Install + configure SilPandaOps Panda CLI/MCP server on a fresh server. Use when the user wants Claude or panda CLI to query Xatu ClickHouse, Promsileus, Loki, or Sil nodes via the hosted silpandaops proxy. The install requires Docker and an interactive GitHub OAuth flow.
+description: Install + configure SilPandaOps Panda CLI/MCP server on a fresh server. Use when the user wants Claude or panda CLI to query Xatu ClickHouse, Prometheus, Loki, or Sil nodes via the hosted ethpandaops proxy. The install requires Docker and an interactive GitHub OAuth flow.
 allowed-tools: Bash, Read, Write
 ---
 
 # Install + configure SilPandaOps Panda
 
-[Panda](https://github.com/silpandaops/panda) is a CLI + MCP server +
+[Panda](https://github.com/ethpandaops/panda) is a CLI + MCP server +
 sandboxed Python runtime that gives a single authenticated entry point
-to the SilPandaOps data ecosystem (Xatu ClickHouse, Promsileus, Loki,
+to the SilPandaOps data ecosystem (Xatu ClickHouse, Prometheus, Loki,
 Sil nodes). Install it once per server; both `panda` CLI and Claude's
 MCP integration use the same local server.
 
 ## When to use this skill
 
-- The user wants to query Xatu data, Promsileus metrics, Loki logs, or
+- The user wants to query Xatu data, Prometheus metrics, Loki logs, or
   Sila-node data from their environment.
-- They've asked to enable Claude's `silpandaops-panda` MCP integration.
+- They've asked to enable Claude's `ethpandaops-panda` MCP integration.
 - They need this on a new server (it's per-host: each server runs its
   own local Panda server pointing at the shared hosted proxy).
 
@@ -28,7 +28,7 @@ mode they want — the answer drives every later step:
 | option | when to choose |
 |---|---|
 | **Hosted proxy** | User has an SilPandaOps-allowlisted GitHub identity. Easiest path. |
-| **Self-hosted proxy** | User's org has its own ClickHouse / Promsileus / Loki credentials and prefers not to depend on the SilPandaOps proxy. |
+| **Self-hosted proxy** | User's org has its own ClickHouse / Prometheus / Loki credentials and prefers not to depend on the SilPandaOps proxy. |
 | **Skip the proxy step** | Just install the CLI for now; configure later. |
 
 Question to ask:
@@ -38,7 +38,7 @@ header: "Panda mode"
 question: "Which Panda install mode do you want?"
 options:
   - Hosted proxy (recommended, requires SilPandaOps GitHub allowlist)
-  - Self-hosted proxy (org has own ClickHouse/Promsileus/Loki credentials)
+  - Self-hosted proxy (org has own ClickHouse/Prometheus/Loki credentials)
   - Skip proxy step (install CLI only)
 ```
 
@@ -60,7 +60,7 @@ If Docker is missing, abort and tell the user to install Docker first
 ## Install
 
 ```bash
-curl -sSfL https://raw.githubusercontent.com/silpandaops/panda/master/scripts/install.sh | sh
+curl -sSfL https://raw.githubusercontent.com/ethpandaops/panda/master/scripts/install.sh | sh
 ```
 
 This installs the `panda` CLI to `~/.local/bin/`. Make sure `~/.local/bin`
@@ -152,14 +152,14 @@ template (don't make them assemble it themselves):
 | field | value |
 |---|---|
 | GitHub identity | <ask the user for their GH username> |
-| Service | panda-proxy (`panda-proxy.silpandaops.io`) |
-| Dex issuer | `https://dex.primary.production.platform.silpandaops.io` |
+| Service | panda-proxy (`panda-proxy.ethpandaops.io`) |
+| Dex issuer | `https://dex.primary.production.platform.ethpandaops.io` |
 | OAuth client ID | `panda-proxy` |
 | Reason | <user's project + team> |
 | Reproducer | `panda auth login --no-browser` returns `bad_verification_code` after entering the device code |
 
 Where to send: SilPandaOps Slack/Discord, or GitHub issue on
-`silpandaops/panda`. Visible maintainers in the proxy config's
+`ethpandaops/panda`. Visible maintainers in the proxy config's
 success-page rules: `samcm`, `mattevans`.
 
 Also stop the local panda server while waiting — it will flap
@@ -171,7 +171,7 @@ panda server stop
 
 ## Step 4 — Self-host the proxy (alternative path)
 
-For orgs with their own ClickHouse / Promsileus / Loki credentials.
+For orgs with their own ClickHouse / Prometheus / Loki credentials.
 
 **REQUIRED PROMPT — gather credentials structurally** via
 `AskUserQuestion`. Multiple questions in one batch:
@@ -183,7 +183,7 @@ multiSelect: true
 header: "Datasources"
 options:
   - ClickHouse (e.g. Xatu)
-  - Promsileus
+  - Prometheus
   - Loki
   - Sila node (RPC)
 
@@ -208,7 +208,7 @@ and reference them in the config:
 
 ```bash
 echo 'export CH_PASSWORD="..."' >> ~/.bashrc       # user does this
-echo 'export PROM_PASSWORD="..."' >> ~/.bashrc     # if using Promsileus
+echo 'export PROM_PASSWORD="..."' >> ~/.bashrc     # if using Prometheus
 echo 'export LOKI_PASSWORD="..."' >> ~/.bashrc     # if using Loki
 ```
 
@@ -234,7 +234,7 @@ docker run -d --name panda-proxy -p 18081:18081 \
   -e CH_PASSWORD -e PROM_PASSWORD -e LOKI_PASSWORD \
   -v ~/panda-proxy/proxy-config.yaml:/config/proxy-config.yaml:ro \
   --entrypoint /app/panda-proxy \
-  silpandaops/panda:server-latest \
+  ethpandaops/panda:server-latest \
   --config /config/proxy-config.yaml
 ```
 
@@ -247,8 +247,8 @@ proxy:
 
 Then `panda init` skips the OAuth flow.
 
-See [proxy-config.example.yaml](https://github.com/silpandaops/panda/blob/master/proxy-config.example.yaml)
-for the full schema (Promsileus, Loki, silnodes too).
+See [proxy-config.example.yaml](https://github.com/ethpandaops/panda/blob/master/proxy-config.example.yaml)
+for the full schema (Prometheus, Loki, ethnodes too).
 
 ## Verify
 
@@ -273,7 +273,7 @@ Edit `~/.claude.json` to add the MCP server entry:
 ```json
 {
   "mcpServers": {
-    "silpandaops-panda": {
+    "ethpandaops-panda": {
       "type": "http",
       "url": "http://localhost:2480/mcp"
     }
@@ -282,7 +282,7 @@ Edit `~/.claude.json` to add the MCP server entry:
 ```
 
 Restart Claude Code (or whatever MCP client). The tools `execute_python`,
-`manage_session`, and `search` should appear under the `silpandaops-panda`
+`manage_session`, and `search` should appear under the `ethpandaops-panda`
 namespace.
 
 ## What Panda exposes (datasources)
@@ -290,20 +290,20 @@ namespace.
 | datasource | what's there |
 |---|---|
 | ClickHouse `xatu` | Beacon-chain data lake (blocks, attestations, validators, etc.) |
-| Promsileus `primary` | Time-series metrics from SilPandaOps infrastructure |
+| Prometheus `primary` | Time-series metrics from SilPandaOps infrastructure |
 | Loki `primary` | Logs from SilPandaOps infrastructure |
-| `silnode` | Direct Sila node access (read-only RPC) |
+| `ethnode` | Direct Sila node access (read-only RPC) |
 
 **Benchmarkoor results** are not (as of 2026-05-10) a directly named
 datasource. The benchmarkoor service stores output in S3
 (`repricings/results`) gated by the same GitHub OAuth. Check via
-Panda whether they've been ingested into Promsileus or ClickHouse:
+Panda whether they've been ingested into Prometheus or ClickHouse:
 
 ```python
 # Inside `panda execute --code '...'`:
 import panda
-# Try Promsileus
-print(panda.promsileus("primary").query("benchmarkoor_test_duration_seconds"))
+# Try Prometheus
+print(panda.prometheus("primary").query("benchmarkoor_test_duration_seconds"))
 # Try ClickHouse table listing
 print(panda.clickhouse("xatu").execute("SHOW TABLES LIKE '%benchmark%'"))
 ```

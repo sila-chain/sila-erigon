@@ -31,7 +31,7 @@ var (
 	// UncleHash is the known hash of the empty uncle set.
 	UncleHash = common.HexToHash("1dcc4de8dec75d7aab85b567b6ccd41ad312451b948a7413f0a142fd40d49347") // rlpHash([]*types.Header(nil))
 
-	// CodeHash is the known hash of the empty SAVM bytecode.
+	// CodeHash is the known hash of the empty EVM bytecode.
 	CodeHash = common.HexToHash("c5d2460186f7233c927e7db2dcc703c0e500b653ca82273b7bfad8045d85a470") // crypto.Keccak256Hash(nil)
 
 	// TxsHash is the known hash of the empty transaction set.

@@ -21,12 +21,12 @@ import (
 	"fmt"
 
 	"github.com/sila-chain/sila-erigon/cl/clparams"
-	"github.com/sila-chain/sila-erigon/cl/utils"
-	"github.com/sila-chain/sila-erigon/cl/utils/sil2shuffle"
+	"github.com/sila-chain/sila-erigon/cl/utils/eth2shuffle"
 	"github.com/sila-chain/sila-erigon/common"
+	"github.com/sila-chain/sila-erigon/common/crypto"
 )
 
-func ComputeShuffledIndex(conf *clparams.BeaconChainConfig, ind, ind_count uint64, seed [32]byte, preInputs [][32]byte, hashFunc utils.HashFunc) (uint64, error) {
+func ComputeShuffledIndex(conf *clparams.BeaconChainConfig, ind, ind_count uint64, seed [32]byte, preInputs [][32]byte, hashFunc crypto.HashFunc) (uint64, error) {
 	if ind >= ind_count {
 		return 0, fmt.Errorf("index=%d must be less than the index count=%d", ind, ind_count)
 	}
@@ -65,7 +65,7 @@ func ComputeShuffledIndexPreInputs(conf *clparams.BeaconChainConfig, seed [32]by
 	copy(buf[:32], seed[:])
 	for i := range ret {
 		buf[32] = byte(i)
-		ret[i] = utils.Sha256(buf[:])
+		ret[i] = crypto.Sha256(buf[:])
 	}
 	return ret
 }
@@ -75,19 +75,18 @@ func GetSeed(beaconConfig *clparams.BeaconChainConfig, mix common.Hash, epoch ui
 	binary.LittleEndian.PutUint64(epochByteArray, epoch)
 	input := append(domain[:], epochByteArray...)
 	input = append(input, mix[:]...)
-	return utils.Sha256(input)
+	return crypto.Sha256(input)
 }
 
 func ComputeShuffledIndicies(beaconConfig *clparams.BeaconChainConfig, mix common.Hash, out, indicies []uint64, slot uint64) []uint64 {
 	copy(out, indicies)
-	hashFunc := utils.OptimizedSha256NotThreadSafe()
 	epoch := slot / beaconConfig.SlotsPerEpoch
 	seed := GetSeed(beaconConfig, mix, epoch, beaconConfig.DomainBeaconAttester)
 	var hashed common.Hash
-	sil2ShuffleHashFunc := func(data []byte) []byte {
-		hashed = hashFunc(data)
+	eth2ShuffleHashFunc := func(data []byte) []byte {
+		hashed = crypto.Sha256(data)
 		return hashed[:]
 	}
-	sil2shuffle.UnshuffleList(sil2ShuffleHashFunc, out, uint8(beaconConfig.ShuffleRoundCount), seed)
+	eth2shuffle.UnshuffleList(eth2ShuffleHashFunc, out, uint8(beaconConfig.ShuffleRoundCount), seed)
 	return out
 }

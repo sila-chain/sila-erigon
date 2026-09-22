@@ -32,6 +32,7 @@ import (
 	"github.com/sila-chain/sila-erigon/cl/persistence/beacon_indicies"
 	"github.com/sila-chain/sila-erigon/common"
 	"github.com/sila-chain/sila-erigon/common/log/v3"
+	"github.com/sila-chain/sila-erigon/db/kv"
 )
 
 func TestGetHeadersIncludesFinalized(t *testing.T) {
@@ -110,7 +111,7 @@ func TestGetHeadersIncludesFinalized(t *testing.T) {
 			server := httptest.NewServer(handler.mux)
 			defer server.Close()
 
-			resp, err := http.Get(server.URL + "/sil/v1/beacon/headers?parent_root=0x" + common.Bytes2Hex(tc.parentRoot[:]))
+			resp, err := http.Get(server.URL + "/sila/v1/beacon/headers?parent_root=0x" + common.Bytes2Hex(tc.parentRoot[:]))
 			require.NoError(t, err)
 			defer resp.Body.Close()
 			require.Equal(t, http.StatusOK, resp.StatusCode)
@@ -134,4 +135,31 @@ func TestGetHeadersIncludesFinalized(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestGetHeadHeaderIsCanonicalBeforeDatabasePromotion(t *testing.T) {
+	db, blocks, _, _, _, handler, _, _, fcu, _ := setupTestingHandler(t, clparams.Phase0Version, log.Root(), false)
+	head := blocks[len(blocks)-1]
+	headRoot, err := head.Block.HashSSZ()
+	require.NoError(t, err)
+	fcu.HeadVal = headRoot
+	fcu.HeadSlotVal = head.Block.Slot
+
+	require.NoError(t, db.Update(context.Background(), func(tx kv.RwTx) error {
+		return beacon_indicies.TruncateCanonicalChain(context.Background(), tx, head.Block.Slot)
+	}))
+
+	server := httptest.NewServer(handler.mux)
+	defer server.Close()
+	resp, err := http.Get(server.URL + "/sila/v1/beacon/headers/head")
+	require.NoError(t, err)
+	defer resp.Body.Close()
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+
+	var body struct {
+		Data headerResponse `json:"data"`
+	}
+	require.NoError(t, json.NewDecoder(resp.Body).Decode(&body))
+	require.Equal(t, common.Hash(headRoot), body.Data.Root)
+	require.True(t, body.Data.Canonical)
 }

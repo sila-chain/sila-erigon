@@ -113,7 +113,7 @@ func importChain(ctx context.Context, cliCtx *cli.Command) error {
 	// p2p has no disable flag; a one-shot import needs no peers.
 	nodeCfg.DisableSentry = true
 
-	silCfg := node.NewSilConfigUrfave(ctx, cliCtx, nodeCfg, logger)
+	silCfg := node.NewEthConfigUrfave(ctx, cliCtx, nodeCfg, logger)
 	// Skip the ~2s KZG warmup: Stop waits it out on exit, and kzg.Ctx()
 	// lazy-inits if a block actually needs the trusted setup.
 	silCfg.WarmupKzgCtxOnInit = false
@@ -391,7 +391,7 @@ func InsertChain(sila *sil.Sila, chain *blockgen.ChainPack, setHead bool) error 
 		insertedBlocks[block.NumberU64()] = struct{}{}
 	}
 
-	chainRW := chainreader.NewChainReaderSil1(sila.ChainConfig(), sila.ExecutionModule(), time.Hour)
+	chainRW := chainreader.NewChainReaderEth1(sila.ChainConfig(), sila.ExecutionModule(), time.Hour)
 
 	if err := chainRW.InsertBlocks(ctx, chain.Blocks, nil); err != nil {
 		return err

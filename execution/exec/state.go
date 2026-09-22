@@ -42,7 +42,7 @@ import (
 	"github.com/sila-chain/sila-erigon/execution/tracing/calltracer"
 	"github.com/sila-chain/sila-erigon/execution/types"
 	"github.com/sila-chain/sila-erigon/execution/vm"
-	"github.com/sila-chain/sila-erigon/execution/vm/savmtypes"
+	"github.com/sila-chain/sila-erigon/execution/vm/evmtypes"
 	"github.com/sila-chain/sila-erigon/node/shards"
 )
 
@@ -128,7 +128,7 @@ type Worker struct {
 	results *ResultsQueue
 	chain   rules.ChainReader
 
-	savm *vm.SAVM
+	evm *vm.EVM
 	ibs *state.IntraBlockState
 
 	dirs datadir.Dirs
@@ -148,7 +148,7 @@ type Worker struct {
 	collectorAcc *kvmetrics.DomainMetrics
 }
 
-// installWorkerGetHash replaces the SAVM's GetHash function with one that
+// installWorkerGetHash replaces the EVM's GetHash function with one that
 // uses the worker's own chainTx for BLOCKHASH lookups, avoiding any share
 // of the executeBlocks goroutine's roTx across worker goroutines (data
 // race). chainTx is already overlay-aware (see resetTx) so headers staged
@@ -161,7 +161,7 @@ func (rw *Worker) installWorkerGetHash(txTask Task) {
 	workerTx := rw.chainTx
 	br := rw.blockReader
 	ctx := rw.ctx
-	rw.savm.Context.GetHash = protocol.GetHashFn(header, func(hash common.Hash, number uint64) (*types.Header, error) {
+	rw.evm.Context.GetHash = protocol.GetHashFn(header, func(hash common.Hash, number uint64) (*types.Header, error) {
 		h, err := br.Header(ctx, workerTx, hash, number)
 		if h == nil && err == nil {
 			h = &types.Header{}
@@ -190,7 +190,7 @@ func NewWorker(ctx context.Context, background bool, metrics *WorkerMetrics, cha
 		results:     results,
 		engine:      engine,
 
-		savm: vm.NewSAVM(savmtypes.BlockContext{}, savmtypes.TxContext{}, nil, chainConfig, vm.Config{}),
+		evm: vm.NewEVM(evmtypes.BlockContext{}, evmtypes.TxContext{}, nil, chainConfig, vm.Config{}),
 
 		dirs:         dirs,
 		metrics:      metrics,
@@ -538,7 +538,7 @@ func (rw *Worker) RunTxTaskNoLock(txTask Task) *TxResult {
 
 	rw.resetTxNum(txTask.Version().TxNum)
 
-	if err := txTask.Reset(rw.savm, rw.ibs, callTracer); err != nil {
+	if err := txTask.Reset(rw.evm, rw.ibs, callTracer); err != nil {
 		return &TxResult{
 			Task: txTask,
 			Err:  err,
@@ -551,7 +551,7 @@ func (rw *Worker) RunTxTaskNoLock(txTask Task) *TxResult {
 		rw.installWorkerGetHash(txTask)
 	}
 
-	result := txTask.Execute(rw.savm, rw.engine, rw.genesis, rw.ibs, rw.stateWriter, rw.chainConfig, rw.chain, rw.dirs, true)
+	result := txTask.Execute(rw.evm, rw.engine, rw.genesis, rw.ibs, rw.stateWriter, rw.chainConfig, rw.chain, rw.dirs, true)
 
 	if result.Task == nil {
 		result.Task = txTask
@@ -581,7 +581,7 @@ func NewWorkersPool(ctx context.Context, accumulator *shards.Accumulator, backgr
 	rws = NewResultsQueue(resultsSize, workerCount)
 
 	g, gctx := errgroup.WithContext(ctx)
-	for i := 0; i < workerCount; i++ {
+	for i := range workerCount {
 		reconWorkers[i] = NewWorker(gctx, background, metrics, chainDb, in, blockReader, chainConfig, genesis, rws, engine, dirs, logger)
 
 		if rs != nil {
@@ -597,7 +597,7 @@ func NewWorkersPool(ctx context.Context, accumulator *shards.Accumulator, backgr
 		}
 	}
 	if background {
-		for i := 0; i < workerCount; i++ {
+		for i := range workerCount {
 			g.Go(func() error {
 				return reconWorkers[i].Run()
 			})

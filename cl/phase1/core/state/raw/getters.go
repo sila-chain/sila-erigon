@@ -76,12 +76,12 @@ func (b *BeaconState) StateRoots() solid.HashVectorSSZ {
 	return b.stateRoots
 }
 
-func (b *BeaconState) Sil1Data() *cltypes.Sil1Data {
-	return b.sil1Data
+func (b *BeaconState) Eth1Data() *cltypes.Eth1Data {
+	return b.eth1Data
 }
 
-func (b *BeaconState) Sil1DataVotes() *solid.ListSSZ[*cltypes.Sil1Data] {
-	return b.sil1DataVotes
+func (b *BeaconState) Eth1DataVotes() *solid.ListSSZ[*cltypes.Eth1Data] {
+	return b.eth1DataVotes
 }
 
 func (b *BeaconState) Slashings() solid.Uint64VectorSSZ {
@@ -96,8 +96,8 @@ func (b *BeaconState) InactivityScores() solid.Uint64ListSSZ {
 	return b.inactivityScores
 }
 
-func (b *BeaconState) Sil1DepositIndex() uint64 {
-	return b.sil1DepositIndex
+func (b *BeaconState) Eth1DepositIndex() uint64 {
+	return b.eth1DepositIndex
 }
 
 func (b *BeaconState) ValidatorSet() *solid.ValidatorSet {
@@ -295,7 +295,7 @@ func (b *BeaconState) NextSyncCommittee() *solid.SyncCommittee {
 	return b.nextSyncCommittee
 }
 
-func (b *BeaconState) LatestExecutionPayloadHeader() *cltypes.Sil1Header {
+func (b *BeaconState) LatestExecutionPayloadHeader() *cltypes.Eth1Header {
 	return b.latestExecutionPayloadHeader
 }
 

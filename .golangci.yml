@@ -40,7 +40,7 @@ linters:
     - zerologlint # not don't use Zerolog
     - wastedassign # `ineffassign` linter is enabled by default
     - spancheck # we don't use OpenTelemetry
-    - loggsrcheck # we don't use Zap
+    - loggercheck # we don't use Zap
     - unconvert # not enough profit from always enabling
   settings:
     goconst:
@@ -89,22 +89,6 @@ linters:
           rules: rules.go
         underef:
           skipRecvDeref: true
-    modernize:
-      disable: # each disabled analyzer has an existing backlog; enable it once its findings are cleared
-        - omitzero
-        - rangeint
-        - reflecttypefor
-        - slicesbackward
-        - slicescontains
-        - slicessort
-        - stditerators
-        - stringsbuilder
-        - stringscut
-        - stringscutprefix
-        - testingcontext
-        - waitgroupgo
-        - waitgroup
-        - fmtappendf
     govet:
       enable:
         - nilness

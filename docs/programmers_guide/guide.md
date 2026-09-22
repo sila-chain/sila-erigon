@@ -27,14 +27,14 @@ Secondly, if a transaction signed by an account is sent to no particular address
 , and it ends up creating a new smart contract account, the address of such newly created smart contract account is
 calculated based on the current nonce of the "creator" account. For smart contract accounts, nonce is important
 when `CREATE` opcode is executed on behalf of such account. This computation is performed in the member
-function `Create` of the type `SAVM` [execution/vm/savm.go](../../execution/vm/savm.go). Note the difference between the member
+function `Create` of the type `EVM` [execution/vm/evm.go](../../execution/vm/evm.go). Note the difference between the member
 function `Create2`, where the address of the newly created contract is independent of the nonce. For contract accounts,
 the nonce is important in the context of creating new contracts via `CREATE` opcode.
 
 #### Balance
 
-Number of the type `*big.Int`. Since balance is denominated in wei, and there 10^18 wei in each Siler, the maximum
-balance that needs to be representable is 110'000'000 (roughly amount of sila-mainnet Siler in existence, but can be more for
+Number of the type `*big.Int`. Since balance is denominated in wei, and there 10^18 wei in each Sila, the maximum
+balance that needs to be representable is 110'000'000 (roughly amount of sila-mainnet Sila in existence, but can be more for
 testnets and private networks), multiplied by 10^18, which exceeds the capacity of `uint64`.
 
 #### Root
@@ -558,5 +558,5 @@ Dev Net with Geth nodes
 
 - create somewhere file `erigon.dev` with content `26e86e45f6fc45ec6e2ecd128cec80fa1d1505e5507dcd2ae58c3130a7a97b48`
 - run: `geth account import ./erigon.dev`
-- add to geth flag `--miner.silerbase=67b1d87101671b127f5f8714789c7192f7ad340e`
+- add to geth flag `--miner.etherbase=67b1d87101671b127f5f8714789c7192f7ad340e`
 - follow https://geth.sila.org/docs/interface/private-network

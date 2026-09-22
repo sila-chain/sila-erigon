@@ -47,11 +47,11 @@ var ForksFork = spectest.HandlerFunc(func(t *testing.T, root fs.FS, c spectest.T
 	case clparams.BellatrixVersion:
 		err = preState.UpgradeToCapella()
 	case clparams.CapellaVersion:
-		err = preState.UpgradeToSilaDeneb()
+		err = preState.UpgradeToDeneb()
 	case clparams.SilaDenebVersion:
 		err = preState.UpgradeToElectra()
 	case clparams.ElectraVersion:
-		err = preState.UpgradeToSilaFulu()
+		err = preState.UpgradeToFulu()
 	case clparams.SilaFuluVersion:
 		err = preState.UpgradeToGloas()
 	default:

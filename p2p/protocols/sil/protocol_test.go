@@ -76,8 +76,8 @@ func TestGetBlockHeadersDataEncodeDecode(t *testing.T) {
 	}
 }
 
-// TestSil66EmptyMessages tests encoding of empty sil66 messages
-func TestSil66EmptyMessages(t *testing.T) {
+// TestEth66EmptyMessages tests encoding of empty eth66 messages
+func TestEth66EmptyMessages(t *testing.T) {
 	// All empty messages encodes to the same format
 	want := common.FromHex("c4820457c0")
 
@@ -116,8 +116,8 @@ func TestSil66EmptyMessages(t *testing.T) {
 
 }
 
-// TestSil66Messages tests the encoding of all redefined sil66 messages
-func TestSil66Messages(t *testing.T) {
+// TestEth66Messages tests the encoding of all redefined eth66 messages
+func TestEth66Messages(t *testing.T) {
 
 	// Some basic structs used during testing
 	var (
@@ -326,36 +326,36 @@ func TestBlockAccessListsPacket66RoundTrip(t *testing.T) {
 	})
 }
 
-// TestSil71ProtocolRegistration verifies the sil/71 version is registered in
+// TestEth71ProtocolRegistration verifies the sil/71 version is registered in
 // the protocol name/length tables and that the two new message codes route to
 // their sentry MessageId counterparts via ToProto/FromProto.
-func TestSil71ProtocolRegistration(t *testing.T) {
-	if name, ok := ProtocolToString[direct.SIL71]; !ok || name != "sil71" {
-		t.Fatalf("ProtocolToString[SIL71] = (%q, %v), want (sil71, true)", name, ok)
+func TestEth71ProtocolRegistration(t *testing.T) {
+	if name, ok := ProtocolToString[direct.ETH71]; !ok || name != "eth71" {
+		t.Fatalf("ProtocolToString[ETH71] = (%q, %v), want (eth71, true)", name, ok)
 	}
-	if length, ok := ProtocolLengths[direct.SIL71]; !ok || length != 20 {
-		t.Fatalf("ProtocolLengths[SIL71] = (%d, %v), want (20, true)", length, ok)
+	if length, ok := ProtocolLengths[direct.ETH71]; !ok || length != 20 {
+		t.Fatalf("ProtocolLengths[ETH71] = (%d, %v), want (20, true)", length, ok)
 	}
 
-	fwd := ToProto[direct.SIL71]
+	fwd := ToProto[direct.ETH71]
 	if fwd == nil {
-		t.Fatal("ToProto has no SIL71 entry")
+		t.Fatal("ToProto has no ETH71 entry")
 	}
 	if got := fwd[GetBlockAccessListsMsg]; got != sentryproto.MessageId_GET_BLOCK_ACCESS_LISTS_71 {
-		t.Errorf("ToProto[SIL71][GetBlockAccessListsMsg] = %v, want GET_BLOCK_ACCESS_LISTS_71", got)
+		t.Errorf("ToProto[ETH71][GetBlockAccessListsMsg] = %v, want GET_BLOCK_ACCESS_LISTS_71", got)
 	}
 	if got := fwd[BlockAccessListsMsg]; got != sentryproto.MessageId_BLOCK_ACCESS_LISTS_71 {
-		t.Errorf("ToProto[SIL71][BlockAccessListsMsg] = %v, want BLOCK_ACCESS_LISTS_71", got)
+		t.Errorf("ToProto[ETH71][BlockAccessListsMsg] = %v, want BLOCK_ACCESS_LISTS_71", got)
 	}
 
-	rev := FromProto[direct.SIL71]
+	rev := FromProto[direct.ETH71]
 	if rev == nil {
-		t.Fatal("FromProto has no SIL71 entry")
+		t.Fatal("FromProto has no ETH71 entry")
 	}
 	if got := rev[sentryproto.MessageId_GET_BLOCK_ACCESS_LISTS_71]; got != GetBlockAccessListsMsg {
-		t.Errorf("FromProto[SIL71][GET_BLOCK_ACCESS_LISTS_71] = %v, want GetBlockAccessListsMsg", got)
+		t.Errorf("FromProto[ETH71][GET_BLOCK_ACCESS_LISTS_71] = %v, want GetBlockAccessListsMsg", got)
 	}
 	if got := rev[sentryproto.MessageId_BLOCK_ACCESS_LISTS_71]; got != BlockAccessListsMsg {
-		t.Errorf("FromProto[SIL71][BLOCK_ACCESS_LISTS_71] = %v, want BlockAccessListsMsg", got)
+		t.Errorf("FromProto[ETH71][BLOCK_ACCESS_LISTS_71] = %v, want BlockAccessListsMsg", got)
 	}
 }

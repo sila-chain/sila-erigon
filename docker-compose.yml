@@ -68,16 +68,16 @@ services:
       --private.api.addr=erigon:9090 --txpool.api.addr=txpool:9094 --datadir=/home/erigon/.local/share/erigon
     ports: [ "8545:8545" ]
 
-  promsileus:
-    image: prom/promsileus:v2.51.2
+  prometheus:
+    image: prom/prometheus:v2.51.2
     user: ${DOCKER_UID:-1000}:${DOCKER_GID:-1000} # Uses erigon user from Dockerfile
-    command: --log.level=warn --config.file=/etc/promsileus/promsileus.yml --storage.tsdb.path=/promsileus --storage.tsdb.retention.time=150d --web.console.libraries=/usr/share/promsileus/console_libraries --web.console.templates=/usr/share/promsileus/consoles
+    command: --log.level=warn --config.file=/etc/prometheus/prometheus.yml --storage.tsdb.path=/prometheus --storage.tsdb.retention.time=150d --web.console.libraries=/usr/share/prometheus/console_libraries --web.console.templates=/usr/share/prometheus/consoles
     extra_hosts:
       - "host.docker.internal:host-gateway"
     ports: [ "9090:9090" ]
     volumes:
-      - ${ERIGON_PROMSILEUS_CONFIG:-./cmd/promsileus/promsileus.yml}:/etc/promsileus/promsileus.yml
-      - ${XDG_DATA_HOME:-~/.local/share}/erigon-promsileus:/promsileus
+      - ${ERIGON_PROMETHEUS_CONFIG:-./cmd/prometheus/prometheus.yml}:/etc/prometheus/prometheus.yml
+      - ${XDG_DATA_HOME:-~/.local/share}/erigon-prometheus:/prometheus
     restart: unless-stopped
 
   grafana:
@@ -85,9 +85,9 @@ services:
     user: "472:0" # required for grafana version >= 7.3
     ports: [ "3000:3000" ]
     volumes:
-      - ${ERIGON_GRAFANA_CONFIG:-./cmd/promsileus/grafana.ini}:/etc/grafana/grafana.ini
-      - ./cmd/promsileus/datasources:/etc/grafana/provisioning/datasources
-      - ${ERIGON_GRAFANA_DASHBOARD:-./cmd/promsileus/dashboards}:/etc/grafana/provisioning/dashboards
+      - ${ERIGON_GRAFANA_CONFIG:-./cmd/prometheus/grafana.ini}:/etc/grafana/grafana.ini
+      - ./cmd/prometheus/datasources:/etc/grafana/provisioning/datasources
+      - ${ERIGON_GRAFANA_DASHBOARD:-./cmd/prometheus/dashboards}:/etc/grafana/provisioning/dashboards
       - ${XDG_DATA_HOME:-~/.local/share}/erigon-grafana:/var/lib/grafana
     restart: unless-stopped
 

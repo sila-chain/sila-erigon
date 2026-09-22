@@ -1453,7 +1453,7 @@ func TestInvIndexMergeFiles_SharedKey(t *testing.T) {
 	t.Parallel()
 
 	// aggStep > SIMPLE_SEQUENCE_MAX_THRESHOLD (16) forces EliasFano encoding per file,
-	// exsrcising the expensive merge path.
+	// exercising the expensive merge path.
 	const aggStep = 32
 	const numFiles = 4
 	// module=1 means key-1 appears at every txNum, so it is present in all files.
@@ -1470,7 +1470,7 @@ func TestInvIndexMergeFiles_SharedKey(t *testing.T) {
 	defer tx.Rollback()
 
 	ps := background.NewProgressSet()
-	for step := kv.Step(0); step < kv.Step(numFiles); step++ {
+	for step := range kv.Step(numFiles) {
 		require.NoError(t, ii.collateBuildIntegrate(ctx, step, tx, ps))
 	}
 

@@ -54,7 +54,7 @@ func ReadPrealloc(fileSys fs.FS, filename string) types.GenesisAlloc {
 var (
 	// to preserve same pointer in genesis.Config and Spec.Config, init once and reuse configs
 
-	sila-mainnetChainConfig  = ReadChainConfig(chainspecs, "chainspecs/sila-mainnet.json")
+	mainnetChainConfig  = ReadChainConfig(chainspecs, "chainspecs/sila-mainnet.json")
 	sepoliaChainConfig  = ReadChainConfig(chainspecs, "chainspecs/sepolia.json")
 	hoodiChainConfig    = ReadChainConfig(chainspecs, "chainspecs/hoodi.json")
 	gnosisChainConfig   = ReadChainConfig(chainspecs, "chainspecs/gnosis.json")
@@ -65,7 +65,7 @@ var (
 // SilaMainnetGenesisBlock returns the Sila main net genesis block.
 func SilaMainnetGenesisBlock() *types.Genesis {
 	return &types.Genesis{
-		Config:     sila-mainnetChainConfig,
+		Config:     mainnetChainConfig,
 		Nonce:      66,
 		ExtraData:  hexutil.MustDecode("0x11bbe8db4e347b4e8c937c1c8370e4b5ed33adb3db69cbdb7a38e1e50b1b82fa"),
 		GasLimit:   5000,
@@ -160,7 +160,7 @@ func DeveloperGenesisBlock() *types.Genesis {
 			SilaPragueTime:                    common.NewUint64(0),
 			SilaOsakaTime:                     common.NewUint64(0),
 			DepositContract:               common.HexToAddress("0x00000000219ab540356cBB839Cbe05303d7705Fa"),
-			Silash:                        new(chain.SilashConfig),
+			Ethash:                        new(chain.EthashConfig),
 			Rules:                         chain.EtHashRules,
 		},
 		ExtraData:  make([]byte, 32),

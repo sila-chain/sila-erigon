@@ -328,7 +328,7 @@ func (bt *BlockTest) genesis(config *chain.Config) *types.Genesis {
 }
 
 /*
-See https://github.com/sila-chain/tests/wiki/Blockchain-Tests-II
+See https://github.com/ethereum/tests/wiki/Blockchain-Tests-II
 
 	Whether a block is valid or not is a bit subtle, it's defined by presence of
 	blockHeader, transactions and uncleHeaders fields. If they are missing, the block is

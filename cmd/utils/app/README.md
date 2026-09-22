@@ -58,15 +58,15 @@ The following configuration can be used to upload blocks from genesis where:
 |                                                    |                                                                                                                                                                            |
 |----------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | sync.loop.prune.limit=500000                       | Sets the records to be pruned to the database to 500,000 per iteration (as opposed to 100)                                                                                 |
-| upload.location=r2:erigon-v2-snapshots-bor-sila-mainnet | Specified the rclone location to upload snapshot to                                                                                                                        |
+| upload.location=r2:erigon-v2-snapshots-bor-mainnet | Specified the rclone location to upload snapshot to                                                                                                                        |
 | upload.from=earliest                               | Sets the upload start location to be the earliest available block, which will be 0 in the case of a fresh installation, or specified by the last block in the chaindata db |
 | upload.snapshot.limit=1500000                      | Tells the uploader to keep a maximum 1,500,000 blocks in the `snapshots` before deleting the aged snapshot                                                                 |
 | snapshot.version=2                                 | Indivates the version to be appended to snapshot file names when they are creatated                                                                                        |
 
 ```shell
-erigon/build/bin/erigon snapshots uploader --datadir=~/snapshots/bor-sila-mainnet --chain=bor-sila-mainnet \
+erigon/build/bin/erigon snapshots uploader --datadir=~/snapshots/bor-mainnet --chain=bor-mainnet \
   --bor.heimdall=https://heimdall-api.polygon.technology --sync.loop.prune.limit=500000 \
-  --upload.location=r2:erigon-v2-snapshots-bor-sila-mainnet --upload.from=earliest --snapshot.version=2 \
+  --upload.location=r2:erigon-v2-snapshots-bor-mainnet --upload.from=earliest --snapshot.version=2 \
   --upload.snapshot.limit=1500000 
 ```
 

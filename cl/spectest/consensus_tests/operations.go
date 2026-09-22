@@ -344,7 +344,7 @@ func operationWithdrawalHandler(t *testing.T, root fs.FS, c spectest.TestCase) e
 	// rather than extracted from an execution payload.
 	var withdrawals *solid.ListSSZ[*cltypes.Withdrawal]
 	if c.Version() < clparams.GloasVersion {
-		executionPayload := cltypes.NewSil1Block(c.Version(), &clparams.SilaMainnetBeaconConfig)
+		executionPayload := cltypes.NewEth1Block(c.Version(), &clparams.SilaMainnetBeaconConfig)
 		if err := spectest.ReadSszOld(root, executionPayload, c.Version(), executionPayloadFileName); err != nil {
 			return err
 		}

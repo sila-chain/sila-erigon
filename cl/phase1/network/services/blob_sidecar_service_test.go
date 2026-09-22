@@ -67,13 +67,13 @@ func getObjectsForBlobSidecarServiceTests(t *testing.T) (*state.CachingBeaconSta
 	return stateObj, block, sidecar
 }
 
-func setupBlobSidecarService(t *testing.T, ctrl *gomock.Controller, test bool) (BlobSidecarsService, *synced_data.SyncedDataManager, *sil_clock.MockSilaClock, *mock_services.ForkChoiceStorageMock) {
+func setupBlobSidecarService(t *testing.T, ctrl *gomock.Controller, test bool) (BlobSidecarsService, *synced_data.SyncedDataManager, *sil_clock.MockEthereumClock, *mock_services.ForkChoiceStorageMock) {
 	ctx := context.Background()
 	ctx2, cn := context.WithTimeout(ctx, 1)
 	cn()
 	cfg := &clparams.SilaMainnetBeaconConfig
 	syncedDataManager := synced_data.NewSyncedDataManager(cfg, true)
-	silClock := sil_clock.NewMockSilaClock(ctrl)
+	silClock := sil_clock.NewMockEthereumClock(ctrl)
 	forkchoiceMock := mock_services.NewForkChoiceStorageMock(t)
 	emitters := beaconevents.NewEventEmitter()
 	blockService := NewBlobSidecarService(ctx2, cfg, forkchoiceMock, syncedDataManager, silClock, emitters, test)

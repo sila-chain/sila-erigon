@@ -196,8 +196,8 @@ func CheckBlockGasInclusion(gp *GasPool, regularGas, stateGas uint64) error {
 //
 //	regular = min(MaxTxnGasLimit, tx.gas)
 //	state   = tx.gas
-func InclusionContributions(gas uint64, isSilaAmsterdam bool) (uint64, uint64) {
-	if !isSilaAmsterdam {
+func InclusionContributions(gas uint64, isAmsterdam bool) (uint64, uint64) {
+	if !isAmsterdam {
 		return gas, 0
 	}
 	return min(params.MaxTxnGasLimit, gas), gas

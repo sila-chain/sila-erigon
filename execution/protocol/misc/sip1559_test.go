@@ -86,7 +86,7 @@ func TestBlockGasLimits(t *testing.T) {
 			Number:   *uint256.NewInt(tc.pNum + 1),
 		}
 		cfg := config()
-		err := VerifySip1559Header(cfg, parent, header)
+		err := VerifyEip1559Header(cfg, parent, header)
 		if err == nil {
 			err = VerifyParentGasLimit(cfg, parent, header)
 		}

@@ -44,14 +44,14 @@ type Config struct {
 	TraceJumpDest bool // Print transaction hashes where jumpdest analysis was useful
 	NoReceipts    bool // Do not calculate receipts
 	ReadOnly      bool // Do no perform any block finalisation
-	StatelessExec bool // true is certain conditions (like state trie root hash matching) need to be relaxed for stateless SAVM execution
+	StatelessExec bool // true is certain conditions (like state trie root hash matching) need to be relaxed for stateless EVM execution
 	RestoreState  bool // Revert all changes made to the state (useful for constant system calls)
 
-	ExtraSips []int // Additional SIPS that are to be enabled
+	ExtraEips []int // Additional SIPS that are to be enabled
 }
 
-func (vmConfig *Config) HasSip3860(rules *chain.Rules) bool {
-	return slices.Contains(vmConfig.ExtraSips, 3860) || rules.IsSilaShanghai
+func (vmConfig *Config) HasEip3860(rules *chain.Rules) bool {
+	return slices.Contains(vmConfig.ExtraEips, 3860) || rules.IsShanghai
 }
 
 // CallContext contains the things that are per-call, such as stack and memory,
@@ -139,6 +139,8 @@ func (c *CallContext) put() {
 	// idle in the pool; unique.Handle values keep interned entries alive.
 	c.cachedKey = accounts.NilKey
 	c.cachedAddr = accounts.NilAddress
+	c.input = nil
+	c.Contract = Contract{}
 	contextPool.Put(c)
 }
 
@@ -190,10 +192,10 @@ func useGas(initial uint64, gas uint64, tracer *tracing.Hooks, reason tracing.Ga
 
 // useMdGas charges gas in the requested dimension. State charges that
 // exceed the reservoir spill the deficit into the regular dimension. No
-// SAVM-level tracker is touched here — spill accounting lives on
+// EVM-level tracker is touched here — spill accounting lives on
 // CallContext.stateGasSpill (for in-loop charges via CallContext.useMdGas)
 // or on the caller's local gasUsed accumulator (for code-deposit charges
-// in savm.create after Run returns).
+// in evm.create after Run returns).
 func useMdGas(initial mdgas.MdGas, gas uint64, t mdgas.MdGasType, tracer *tracing.Hooks, reason tracing.GasChangeReason) (mdgas.MdGas, uint64, bool) {
 	var ok bool
 	switch t {
@@ -290,9 +292,9 @@ func (ctx *CallContext) restoreChildGas(returnGas mdgas.MdGas, tracer *tracing.H
 
 // callGas builds the MdGas to pass to a child CALL frame from the
 // pre-computed callGasTemp (63/64 rule) and the current state reservoir.
-func (ctx *CallContext) callGas(savm *SAVM) mdgas.MdGas {
+func (ctx *CallContext) callGas(evm *EVM) mdgas.MdGas {
 	return mdgas.MdGas{
-		Regular: savm.CallGasTemp(),
+		Regular: evm.CallGasTemp(),
 		State:   ctx.stateGas,
 	}
 }
@@ -311,19 +313,19 @@ func copyJumpTable(jt *JumpTable) *JumpTable {
 func jumpTable(chainRules *chain.Rules, cfg Config) *JumpTable {
 	var jt *JumpTable
 	switch {
-	case chainRules.IsSilaAmsterdam:
+	case chainRules.IsAmsterdam:
 		jt = &amsterdamInstructionSet
-	case chainRules.IsSilaOsaka:
+	case chainRules.IsOsaka:
 		jt = &osakaInstructionSet
 	case chainRules.IsBhilai:
 		jt = &bhilaiInstructionSet
-	case chainRules.IsSilaPrague:
+	case chainRules.IsPrague:
 		jt = &pragueInstructionSet
-	case chainRules.IsSilaCancun:
+	case chainRules.IsCancun:
 		jt = &cancunInstructionSet
 	case chainRules.IsNapoli:
 		jt = &napoliInstructionSet
-	case chainRules.IsSilaShanghai:
+	case chainRules.IsShanghai:
 		jt = &shanghaiInstructionSet
 	case chainRules.IsLondon:
 		jt = &londonInstructionSet
@@ -344,12 +346,12 @@ func jumpTable(chainRules *chain.Rules, cfg Config) *JumpTable {
 	default:
 		jt = &frontierInstructionSet
 	}
-	if len(cfg.ExtraSips) > 0 {
+	if len(cfg.ExtraEips) > 0 {
 		jt = copyJumpTable(jt)
-		for i, sip := range cfg.ExtraSips {
-			if err := EnableSIP(sip, jt); err != nil {
+		for i, sip := range cfg.ExtraEips {
+			if err := EnableEIP(sip, jt); err != nil {
 				// Disable it, so caller can check if it's activated or not
-				cfg.ExtraSips = append(cfg.ExtraSips[:i], cfg.ExtraSips[i+1:]...)
+				cfg.ExtraEips = append(cfg.ExtraEips[:i], cfg.ExtraEips[i+1:]...)
 				log.Error("SIP activation failed", "sip", sip, "err", err)
 			}
 		}
@@ -364,7 +366,7 @@ func jumpTable(chainRules *chain.Rules, cfg Config) *JumpTable {
 // It's important to note that any errors returned by the interpreter should be
 // considered a revert-and-consume-all-gas operation except for
 // ErrExecutionReverted which means revert-and-keep-gas-left.
-func (savm *SAVM) Run(contract Contract, gas mdgas.MdGas, input []byte, readOnly bool) (ret []byte, gasRemaining mdgas.MdGas, gasUsed mdgas.MdGasUsage, err error) {
+func (evm *EVM) Run(contract Contract, gas mdgas.MdGas, input []byte, readOnly bool) (ret []byte, gasRemaining mdgas.MdGas, gasUsed mdgas.MdGasUsage, err error) {
 	// Don't bother with the execution if there's no code.
 	if len(contract.Code) == 0 {
 		return nil, gas, mdgas.MdGasUsage{}, nil
@@ -372,7 +374,7 @@ func (savm *SAVM) Run(contract Contract, gas mdgas.MdGas, input []byte, readOnly
 
 	// Reset the previous call's return data. It's unimportant to preserve the old buffer
 	// as every returning call will return new data anyway.
-	savm.returnData = nil
+	evm.returnData = nil
 
 	var (
 		op          OpCode // current opcode
@@ -388,29 +390,29 @@ func (savm *SAVM) Run(contract Contract, gas mdgas.MdGas, input []byte, readOnly
 		callGas                uint64
 		logged                 bool   // deferred Tracer should ignore already logged steps
 		res                    []byte // result of the opcode execution function
-		tracer                 = savm.config.Tracer
+		tracer                 = evm.config.Tracer
 		debug                  = tracer != nil && (tracer.OnOpcode != nil || tracer.OnGasChange != nil || tracer.OnFault != nil)
-		trace                  = dbg.TraceInstructions && savm.intraBlockState.Trace()
+		trace                  = dbg.TraceInstructions && evm.intraBlockState.Trace()
 		blockNum               uint64
 		txIndex, txIncarnation int
 	)
 
 	// Make sure the readOnly is only set if we aren't in readOnly yet.
 	// This makes also sure that the readOnly flag isn't removed for child calls.
-	restoreReadonly := readOnly && !savm.readOnly
+	restoreReadonly := readOnly && !evm.readOnly
 	if restoreReadonly {
-		savm.readOnly = true
+		evm.readOnly = true
 	}
 	// Increment the call depth which is restricted to 1024
-	savm.depth++
+	evm.depth++
 	defer func() {
 		// first: capture data/memory/state/depth/etc... then clenup them
 		if debug && err != nil {
 			if !logged && tracer.OnOpcode != nil {
-				tracer.OnOpcode(pcCopy, byte(op), gasCopy, cost, callContext, savm.returnData, savm.depth, VMErrorFromErr(err))
+				tracer.OnOpcode(pcCopy, byte(op), gasCopy, cost, callContext, evm.returnData, evm.depth, VMErrorFromErr(err))
 			}
 			if logged && tracer.OnFault != nil {
-				tracer.OnFault(pcCopy, byte(op), gasCopy, cost, callContext, savm.depth, VMErrorFromErr(err))
+				tracer.OnFault(pcCopy, byte(op), gasCopy, cost, callContext, evm.depth, VMErrorFromErr(err))
 			}
 		}
 		// SIP-8037: snapshot the spilled portion and derive the frame's net
@@ -418,16 +420,16 @@ func (savm *SAVM) Run(contract Contract, gas mdgas.MdGas, input []byte, readOnly
 		// clears them. A state charge lowers stateGas (or raises stateGasSpill
 		// on spill) and a refill reverses it, so the net used (signed) is
 		// (initialReservoir - stateGas) + stateGasSpill. gasUsed.Regular is
-		// derived uniformly by savm.call/savm.create's defer from the final
+		// derived uniformly by evm.call/evm.create's defer from the final
 		// gasRemaining (covers precompile/no-code paths and the revert burn).
 		gasUsed.StateSpill = callContext.stateGasSpill
 		gasUsed.State = int64(gas.State) - int64(callContext.stateGas) + int64(callContext.stateGasSpill)
 		// this function must execute _after_: the `CaptureState` needs the stacks before
 		callContext.put()
 		if restoreReadonly {
-			savm.readOnly = false
+			evm.readOnly = false
 		}
-		savm.depth--
+		evm.depth--
 	}()
 
 	// The Interpreter main run loop (contextual). This loop runs until either an
@@ -452,12 +454,12 @@ func (savm *SAVM) Run(contract Contract, gas mdgas.MdGas, input []byte, readOnly
 		if anyTrace {
 			// Capture pre-execution values for tracing.
 			logged, pcCopy, gasCopy = false, pc, callContext.gas
-			blockNum, txIndex, txIncarnation = savm.intraBlockState.BlockNumber(), savm.intraBlockState.TxIndex(), savm.intraBlockState.Incarnation()
+			blockNum, txIndex, txIncarnation = evm.intraBlockState.BlockNumber(), evm.intraBlockState.TxIndex(), evm.intraBlockState.Incarnation()
 		}
 		// Get the operation from the jump table and validate the stack to ensure there are
 		// enough stack items available to perform the operation.
 		op = contract.GetOp(pc)
-		operation := savm.jt[op]
+		operation := evm.jt[op]
 		cost = operation.constantGas // For tracing
 		// Validate stack
 		if sLen := callContext.Stack.len(); sLen < operation.numPop {
@@ -491,11 +493,11 @@ func (savm *SAVM) Run(contract Contract, gas mdgas.MdGas, input []byte, readOnly
 				}
 			}
 			// Reset callGasTemp so we can detect if dynamicGas sets it (CALL variants)
-			savm.callGasTemp = 0
+			evm.callGasTemp = 0
 			// Consume the gas and return an error if not enough gas is available.
 			// cost is explicitly set so that the capture state defer method can get the proper cost
 			var dynamicCost mdgas.MdGas
-			dynamicCost, err = operation.dynamicGas(savm, callContext, callContext.Gas(), memorySize)
+			dynamicCost, err = operation.dynamicGas(evm, callContext, callContext.Gas(), memorySize)
 			if err != nil {
 				if !errors.Is(err, ErrOutOfGas) {
 					err = fmt.Errorf("%w: %w", ErrOutOfGas, err)
@@ -504,7 +506,7 @@ func (savm *SAVM) Run(contract Contract, gas mdgas.MdGas, input []byte, readOnly
 			}
 			if anyTrace {
 				cost += dynamicCost.Regular
-				callGas = operation.constantGas + dynamicCost.Regular - savm.CallGasTemp()
+				callGas = operation.constantGas + dynamicCost.Regular - evm.CallGasTemp()
 				if dbg.TraceDynamicGas && dynamicCost.Regular > 0 {
 					fmt.Printf("%d (%d.%d) Dynamic Gas: %d (%s)\n", blockNum, txIndex, txIncarnation, traceGas(op, callGas, cost), op)
 				}
@@ -536,7 +538,7 @@ func (savm *SAVM) Run(contract Contract, gas mdgas.MdGas, input []byte, readOnly
 				tracer.OnGasChange(gasCopy, gasCopy-cost, tracing.GasChangeCallOpCode)
 			}
 			if tracer.OnOpcode != nil {
-				tracer.OnOpcode(pc, byte(op), gasCopy, cost, callContext, savm.returnData, savm.depth, VMErrorFromErr(err))
+				tracer.OnOpcode(pc, byte(op), gasCopy, cost, callContext, evm.returnData, evm.depth, VMErrorFromErr(err))
 				logged = true
 			}
 		}
@@ -559,7 +561,7 @@ func (savm *SAVM) Run(contract Contract, gas mdgas.MdGas, input []byte, readOnly
 		}
 
 		// execute the operation
-		pc, res, err = operation.execute(pc, savm, callContext)
+		pc, res, err = operation.execute(pc, evm, callContext)
 
 		if err != nil {
 			break

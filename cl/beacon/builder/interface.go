@@ -21,13 +21,13 @@ import (
 
 	"github.com/sila-chain/sila-erigon/cl/cltypes"
 	"github.com/sila-chain/sila-erigon/common"
-	"github.com/sila-chain/sila-erigon/execution/engineapi/engine_types"
+	"github.com/sila-chain/sila-erigon/execution/engineapi/silaEngine_types"
 )
 
 //go:generate mockgen -typed=true -destination=./mock_services/builder_client_mock.go -package=mock_services . BuilderClient
 type BuilderClient interface {
 	RegisterValidator(ctx context.Context, registers []*cltypes.ValidatorRegistration) error
 	GetHeader(ctx context.Context, slot int64, parentHash common.Hash, pubKey common.Bytes48) (*ExecutionHeader, error)
-	SubmitBlindedBlocks(ctx context.Context, block *cltypes.SignedBlindedBeaconBlock) (*cltypes.Sil1Block, *engine_types.BlobsBundle, *cltypes.ExecutionRequests, error)
+	SubmitBlindedBlocks(ctx context.Context, block *cltypes.SignedBlindedBeaconBlock) (*cltypes.Eth1Block, *silaEngine_types.BlobsBundle, *cltypes.ExecutionRequests, error)
 	GetStatus(ctx context.Context) error
 }

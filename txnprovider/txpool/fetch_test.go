@@ -57,7 +57,7 @@ func TestFetch(t *testing.T) {
 	pool.EXPECT().Started().Return(true)
 
 	m := NewMockSentry(ctx, sentryServer)
-	sentryClient, err := direct.NewSentryClientDirect(direct.SIL68, m, nil)
+	sentryClient, err := direct.NewSentryClientDirect(direct.ETH68, m, nil)
 	require.NoError(t, err)
 	var wg sync.WaitGroup
 	fetch := NewFetch(ctx, []sentryproto.SentryClient{sentryClient}, pool, remoteKvClient, nil, u256.N1, log.New(), WithP2PFetcherWg(&wg))
@@ -106,7 +106,7 @@ func TestSendTxnPropagate(t *testing.T) {
 				}).AnyTimes()
 
 		m := NewMockSentry(ctx, sentryServer)
-		sentryClient, err := direct.NewSentryClientDirect(direct.SIL68, m, nil)
+		sentryClient, err := direct.NewSentryClientDirect(direct.ETH68, m, nil)
 		require.NoError(t, err)
 		send := NewSend(ctx, []sentryproto.SentryClient{sentryClient}, log.New())
 		send.BroadcastPooledTxns(testRlps(2), 100)
@@ -138,7 +138,7 @@ func TestSendTxnPropagate(t *testing.T) {
 			Times(times)
 
 		m := NewMockSentry(ctx, sentryServer)
-		sentryClient, err := direct.NewSentryClientDirect(direct.SIL68, m, nil)
+		sentryClient, err := direct.NewSentryClientDirect(direct.ETH68, m, nil)
 		require.NoError(t, err)
 		send := NewSend(ctx, []sentryproto.SentryClient{sentryClient}, log.New())
 		list := make(Hashes, p2pTxPacketLimit*3)
@@ -175,7 +175,7 @@ func TestSendTxnPropagate(t *testing.T) {
 			Times(times)
 
 		m := NewMockSentry(ctx, sentryServer)
-		sentryClient, err := direct.NewSentryClientDirect(direct.SIL68, m, nil)
+		sentryClient, err := direct.NewSentryClientDirect(direct.ETH68, m, nil)
 		require.NoError(t, err)
 		send := NewSend(ctx, []sentryproto.SentryClient{sentryClient}, log.New())
 		send.BroadcastPooledTxns(testRlps(2), 100)
@@ -217,7 +217,7 @@ func TestSendTxnPropagate(t *testing.T) {
 				}).AnyTimes()
 
 		m := NewMockSentry(ctx, sentryServer)
-		sentryClient, err := direct.NewSentryClientDirect(direct.SIL68, m, nil)
+		sentryClient, err := direct.NewSentryClientDirect(direct.ETH68, m, nil)
 		require.NoError(t, err)
 		send := NewSend(ctx, []sentryproto.SentryClient{sentryClient}, log.New())
 		expectPeers := toPeerIDs(1, 2, 42)
@@ -260,9 +260,9 @@ func TestOnNewBlock(t *testing.T) {
 				ChangeBatch: []*remoteproto.StateChange{
 					{
 						Txs: [][]byte{
-							decodeHex(TxnParseSilaMainnetTests[0].PayloadStr),
-							decodeHex(TxnParseSilaMainnetTests[1].PayloadStr),
-							decodeHex(TxnParseSilaMainnetTests[2].PayloadStr),
+							decodeHex(TxnParseMainnetTests[0].PayloadStr),
+							decodeHex(TxnParseMainnetTests[1].PayloadStr),
+							decodeHex(TxnParseMainnetTests[2].PayloadStr),
 						},
 						BlockHeight: 1,
 						BlockHash:   gointerfaces.ConvertHashToH256([32]byte{}),
@@ -337,7 +337,7 @@ func (ms *MockSentry) SetStatus(context.Context, *sentryproto.StatusData) (*sent
 	return &sentryproto.SetStatusReply{}, nil
 }
 func (ms *MockSentry) HandShake(context.Context, *emptypb.Empty) (*sentryproto.HandShakeReply, error) {
-	return &sentryproto.HandShakeReply{Protocol: sentryproto.Protocol_SIL69}, nil
+	return &sentryproto.HandShakeReply{Protocol: sentryproto.Protocol_ETH69}, nil
 }
 func (ms *MockSentry) Messages(req *sentryproto.MessagesRequest, stream sentryproto.Sentry_MessagesServer) error {
 	ms.lock.Lock()
@@ -427,7 +427,7 @@ func TestPenalizePeerForMalformedMessages(t *testing.T) {
 				Times(1)
 
 			m := NewMockSentry(ctx, sentryServer)
-			sentryClient, err := direct.NewSentryClientDirect(direct.SIL68, m, nil)
+			sentryClient, err := direct.NewSentryClientDirect(direct.ETH68, m, nil)
 			require.NoError(t, err)
 
 			fetch := NewFetch(ctx, []sentryproto.SentryClient{sentryClient}, pool, nil, nil, u256.N1, log.New())
@@ -498,7 +498,7 @@ func TestOversizedHashAnnouncement(t *testing.T) {
 				Times(1)
 
 			m := NewMockSentry(ctx, sentryServer)
-			sentryClient, err := direct.NewSentryClientDirect(direct.SIL68, m, nil)
+			sentryClient, err := direct.NewSentryClientDirect(direct.ETH68, m, nil)
 			require.NoError(t, err)
 
 			fetch := NewFetch(ctx, []sentryproto.SentryClient{sentryClient}, pool, nil, nil, u256.N1, log.New())
@@ -525,7 +525,7 @@ func TestCheckPooledTxnAnnouncement(t *testing.T) {
 	pool := NewMockPool(ctrl)
 
 	m := NewMockSentry(ctx, sentryServer)
-	sentryClient, err := direct.NewSentryClientDirect(direct.SIL68, m, nil)
+	sentryClient, err := direct.NewSentryClientDirect(direct.ETH68, m, nil)
 	require.NoError(t, err)
 
 	fetch := NewFetch(ctx, []sentryproto.SentryClient{sentryClient}, pool, nil, nil, u256.N1, log.New())
@@ -631,7 +631,7 @@ func TestCheckBlobSidecar(t *testing.T) {
 	sentryServer := sentryproto.NewMockSentryServer(ctrl)
 	pool := NewMockPool(ctrl)
 	m := NewMockSentry(ctx, sentryServer)
-	sentryClient, err := direct.NewSentryClientDirect(direct.SIL68, m, nil)
+	sentryClient, err := direct.NewSentryClientDirect(direct.ETH68, m, nil)
 	require.NoError(t, err)
 	fetch := NewFetch(ctx, []sentryproto.SentryClient{sentryClient}, pool, nil, nil, u256.N1, log.New())
 
@@ -681,7 +681,7 @@ func TestNoPenaltyOnInternalDBError(t *testing.T) {
 	sentryServer.EXPECT().PenalizePeer(gomock.Any(), gomock.Any()).Times(0)
 
 	m := NewMockSentry(ctx, sentryServer)
-	sentryClient, err := direct.NewSentryClientDirect(direct.SIL68, m, nil)
+	sentryClient, err := direct.NewSentryClientDirect(direct.ETH68, m, nil)
 	require.NoError(t, err)
 
 	fetch := NewFetch(ctx, []sentryproto.SentryClient{sentryClient}, pool, nil, nil, u256.N1, log.New())
@@ -710,7 +710,7 @@ func TestFetchConnectGoroutinesExitOnCancel(t *testing.T) {
 	// Mock sentry server: HandShake returns io.EOF, forcing receiveMessageLoop
 	// and receivePeerLoop into retry-with-backoff loops.
 	srv := &retrySentryServer{}
-	sentryClient, err := direct.NewSentryClientDirect(direct.SIL68, srv, nil)
+	sentryClient, err := direct.NewSentryClientDirect(direct.ETH68, srv, nil)
 	require.NoError(t, err)
 
 	// Mock state changes client: StateChanges returns io.EOF, forcing the
@@ -764,7 +764,7 @@ func (s *retrySentryServer) HandShake(context.Context, *emptypb.Empty) (*sentryp
 
 func testRlps(num int) [][]byte {
 	rlps := make([][]byte, num)
-	for i := 0; i < num; i++ {
+	for i := range num {
 		rlps[i] = []byte{1}
 	}
 	return rlps

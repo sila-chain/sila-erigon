@@ -25,10 +25,10 @@ const noProtocol sentryproto.Protocol = -1
 // silProtocolsByVersion lists SIL protocols in ascending version order.
 // Used by MinProtocol to find the lowest version supporting a message.
 var silProtocolsByVersion = []sentryproto.Protocol{
-	sentryproto.Protocol_SIL68,
-	sentryproto.Protocol_SIL69,
-	sentryproto.Protocol_SIL70,
-	sentryproto.Protocol_SIL71,
+	sentryproto.Protocol_ETH68,
+	sentryproto.Protocol_ETH69,
+	sentryproto.Protocol_ETH70,
+	sentryproto.Protocol_ETH71,
 }
 
 func MinProtocol(m sentryproto.MessageId) sentryproto.Protocol {
@@ -44,7 +44,7 @@ func MinProtocol(m sentryproto.MessageId) sentryproto.Protocol {
 }
 
 var ProtoIds = map[sentryproto.Protocol]map[sentryproto.MessageId]struct{}{
-	sentryproto.Protocol_SIL68: {
+	sentryproto.Protocol_ETH68: {
 		sentryproto.MessageId_GET_BLOCK_HEADERS_66:             struct{}{},
 		sentryproto.MessageId_BLOCK_HEADERS_66:                 struct{}{},
 		sentryproto.MessageId_GET_BLOCK_BODIES_66:              struct{}{},
@@ -64,7 +64,7 @@ var ProtoIds = map[sentryproto.Protocol]map[sentryproto.MessageId]struct{}{
 		sentryproto.MessageId_NEW_WITNESS_W0:        struct{}{},
 		sentryproto.MessageId_NEW_WITNESS_HASHES_W0: struct{}{},
 	},
-	sentryproto.Protocol_SIL69: {
+	sentryproto.Protocol_ETH69: {
 		sentryproto.MessageId_GET_BLOCK_HEADERS_66:             struct{}{},
 		sentryproto.MessageId_BLOCK_HEADERS_66:                 struct{}{},
 		sentryproto.MessageId_GET_BLOCK_BODIES_66:              struct{}{},
@@ -79,7 +79,7 @@ var ProtoIds = map[sentryproto.Protocol]map[sentryproto.MessageId]struct{}{
 		sentryproto.MessageId_POOLED_TRANSACTIONS_66:           struct{}{},
 		sentryproto.MessageId_BLOCK_RANGE_UPDATE_69:            struct{}{},
 	},
-	sentryproto.Protocol_SIL70: {
+	sentryproto.Protocol_ETH70: {
 		sentryproto.MessageId_GET_BLOCK_HEADERS_66:             struct{}{},
 		sentryproto.MessageId_BLOCK_HEADERS_66:                 struct{}{},
 		sentryproto.MessageId_GET_BLOCK_BODIES_66:              struct{}{},
@@ -94,7 +94,7 @@ var ProtoIds = map[sentryproto.Protocol]map[sentryproto.MessageId]struct{}{
 		sentryproto.MessageId_POOLED_TRANSACTIONS_66:           struct{}{},
 		sentryproto.MessageId_BLOCK_RANGE_UPDATE_69:            struct{}{},
 	},
-	sentryproto.Protocol_SIL71: {
+	sentryproto.Protocol_ETH71: {
 		sentryproto.MessageId_GET_BLOCK_HEADERS_66:             struct{}{},
 		sentryproto.MessageId_BLOCK_HEADERS_66:                 struct{}{},
 		sentryproto.MessageId_GET_BLOCK_BODIES_66:              struct{}{},

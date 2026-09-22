@@ -402,7 +402,7 @@ func (s *SignedExecutionPayloadBid) Clone() clonable.Clonable {
 
 // ExecutionPayloadEnvelope represents an execution payload envelope with associated metadata.
 type ExecutionPayloadEnvelope struct {
-	Payload               *Sil1Block         `json:"payload"`
+	Payload               *Eth1Block         `json:"payload"`
 	ExecutionRequests     *ExecutionRequests `json:"execution_requests"`
 	BuilderIndex          uint64             `json:"builder_index,string"`
 	BeaconBlockRoot       common.Hash        `json:"beacon_block_root"`
@@ -413,7 +413,7 @@ type ExecutionPayloadEnvelope struct {
 
 func NewExecutionPayloadEnvelope(cfg *clparams.BeaconChainConfig) *ExecutionPayloadEnvelope {
 	return &ExecutionPayloadEnvelope{
-		Payload:               NewSil1Block(clparams.GloasVersion, cfg),
+		Payload:               NewEth1Block(clparams.GloasVersion, cfg),
 		ExecutionRequests:     NewExecutionRequestsWithVersion(cfg, clparams.GloasVersion),
 		BuilderIndex:          0,
 		BeaconBlockRoot:       common.Hash{},
@@ -448,7 +448,7 @@ func (e *ExecutionPayloadEnvelope) EncodeSSZ(buf []byte) ([]byte, error) {
 
 func (e *ExecutionPayloadEnvelope) DecodeSSZ(buf []byte, version int) error {
 	if e.Payload == nil {
-		e.Payload = NewSil1Block(clparams.StateVersion(version), e.beaconCfg)
+		e.Payload = NewEth1Block(clparams.StateVersion(version), e.beaconCfg)
 	}
 	if e.ExecutionRequests == nil {
 		e.ExecutionRequests = NewExecutionRequestsWithVersion(e.beaconCfg, clparams.StateVersion(version))

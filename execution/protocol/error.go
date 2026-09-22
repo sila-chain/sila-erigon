@@ -57,7 +57,7 @@ var (
 	ErrInternalFailure = errors.New("internal failure")
 )
 
-// List of savm-call-message pre-checking errors. All state transition messages will
+// List of evm-call-message pre-checking errors. All state transition messages will
 // be pre-checked before execution. If any invalidation detected, the corresponding
 // error should be returned which is defined here.
 //

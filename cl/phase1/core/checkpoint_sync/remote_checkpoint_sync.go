@@ -22,7 +22,7 @@ const (
 	// beaconStatePath is the standard Beacon API path for fetching the finalized state.
 	// Users commonly provide just the checkpoint base URL (e.g. https://checkpoint-sync.example.io)
 	// without this suffix, which results in fetching an HTML page instead of SSZ data.
-	beaconStatePath = "/sil/v2/debug/beacon/states/finalized"
+	beaconStatePath = "/sila/v2/debug/beacon/states/finalized"
 )
 
 // RemoteCheckpointSync is a CheckpointSyncer that fetches the checkpoint state from a remote endpoint.
@@ -147,14 +147,14 @@ func (r *RemoteCheckpointSync) fetchEnvelope(ctx context.Context, stateURI strin
 	stateURI = normalizeCheckpointURL(stateURI)
 
 	// Derive the envelope URL from the state URL.
-	// State:    .../sil/v2/debug/beacon/states/{state_id}
-	// Envelope: .../sil/v1/beacon/execution_payload_envelope/{state_id}
-	idx := strings.Index(stateURI, "/sil/")
-	if idx < 0 {
+	// State:    .../sila/v2/debug/beacon/states/{state_id}
+	// Envelope: .../sila/v1/beacon/execution_payload_envelope/{state_id}
+	before, _, found := strings.Cut(stateURI, "/sila/")
+	if !found {
 		return nil, fmt.Errorf("cannot derive envelope URL from %s", stateURI)
 	}
 	stateId := stateURI[strings.LastIndex(stateURI, "/")+1:]
-	envelopeURI := stateURI[:idx] + "/sil/v1/beacon/execution_payload_envelope/" + stateId
+	envelopeURI := before + "/sila/v1/beacon/execution_payload_envelope/" + stateId
 
 	ctxWithTimeout, cancel := context.WithTimeout(ctx, r.timeout)
 	defer cancel()
@@ -200,7 +200,7 @@ func (r *RemoteCheckpointSync) fetchEnvelope(ctx context.Context, stateURI strin
 // Users often provide just the base URL (e.g. https://checkpoint-sync.example.io)
 // which serves an HTML landing page instead of SSZ data.
 func normalizeCheckpointURL(uri string) string {
-	if !strings.Contains(uri, "/sil/") {
+	if !strings.Contains(uri, "/sila/") {
 		uri = strings.TrimRight(uri, "/") + beaconStatePath
 	}
 	return uri

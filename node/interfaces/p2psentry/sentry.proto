@@ -30,16 +30,16 @@ enum MessageId {
 
   // ======= sil 66 protocol ===========
 
-  // sil64 announcement messages (no id)
+  // eth64 announcement messages (no id)
   STATUS_66 = 17;
   NEW_BLOCK_HASHES_66 = 18;
   NEW_BLOCK_66 = 19;
   TRANSACTIONS_66 = 20;
 
-  // sil65 announcement messages (no id)
+  // eth65 announcement messages (no id)
   NEW_POOLED_TRANSACTION_HASHES_66 = 21;
 
-  // sil66 messages with request-id
+  // eth66 messages with request-id
   GET_BLOCK_HEADERS_66 = 22;
   GET_BLOCK_BODIES_66 = 23;
   GET_NODE_DATA_66 = 24;
@@ -154,13 +154,13 @@ message StatusData {
 }
 
 enum Protocol {
-  SIL65 = 0;
-  SIL66 = 1;
-  SIL67 = 2;
-  SIL68 = 3;
-  SIL69 = 4;
-  SIL70 = 6;
-  SIL71 = 7;
+  ETH65 = 0;
+  ETH66 = 1;
+  ETH67 = 2;
+  ETH68 = 3;
+  ETH69 = 4;
+  ETH70 = 6;
+  ETH71 = 7;
   WIT0 = 5;
 }
 

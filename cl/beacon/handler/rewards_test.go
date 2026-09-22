@@ -71,8 +71,8 @@ func TestGetBlockRewards(t *testing.T) {
 		t.Run(c.blockID, func(t *testing.T) {
 			server := httptest.NewServer(handler.mux)
 			defer server.Close()
-			// Query the block in the handler with /sil/v2/beacon/blocks/{block_id}
-			resp, err := http.Get(server.URL + "/sil/v1/beacon/rewards/blocks/" + c.blockID)
+			// Query the block in the handler with /sila/v2/beacon/blocks/{block_id}
+			resp, err := http.Get(server.URL + "/sila/v1/beacon/rewards/blocks/" + c.blockID)
 			require.NoError(t, err)
 			defer resp.Body.Close()
 			require.Equal(t, c.code, resp.StatusCode)
@@ -129,7 +129,7 @@ func TestPostSyncCommitteeRewards(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			server := httptest.NewServer(handler.mux)
 			defer server.Close()
-			url := fmt.Sprintf("%s/sil/v1/beacon/rewards/sync_committee/%s", server.URL, c.blockId)
+			url := fmt.Sprintf("%s/sila/v1/beacon/rewards/sync_committee/%s", server.URL, c.blockId)
 
 			// Create a request
 			req, err := http.NewRequest("POST", url, strings.NewReader(c.request))

@@ -50,7 +50,7 @@ const (
 type LightClientHeader struct {
 	Beacon *BeaconBlockHeader `json:"beacon"`
 
-	ExecutionPayloadHeader *Sil1Header         `json:"execution_payload_header,omitempty"`
+	ExecutionPayloadHeader *Eth1Header         `json:"execution_payload_header,omitempty"`
 	ExecutionBranch        solid.HashVectorSSZ `json:"execution_branch,omitempty"`
 	// [New in Gloas:SIP7732] replaces ExecutionPayloadHeader
 	ExecutionBlockHash common.Hash `json:"execution_block_hash,omitempty"`
@@ -76,7 +76,7 @@ func NewLightClientHeader(version clparams.StateVersion) *LightClientHeader {
 		version:                version,
 		Beacon:                 &BeaconBlockHeader{},
 		ExecutionBranch:        solid.NewHashVector(ExecutionBranchSize),
-		ExecutionPayloadHeader: NewSil1Header(version),
+		ExecutionPayloadHeader: NewEth1Header(version),
 	}
 }
 
@@ -94,7 +94,7 @@ func (l *LightClientHeader) DecodeSSZ(buf []byte, version int) error {
 	if version >= int(clparams.GloasVersion) {
 		l.ExecutionBranch = solid.NewHashVector(ExecutionBranchSizeGloas)
 	} else if version >= int(clparams.CapellaVersion) {
-		l.ExecutionPayloadHeader = NewSil1Header(l.version)
+		l.ExecutionPayloadHeader = NewEth1Header(l.version)
 		l.ExecutionBranch = solid.NewHashVector(ExecutionBranchSize)
 	}
 	return ssz2.UnmarshalSSZ(buf, version, l.getSchema()...)
@@ -142,7 +142,7 @@ func (l *LightClientHeader) MarshalJSON() ([]byte, error) {
 	if l.version >= clparams.CapellaVersion {
 		return json.Marshal(struct {
 			Beacon                 *BeaconBlockHeader  `json:"beacon"`
-			ExecutionPayloadHeader *Sil1Header         `json:"execution_payload_header,omitempty"`
+			ExecutionPayloadHeader *Eth1Header         `json:"execution_payload_header,omitempty"`
 			ExecutionBranch        solid.HashVectorSSZ `json:"execution_branch,omitempty"`
 		}{
 			Beacon:                 l.Beacon,

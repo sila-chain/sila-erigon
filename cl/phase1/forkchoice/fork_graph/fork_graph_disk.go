@@ -19,6 +19,7 @@ package fork_graph
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"sync"
 	"sync/atomic"
 
@@ -33,7 +34,7 @@ import (
 	"github.com/sila-chain/sila-erigon/cl/cltypes/solid"
 	"github.com/sila-chain/sila-erigon/cl/phase1/core/state"
 	"github.com/sila-chain/sila-erigon/cl/transition"
-	"github.com/sila-chain/sila-erigon/cl/transition/impl/sil2"
+	"github.com/sila-chain/sila-erigon/cl/transition/impl/eth2"
 	"github.com/sila-chain/sila-erigon/common"
 	"github.com/sila-chain/sila-erigon/common/log/v3"
 )
@@ -302,7 +303,7 @@ func (f *forkGraphDisk) AddChainSegment(signedBlock *cltypes.SignedBeaconBlock, 
 	// get an empty response and penalize us (Lighthouse: -20 per NullBlocksByRoot).
 	f.blocks.Store(common.Hash(blockRoot), signedBlock)
 
-	blockRewardsCollector := &sil2.BlockRewardsCollector{}
+	blockRewardsCollector := &eth2.BlockRewardsCollector{}
 
 	if !isBlockRootTheCurrentState {
 		// Execute the state
@@ -530,8 +531,8 @@ func (f *forkGraphDisk) getState(blockRoot common.Hash, alwaysCopy bool, addChai
 	}
 
 	// Traverse the blocks from top to bottom.
-	for i := len(blocksInTheWay) - 1; i >= 0; i-- {
-		if err := transition.TransitionState(copyReferencedState, blocksInTheWay[i], nil, false); err != nil {
+	for _, b := range slices.Backward(blocksInTheWay) {
+		if err := transition.TransitionState(copyReferencedState, b, nil, false); err != nil {
 			if addChainSegment {
 				f.currentStateMu.Lock()
 				f.currentState = nil
@@ -627,12 +628,12 @@ func (f *forkGraphDisk) GetSyncCommittees(period uint64) (*solid.SyncCommittee, 
 	return ret.currentSyncCommittee, ret.nextSyncCommittee, true
 }
 
-func (f *forkGraphDisk) GetBlockRewards(blockRoot common.Hash) (*sil2.BlockRewardsCollector, bool) {
+func (f *forkGraphDisk) GetBlockRewards(blockRoot common.Hash) (*eth2.BlockRewardsCollector, bool) {
 	obj, has := f.blockRewards.Load(blockRoot)
 	if !has {
 		return nil, false
 	}
-	return obj.(*sil2.BlockRewardsCollector), true
+	return obj.(*eth2.BlockRewardsCollector), true
 }
 
 func (f *forkGraphDisk) LowestAvailableSlot() uint64 {

@@ -30,7 +30,7 @@ import (
 
 // Coinbase implements sil_coinbase. Returns the current client coinbase address.
 func (api *APIImpl) Coinbase(ctx context.Context) (common.Address, error) {
-	return api.silBackend.Silerbase(ctx)
+	return api.silBackend.Etherbase(ctx)
 }
 
 // Hashrate implements sil_hashrate. Returns the number of hashes per second that the node is mining with.

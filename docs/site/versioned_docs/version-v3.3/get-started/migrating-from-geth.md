@@ -11,7 +11,7 @@ import TabItem from '@theme/TabItem';
 
 ### Migration Paths: Choosing Your Erigon Setup
 
-When moving from another Execution Layer (EL) such as Geth, Nethermind, Rsil or Besu to Erigon, node runners have a primary choice regarding their Consensus Layer (CL) setup:
+When moving from another Execution Layer (EL) such as Geth, Nethermind, Reth or Besu to Erigon, node runners have a primary choice regarding their Consensus Layer (CL) setup:
 
 * **Erigon with Caplin**: This is the highly efficient, all-in-one setup, utilizing Erigon's embedded CL client, [Caplin](../fundamentals/caplin). It's an excellent choice for simplicity and performance for all node types and usage.
 * **Erigon with an External Consensus Client**: This is the traditional setup, allowing to reuse an existing external CL client (like Prysm or Lighthouse).

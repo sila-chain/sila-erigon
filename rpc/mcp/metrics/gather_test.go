@@ -1,9 +1,10 @@
 package metrics
 
 import (
+	"slices"
 	"testing"
 
-	"github.com/promsileus/client_golang/promsileus"
+	"github.com/prometheus/client_golang/prometheus"
 )
 
 func TestMatchPattern(t *testing.T) {
@@ -53,12 +54,12 @@ func TestMatchPattern(t *testing.T) {
 
 func TestListMetricNames(t *testing.T) {
 	// Register a test metric
-	testCounter := promsileus.NewCounter(promsileus.CounterOpts{
+	testCounter := prometheus.NewCounter(prometheus.CounterOpts{
 		Name: "test_mcp_counter",
 		Help: "Test counter for MCP",
 	})
-	promsileus.MustRegister(testCounter)
-	defer promsileus.Unregister(testCounter)
+	prometheus.MustRegister(testCounter)
+	defer prometheus.Unregister(testCounter)
 
 	testCounter.Inc()
 
@@ -72,13 +73,7 @@ func TestListMetricNames(t *testing.T) {
 	}
 
 	// Check if our test metric is in the list
-	found := false
-	for _, name := range names {
-		if name == "test_mcp_counter" {
-			found = true
-			break
-		}
-	}
+	found := slices.Contains(names, "test_mcp_counter")
 
 	if !found {
 		t.Error("test_mcp_counter not found in metric names")
@@ -87,19 +82,19 @@ func TestListMetricNames(t *testing.T) {
 
 func TestGatherMetrics(t *testing.T) {
 	// Register test metrics
-	testCounter := promsileus.NewCounter(promsileus.CounterOpts{
+	testCounter := prometheus.NewCounter(prometheus.CounterOpts{
 		Name: "test_mcp_gather_counter",
 		Help: "Test counter for gather",
 	})
-	testGauge := promsileus.NewGauge(promsileus.GaugeOpts{
+	testGauge := prometheus.NewGauge(prometheus.GaugeOpts{
 		Name: "test_mcp_gather_gauge",
 		Help: "Test gauge for gather",
 	})
 
-	promsileus.MustRegister(testCounter)
-	promsileus.MustRegister(testGauge)
-	defer promsileus.Unregister(testCounter)
-	defer promsileus.Unregister(testGauge)
+	prometheus.MustRegister(testCounter)
+	prometheus.MustRegister(testGauge)
+	defer prometheus.Unregister(testCounter)
+	defer prometheus.Unregister(testGauge)
 
 	testCounter.Inc()
 	testGauge.Set(42.5)
@@ -136,25 +131,25 @@ func TestGatherMetrics(t *testing.T) {
 
 func TestGatherMetricsFiltered(t *testing.T) {
 	// Register test metrics with different prefixes
-	counter1 := promsileus.NewCounter(promsileus.CounterOpts{
+	counter1 := prometheus.NewCounter(prometheus.CounterOpts{
 		Name: "test_filter_db_size",
 		Help: "Test db metric",
 	})
-	counter2 := promsileus.NewCounter(promsileus.CounterOpts{
+	counter2 := prometheus.NewCounter(prometheus.CounterOpts{
 		Name: "test_filter_cache_size",
 		Help: "Test cache metric",
 	})
-	counter3 := promsileus.NewCounter(promsileus.CounterOpts{
+	counter3 := prometheus.NewCounter(prometheus.CounterOpts{
 		Name: "test_filter_db_count",
 		Help: "Test db count metric",
 	})
 
-	promsileus.MustRegister(counter1)
-	promsileus.MustRegister(counter2)
-	promsileus.MustRegister(counter3)
-	defer promsileus.Unregister(counter1)
-	defer promsileus.Unregister(counter2)
-	defer promsileus.Unregister(counter3)
+	prometheus.MustRegister(counter1)
+	prometheus.MustRegister(counter2)
+	prometheus.MustRegister(counter3)
+	defer prometheus.Unregister(counter1)
+	defer prometheus.Unregister(counter2)
+	defer prometheus.Unregister(counter3)
 
 	tests := []struct {
 		name        string

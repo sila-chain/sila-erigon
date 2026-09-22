@@ -21,7 +21,7 @@ import (
 )
 
 // Compares response of Erigon with Geth
-// but also can be used for comparing RPCDaemon with OpenSila
+// but also can be used for comparing RPCDaemon with OpenEthereum
 // parameters:
 // needCompare - if false - doesn't call Erigon and doesn't compare responses
 func BenchTraceBlock(erigonURL, oeURL string, needCompare bool, blockFrom uint64, blockTo uint64, recordFile string, errorFile string) error {

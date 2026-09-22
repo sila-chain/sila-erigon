@@ -39,7 +39,7 @@ func (a *ApiHandler) rootFromBlockId(ctx context.Context, tx kv.Tx, blockId *bea
 	switch {
 	case blockId.Head():
 		var statusCode int
-		root, _, statusCode, err = a.getHead()
+		root, _, statusCode, err = a.getSelectedHead()
 		if err != nil {
 			return common.Hash{}, beaconhttp.NewEndpointError(statusCode, err)
 		}
@@ -72,7 +72,7 @@ func (a *ApiHandler) rootFromBlockId(ctx context.Context, tx kv.Tx, blockId *bea
 	return
 }
 
-func (a *ApiHandler) GetSilV1BeaconBlock(w http.ResponseWriter, r *http.Request) (*beaconhttp.BeaconResponse, error) {
+func (a *ApiHandler) GetEthV1BeaconBlock(w http.ResponseWriter, r *http.Request) (*beaconhttp.BeaconResponse, error) {
 	ctx := r.Context()
 	tx, err := a.indiciesDB.BeginRo(ctx)
 	if err != nil {
@@ -109,7 +109,7 @@ func (a *ApiHandler) GetSilV1BeaconBlock(w http.ResponseWriter, r *http.Request)
 		WithVersion(blk.Version()).WithOptimistic(isOptimistic), nil
 }
 
-func (a *ApiHandler) GetSilV1BlindedBlock(w http.ResponseWriter, r *http.Request) (*beaconhttp.BeaconResponse, error) {
+func (a *ApiHandler) GetEthV1BlindedBlock(w http.ResponseWriter, r *http.Request) (*beaconhttp.BeaconResponse, error) {
 	ctx := r.Context()
 	tx, err := a.indiciesDB.BeginRo(ctx)
 	if err != nil {
@@ -151,7 +151,7 @@ func (a *ApiHandler) GetSilV1BlindedBlock(w http.ResponseWriter, r *http.Request
 		WithVersion(blk.Version()).WithOptimistic(isOptimistic), nil
 }
 
-func (a *ApiHandler) GetSilV1BeaconBlockAttestations(w http.ResponseWriter, r *http.Request) (*beaconhttp.BeaconResponse, error) {
+func (a *ApiHandler) GetEthV1BeaconBlockAttestations(w http.ResponseWriter, r *http.Request) (*beaconhttp.BeaconResponse, error) {
 	ctx := r.Context()
 	tx, err := a.indiciesDB.BeginRo(ctx)
 	if err != nil {
@@ -184,7 +184,7 @@ func (a *ApiHandler) GetSilV1BeaconBlockAttestations(w http.ResponseWriter, r *h
 		WithVersion(blk.Version()).WithOptimistic(isOptimistic), nil
 }
 
-func (a *ApiHandler) GetSilV1BeaconBlockRoot(w http.ResponseWriter, r *http.Request) (*beaconhttp.BeaconResponse, error) {
+func (a *ApiHandler) GetEthV1BeaconBlockRoot(w http.ResponseWriter, r *http.Request) (*beaconhttp.BeaconResponse, error) {
 	ctx := r.Context()
 	tx, err := a.indiciesDB.BeginRo(ctx)
 	if err != nil {

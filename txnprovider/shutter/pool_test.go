@@ -54,10 +54,10 @@ import (
 	"github.com/sila-chain/sila-erigon/rpc/contracts"
 	"github.com/sila-chain/sila-erigon/txnprovider"
 	"github.com/sila-chain/sila-erigon/txnprovider/shutter"
-	shuttsrcontracts "github.com/sila-chain/sila-erigon/txnprovider/shutter/internal/contracts"
-	shuttsrcrypto "github.com/sila-chain/sila-erigon/txnprovider/shutter/internal/crypto"
+	shuttercontracts "github.com/sila-chain/sila-erigon/txnprovider/shutter/internal/contracts"
+	shuttercrypto "github.com/sila-chain/sila-erigon/txnprovider/shutter/internal/crypto"
 	"github.com/sila-chain/sila-erigon/txnprovider/shutter/internal/testhelpers"
-	"github.com/sila-chain/sila-erigon/txnprovider/shutter/shuttsrcfg"
+	"github.com/sila-chain/sila-erigon/txnprovider/shutter/shuttercfg"
 )
 
 //goland:noinspection DuplicatedCode
@@ -414,7 +414,7 @@ func (t PoolTest) Run(testCase func(ctx context.Context, t *testing.T, pool *shu
 		logger := testlog.Logger(t, log.LvlCrit)
 		logHandler := testhelpers.NewCollectingLogHandler(logger.GetHandler())
 		logger.SetHandler(logHandler)
-		config := shuttsrcfg.ConfigByChainName(networkname.Chiado)
+		config := shuttercfg.ConfigByChainName(networkname.Chiado)
 		config.ReorgDepthAwareness = 3
 		config.BeaconChainGenesisTimestamp = uint64(time.Now().Unix())
 		baseTxnProvider := EmptyTxnProvider{}
@@ -460,7 +460,7 @@ func (t PoolTest) Run(testCase func(ctx context.Context, t *testing.T, pool *shu
 }
 
 type PoolTestHandle struct {
-	config             shuttsrcfg.Config
+	config             shuttercfg.Config
 	logHandler         *testhelpers.CollectingLogHandler
 	stateChangesClient *MockStateChangesClient
 	contractBackend    *MockContractBackend
@@ -502,7 +502,7 @@ func (h *PoolTestHandle) SimulateLogEvents(ctx context.Context, logs []types.Log
 
 func (h *PoolTestHandle) SimulateInitialEonRead(t *testing.T, ekg testhelpers.EonKeyGeneration) {
 	ksmAddr := common.HexToAddress(h.config.KeyperSetManagerContractAddress)
-	ksmAbi, err := abi.JSON(strings.NewReader(shuttsrcontracts.KeyperSetManagerABI))
+	ksmAbi, err := abi.JSON(strings.NewReader(shuttercontracts.KeyperSetManagerABI))
 	require.NoError(t, err)
 	numKeyperSetsRes, err := ksmAbi.Methods["getNumKeyperSets"].Outputs.PackValues([]any{uint64(1)})
 	require.NoError(t, err)
@@ -515,7 +515,7 @@ func (h *PoolTestHandle) SimulateInitialEonRead(t *testing.T, ekg testhelpers.Eo
 
 func (h *PoolTestHandle) SimulateCachedEonRead(t *testing.T, ekg testhelpers.EonKeyGeneration) {
 	ksmAddr := common.HexToAddress(h.config.KeyperSetManagerContractAddress)
-	ksmAbi, err := abi.JSON(strings.NewReader(shuttsrcontracts.KeyperSetManagerABI))
+	ksmAbi, err := abi.JSON(strings.NewReader(shuttercontracts.KeyperSetManagerABI))
 	require.NoError(t, err)
 	eonIndexRes, err := ksmAbi.Methods["getKeyperSetIndexByBlock"].Outputs.PackValues([]any{uint64(ekg.EonIndex)})
 	require.NoError(t, err)
@@ -524,7 +524,7 @@ func (h *PoolTestHandle) SimulateCachedEonRead(t *testing.T, ekg testhelpers.Eon
 
 func (h *PoolTestHandle) SimulateNewEonRead(t *testing.T, ekg testhelpers.EonKeyGeneration) {
 	ksmAddr := common.HexToAddress(h.config.KeyperSetManagerContractAddress)
-	ksmAbi, err := abi.JSON(strings.NewReader(shuttsrcontracts.KeyperSetManagerABI))
+	ksmAbi, err := abi.JSON(strings.NewReader(shuttercontracts.KeyperSetManagerABI))
 	require.NoError(t, err)
 	eonIndexRes, err := ksmAbi.Methods["getKeyperSetIndexByBlock"].Outputs.PackValues([]any{uint64(ekg.EonIndex)})
 	require.NoError(t, err)
@@ -533,7 +533,7 @@ func (h *PoolTestHandle) SimulateNewEonRead(t *testing.T, ekg testhelpers.EonKey
 	keyperSetAddrRes, err := ksmAbi.Methods["getKeyperSetAddress"].Outputs.PackValues([]any{keyperSetAddr})
 	require.NoError(t, err)
 	h.SimulateCallResult(ksmAddr, keyperSetAddrRes)
-	keyperSetAbi, err := abi.JSON(strings.NewReader(shuttsrcontracts.KeyperSetABI))
+	keyperSetAbi, err := abi.JSON(strings.NewReader(shuttercontracts.KeyperSetABI))
 	require.NoError(t, err)
 	thresholdRes, err := keyperSetAbi.Methods["getThreshold"].Outputs.PackValues([]any{ekg.Threshold})
 	require.NoError(t, err)
@@ -541,7 +541,7 @@ func (h *PoolTestHandle) SimulateNewEonRead(t *testing.T, ekg testhelpers.EonKey
 	membersRes, err := keyperSetAbi.Methods["getMembers"].Outputs.PackValues([]any{ekg.Members()})
 	require.NoError(t, err)
 	h.SimulateCallResult(keyperSetAddr, membersRes)
-	keyBroadcastAbi, err := abi.JSON(strings.NewReader(shuttsrcontracts.KeyBroadcastContractABI))
+	keyBroadcastAbi, err := abi.JSON(strings.NewReader(shuttercontracts.KeyBroadcastContractABI))
 	require.NoError(t, err)
 	eonKeyBytes := ekg.EonPublicKey.Marshal()
 	eonKeyRes, err := keyBroadcastAbi.Methods["getEonKey"].Outputs.PackValues([]any{eonKeyBytes})
@@ -767,7 +767,7 @@ func (m MockSubscription) Err() <-chan error {
 	return m.errChan
 }
 
-func NewMockSlotCalculator(ctrl *gomock.Controller, config shuttsrcfg.Config) *MockSlotCalculator {
+func NewMockSlotCalculator(ctrl *gomock.Controller, config shuttercfg.Config) *MockSlotCalculator {
 	return &MockSlotCalculator{
 		MockSlotCalculator: testhelpers.NewMockSlotCalculator(ctrl),
 		real:               shutter.NewBeaconChainSlotCalculator(config.BeaconChainGenesisTimestamp, config.SecondsPerSlot),
@@ -907,13 +907,13 @@ func (s MockDecryptionKeysSubscription) Consume(ctx context.Context, m *pubsub.M
 
 func MockTxnSubmittedEventLog(
 	t *testing.T,
-	config shuttsrcfg.Config,
+	config shuttercfg.Config,
 	eon shutter.Eon,
 	txnIndex uint64,
 	submission testhelpers.EncryptedSubmission,
 ) types.Log {
 	sequencerAddr := common.HexToAddress(config.SequencerContractAddress)
-	sequencerAbi, err := abi.JSON(strings.NewReader(shuttsrcontracts.SequencerABI))
+	sequencerAbi, err := abi.JSON(strings.NewReader(shuttercontracts.SequencerABI))
 	require.NoError(t, err)
 	submissionTopic, err := abi.MakeTopics([]any{sequencerAbi.Events["TransactionSubmitted"].ID})
 	require.NoError(t, err)
@@ -930,7 +930,7 @@ func MockTxnSubmittedEventData(
 	txnIndex uint64,
 	submission testhelpers.EncryptedSubmission,
 ) []byte {
-	sequencer, err := abi.JSON(strings.NewReader(shuttsrcontracts.SequencerABI))
+	sequencer, err := abi.JSON(strings.NewReader(shuttercontracts.SequencerABI))
 	require.NoError(t, err)
 	abiArgs := sequencer.Events["TransactionSubmitted"].Inputs
 	var ipPrefix [32]byte
@@ -979,13 +979,13 @@ func MockEncryptedTxn(t *testing.T, chainId *uint256.Int, eon shutter.Eon, opts 
 	require.NoError(t, err)
 	eonPublicKey, err := eon.PublicKey()
 	require.NoError(t, err)
-	sigma, err := shuttsrcrypto.RandomSigma(rand.Reader)
+	sigma, err := shuttercrypto.RandomSigma(rand.Reader)
 	require.NoError(t, err)
-	identityPrefix, err := shuttsrcrypto.RandomSigma(rand.Reader)
+	identityPrefix, err := shuttercrypto.RandomSigma(rand.Reader)
 	require.NoError(t, err)
 	ip := shutter.IdentityPreimageFromSenderPrefix(identityPrefix, senderAddr)
-	epochId := shuttsrcrypto.ComputeEpochID(ip[:])
-	encryptedTxn := shuttsrcrypto.Encrypt(signedTxnBuf.Bytes(), eonPublicKey, epochId, sigma)
+	epochId := shuttercrypto.ComputeEpochID(ip[:])
+	encryptedTxn := shuttercrypto.Encrypt(signedTxnBuf.Bytes(), eonPublicKey, epochId, sigma)
 	return testhelpers.EncryptedSubmission{
 		OriginalTxn:      signedTxn,
 		SubmissionTxn:    nil,
@@ -1010,13 +1010,13 @@ func MockEncryptedBlobTxn(t *testing.T, chainId *uint256.Int, eon shutter.Eon) t
 	require.NoError(t, err)
 	eonPublicKey, err := eon.PublicKey()
 	require.NoError(t, err)
-	sigma, err := shuttsrcrypto.RandomSigma(rand.Reader)
+	sigma, err := shuttercrypto.RandomSigma(rand.Reader)
 	require.NoError(t, err)
-	identityPrefix, err := shuttsrcrypto.RandomSigma(rand.Reader)
+	identityPrefix, err := shuttercrypto.RandomSigma(rand.Reader)
 	require.NoError(t, err)
 	ip := shutter.IdentityPreimageFromSenderPrefix(identityPrefix, senderAddr)
-	epochId := shuttsrcrypto.ComputeEpochID(ip[:])
-	encryptedTxn := shuttsrcrypto.Encrypt(signedTxnBuf.Bytes(), eonPublicKey, epochId, sigma)
+	epochId := shuttercrypto.ComputeEpochID(ip[:])
+	encryptedTxn := shuttercrypto.Encrypt(signedTxnBuf.Bytes(), eonPublicKey, epochId, sigma)
 	return testhelpers.EncryptedSubmission{
 		OriginalTxn:      signedTxn,
 		SubmissionTxn:    nil,

@@ -65,7 +65,7 @@ func TestGetBlockHeaders(t *testing.T) {
 	}
 
 	var blocks []*types.Block
-	for i := uint64(0); i < limit; i++ {
+	for i := range limit {
 		block, err := backend.BlockReader.BlockByNumber(backend.Ctx, tx, i)
 		require.NoError(t, err)
 		blocks = append(blocks, block)
@@ -75,7 +75,7 @@ func TestGetBlockHeaders(t *testing.T) {
 	require.NoError(t, err)
 
 	getHashes := func(from, limit uint64) (hashes []common.Hash) {
-		for i := uint64(0); i < limit; i++ {
+		for i := range limit {
 			hashes = append(hashes, blocks[from-1-i].Hash())
 		}
 		return hashes
@@ -248,7 +248,7 @@ func TestGetBlockHeaders(t *testing.T) {
 		backend.ReceiveWg.Add(1)
 		encodedMessage, err := rlp.EncodeToBytes(sil.GetBlockHeadersPacket66{RequestId: 1, GetBlockHeadersPacket: tt.query})
 		require.NoError(t, err)
-		for _, err = range backend.Send(&sentryproto.InboundMessage{Id: sil.ToProto[direct.SIL68][sil.GetBlockHeadersMsg], Data: encodedMessage, PeerId: backend.PeerId}) {
+		for _, err = range backend.Send(&sentryproto.InboundMessage{Id: sil.ToProto[direct.ETH68][sil.GetBlockHeadersMsg], Data: encodedMessage, PeerId: backend.PeerId}) {
 			require.NoError(t, err)
 		}
 		expect, err := rlp.EncodeToBytes(sil.BlockHeadersPacket66{RequestId: 1, BlockHeadersPacket: expectedHeaders})
@@ -273,11 +273,11 @@ func TestGetBlockReceipts(t *testing.T) {
 	generator := func(i int, block *blockgen.BlockGen) {
 		switch i {
 		case 0:
-			// In block 1, the test bank sends account #1 some siler.
+			// In block 1, the test bank sends account #1 some sila.
 			tx, _ := types.SignTx(types.NewTransaction(block.TxNonce(testAddr), acc1Addr, uint256.NewInt(10000), params.TxGas, nil, nil), *signer, testKey)
 			block.AddTx(tx)
 		case 1:
-			// In block 2, the test bank sends some more siler to account #1.
+			// In block 2, the test bank sends some more sila to account #1.
 			// acc1Addr passes it on to account #2.
 			tx1, _ := types.SignTx(types.NewTransaction(block.TxNonce(testAddr), acc1Addr, uint256.NewInt(1000), params.TxGas, nil, nil), *signer, testKey)
 			tx2, _ := types.SignTx(types.NewTransaction(block.TxNonce(acc1Addr), acc2Addr, uint256.NewInt(1000), params.TxGas, nil, nil), *signer, acc1Key)
@@ -331,7 +331,7 @@ func TestGetBlockReceipts(t *testing.T) {
 
 	m.ReceiveWg.Add(1)
 	// Send the hash request and verify the response
-	for _, err = range m.Send(&sentryproto.InboundMessage{Id: sil.ToProto[direct.SIL68][sil.GetReceiptsMsg], Data: b, PeerId: m.PeerId}) {
+	for _, err = range m.Send(&sentryproto.InboundMessage{Id: sil.ToProto[direct.ETH68][sil.GetReceiptsMsg], Data: b, PeerId: m.PeerId}) {
 		require.NoError(t, err)
 	}
 

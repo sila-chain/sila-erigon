@@ -27,6 +27,7 @@ import (
 
 	"github.com/davecgh/go-spew/spew"
 	"github.com/holiman/uint256"
+	"github.com/jinzhu/copier"
 	jsoniter "github.com/json-iterator/go"
 	"github.com/stretchr/testify/require"
 
@@ -48,11 +49,17 @@ import (
 	"github.com/sila-chain/sila-erigon/execution/chain"
 	chainspec "github.com/sila-chain/sila-erigon/execution/chain/spec"
 	"github.com/sila-chain/sila-erigon/execution/execmodule"
+	"github.com/sila-chain/sila-erigon/execution/execmodule/execmoduletester"
+	"github.com/sila-chain/sila-erigon/execution/rlp"
 	"github.com/sila-chain/sila-erigon/execution/stagedsync/stages"
+	"github.com/sila-chain/sila-erigon/execution/state"
+	"github.com/sila-chain/sila-erigon/execution/tests/blockgen"
 	tracersConfig "github.com/sila-chain/sila-erigon/execution/tracing/tracers/config"
 	"github.com/sila-chain/sila-erigon/execution/types"
+	"github.com/sila-chain/sila-erigon/execution/types/accounts"
 	"github.com/sila-chain/sila-erigon/node/direct"
 	"github.com/sila-chain/sila-erigon/node/gointerfaces/remoteproto"
+	"github.com/sila-chain/sila-erigon/node/gointerfaces/txpoolproto"
 	"github.com/sila-chain/sila-erigon/node/privateapi"
 	"github.com/sila-chain/sila-erigon/rpc"
 	"github.com/sila-chain/sila-erigon/rpc/silapi"
@@ -85,14 +92,38 @@ var debugTraceTransactionNoRefundTests = []struct {
 	{"b6449d8e167a8826d050afe4c9f07095236ff769a985f02649b1023c2ded2059", 62899, false, "0x"},
 }
 
+func TestGetRawBlockAccessListRPCSpec(t *testing.T) {
+	chainPack, client := newBlockAccessListRPCFixture(t)
+	availableRaw := marshalHexBytesJSON(t, chainPack.BlockAccessLists[1])
+	emptyRaw := marshalHexBytesJSON(t, chainPack.BlockAccessLists[2])
+	cases := []blockAccessListRPCCase{
+		{name: "available by number", selector: "0x2", want: availableRaw},
+		{name: "available by tag", selector: "safe", want: availableRaw},
+		{name: "available by hash", selector: chainPack.Blocks[1].Hash().Hex(), want: availableRaw},
+		{name: "empty by number", selector: "0x3", want: emptyRaw},
+		{name: "empty by tag", selector: "latest", want: emptyRaw},
+		{name: "empty by hash", selector: chainPack.Blocks[2].Hash().Hex(), want: emptyRaw},
+		{name: "unknown number", selector: "0xff", errCode: -32001, errMessage: "Resource not found"},
+		{name: "unknown hash", selector: common.Hash{}.Hex(), errCode: -32001, errMessage: "Resource not found"},
+		{name: "pending", selector: "pending", errCode: -32001, errMessage: "Resource not found"},
+		{name: "pre-SilaAmsterdam by number", selector: "0x1", errCode: -32001, errMessage: "Resource not found"},
+		{name: "pre-SilaAmsterdam by tag", selector: "earliest", errCode: -32001, errMessage: "Resource not found"},
+		{name: "pre-SilaAmsterdam by hash", selector: chainPack.Blocks[0].Hash().Hex(), errCode: -32001, errMessage: "Resource not found"},
+		{name: "pruned by number", selector: "0x4", errCode: 4444, errMessage: "Pruned history unavailable"},
+		{name: "pruned by tag", selector: "finalized", errCode: 4444, errMessage: "Pruned history unavailable"},
+		{name: "pruned by hash", selector: chainPack.Blocks[3].Hash().Hex(), errCode: 4444, errMessage: "Pruned history unavailable"},
+	}
+	runBlockAccessListRPCCases(t, client, "debug_getRawBlockAccessList", cases)
+}
+
 func TestTraceBlockByNumber(t *testing.T) {
 	if testing.Short() {
 		t.Skip("slow test")
 	}
 	m, _, _ := rpcdaemontest.CreateTestExecModule(t)
 	stateCache := kvcache.New(kvcache.DefaultCoherentConfig)
-	baseApi := NewBaseApi(nil, stateCache, m.BlockReader, false, rpccfg.DefaultSavmCallTimeout, m.Engine, m.Dirs, nil, 0, 0, 0)
-	silApi := newSilApiForTest(baseApi, m.DB, nil, nil)
+	baseApi := NewBaseApi(nil, stateCache, m.BlockReader, m.Engine, nil, &rpccfg.BaseApiConfig{Dirs: m.Dirs})
+	silApi := newEthApiForTest(baseApi, m.DB, nil, nil)
 	api := NewPrivateDebugAPI(baseApi, m.DB, nil, 0, false)
 	for _, tt := range debugTraceTransactionTests {
 		var buf bytes.Buffer
@@ -143,7 +174,7 @@ func TestTraceBlockByNumber(t *testing.T) {
 
 func TestTraceBlockByHash(t *testing.T) {
 	m, _, _ := rpcdaemontest.CreateTestExecModule(t)
-	silApi := newSilApiForTest(newBaseApiForTest(m), m.DB, nil, nil)
+	silApi := newEthApiForTest(newBaseApiForTest(m), m.DB, nil, nil)
 	api := NewPrivateDebugAPI(newBaseApiForTest(m), m.DB, nil, 0, false)
 	for _, tt := range debugTraceTransactionTests {
 		var buf bytes.Buffer
@@ -171,6 +202,92 @@ func TestTraceBlockByHash(t *testing.T) {
 			t.Fatalf("incorrect length: %v", err)
 		}
 	}
+}
+
+// TestTraceBlockByHashPrestateTracerCreate2MemoryOverflow verifies that an unexecutable
+// CREATE2 memory range does not panic or abort the prestate trace.
+// Its operands overflow the memory-end calculation, so gas validation fails before account creation.
+// Previously, GetMemoryCopyPadded added the positive int64 CREATE2 offset and size; only their sum
+// wrapped negative and compared less than the empty memory length. That branch passed the still-positive,
+// enormous size to make([]byte, size), causing runtime error: makeslice: len out of range.
+func TestTraceBlockByHashPrestateTracerCreate2MemoryOverflow(t *testing.T) {
+	sender := common.HexToAddress("0x5b20612d8c4d585e69838429135cd507319cae63")
+	coinbase := common.HexToAddress("0xf97e180c050e5ab072211ad2c213eb5aee4df134")
+	rawTx := "0x02f902428501a462808d8210a184773594008504a817c800830f42408080b901e17fed31282eee3bc1bde857e940edef1cfc1089ae426cfad485a4294a48cf57f16a7f0000000000000000000000000000000000000000000000000000000000023207336bf5274d567553ac8781594d06335b92f55b7f000000000000000000000000000000000833533fc9ed23992d2157bd01cc78d86000527f60df1e9d9638c3c798058bd079c61adaca8132637f8592f6a04d179a3432751f6020527f000000000000000000000000000000000e5c168bccdaf1363808a6cc387f33b76040527fc36efc4a0cb56a5139bbf86f8670213223a6102906649e3d78965f6b3118da6a6060527f68aa8400dd534bc72632e36b15b3dfe9e0bb8ae6816e19860eca270c9e38bf786080527f0000000000000000000000000000000006a82cb45b36e3377f5f26fdb5d7ee7960a0527f255a035ab2406f80123e4793c8e796179b059b477e0634d8fe6901bad630c93860c0527f0000000000000000000000000000000017e91b2c49464944c1feefe6db5955c960e0527f5a673098b913a338f1303293a3985174eb47ab41e0227c634e73e21e62e2243f610100527f198b0c6015b2a3240b03153835e3176a1ef4e975442b00c264499c8a442ec43461012052608061010061014060006000600c5af1610100516101205161014051610160514600c001a0203bef105491f41d890b579382216a527d6b009ce3949a97d6ab1889daaa63c3a0131c13da1e75cb2238bb12b5545124d7a326ec22e5500bc20bde9f460c2b5ea2"
+	tx, err := types.DecodeTransaction(common.FromHex(rawTx))
+	require.NoError(t, err)
+	require.Equal(t, common.HexToHash("0x13946ef4324d802e4b496a73d1f9b3789b21557de59d6f025e96435a2dbc9be4"), tx.Hash())
+	var cfg chain.Config
+	require.NoError(t, copier.CopyWithOption(&cfg, chain.AllProtocolChanges, copier.Option{DeepCopy: true}))
+	cfg.ChainName = "trace-create2-overflow"
+	cfg.ChainID = uint256.NewInt(7052886157)
+	gasLimit := uint64(0xb532b80)
+	blobGasUsed := uint64(0)
+	excessBlobGas := uint64(0)
+	parentBeaconBlockRoot := common.HexToHash("0x194bddd170136ba17081d9d3a0791e76b21e73f1e8bc483fe36e8c9adade96ff")
+	gspec := &types.Genesis{
+		Config:                &cfg,
+		Timestamp:             0x6a476e64 - 10,
+		GasLimit:              gasLimit,
+		GasUsed:               gasLimit / 2,
+		Difficulty:            uint256.NewInt(0),
+		BaseFee:               uint256.NewInt(7),
+		BlobGasUsed:           &blobGasUsed,
+		ExcessBlobGas:         &excessBlobGas,
+		ParentBeaconBlockRoot: &parentBeaconBlockRoot,
+		Alloc: types.GenesisAlloc{
+			sender:   {Balance: uint256.MustFromHex("0x28704d335b594c07").ToBig(), Nonce: 4257},
+			coinbase: {Balance: uint256.MustFromHex("0x14a5fa81e10fd353696").ToBig()},
+		},
+	}
+	m := execmoduletester.New(t, execmoduletester.WithGenesisSpec(gspec))
+	generated, err := blockgen.GenerateChain(m.ChainConfig, m.Genesis, m.Engine, m.DB, 1, func(_ int, gen *blockgen.BlockGen) {
+		gen.SetCoinbase(coinbase)
+		gen.AddTx(tx)
+	})
+	require.NoError(t, err)
+	require.NoError(t, m.InsertChain(generated))
+	dbtx, err := m.DB.BeginTemporalRo(m.Ctx)
+	require.NoError(t, err)
+	defer dbtx.Rollback()
+	st := state.New(m.NewStateReader(dbtx))
+	defer st.Release(false)
+	senderBalance, err := st.GetBalance(accounts.InternAddress(sender))
+	require.NoError(t, err)
+	require.Equal(t, uint256.MustFromHex("0x286a802d7b04d897"), &senderBalance)
+	senderNonce, err := st.GetNonce(accounts.InternAddress(sender))
+	require.NoError(t, err)
+	require.Equal(t, uint64(4258), senderNonce)
+	coinbaseBalance, err := st.GetBalance(accounts.InternAddress(coinbase))
+	require.NoError(t, err)
+	require.Equal(t, uint256.MustFromHex("0x14a5fadeb16dd327696"), &coinbaseBalance)
+	tracer := "prestateTracer"
+	var buf bytes.Buffer
+	stream := jsonstream.New(jsoniter.NewStream(jsoniter.ConfigDefault, &buf, 4096))
+	api := NewPrivateDebugAPI(newBaseApiForTest(m), m.DB, nil, 0, false)
+	require.NoError(t, api.TraceBlockByHash(m.Ctx, generated.TopBlock.Hash(), &tracersConfig.TraceConfig{Tracer: &tracer}, stream))
+	require.NoError(t, stream.Flush())
+	var traces []struct {
+		TxHash common.Hash `json:"txHash"`
+		Result map[common.Address]struct {
+			Balance *hexutil.Big `json:"balance"`
+			Nonce   uint64       `json:"nonce"`
+		} `json:"result"`
+		Error json.RawMessage `json:"error"`
+	}
+	require.NoError(t, json.Unmarshal(buf.Bytes(), &traces))
+	require.Len(t, traces, 1)
+	require.Equal(t, tx.Hash(), traces[0].TxHash)
+	require.Empty(t, traces[0].Error)
+	require.Len(t, traces[0].Result, 2)
+	senderPrestate, ok := traces[0].Result[sender]
+	require.True(t, ok)
+	require.Equal(t, uint256.MustFromHex("0x28704d335b594c07").ToBig(), (*big.Int)(senderPrestate.Balance))
+	require.Equal(t, uint64(4257), senderPrestate.Nonce)
+	coinbasePrestate, ok := traces[0].Result[coinbase]
+	require.True(t, ok)
+	require.Equal(t, uint256.MustFromHex("0x14a5fa81e10fd353696").ToBig(), (*big.Int)(coinbasePrestate.Balance))
+	require.Zero(t, coinbasePrestate.Nonce)
 }
 
 func TestTraceTransaction(t *testing.T) {
@@ -402,7 +519,7 @@ func TestTxResultFieldStreamLazy(t *testing.T) {
 func TestTraceBlockErrorBeforeWrite(t *testing.T) {
 	m, _, _ := rpcdaemontest.CreateTestExecModule(t)
 	api := NewPrivateDebugAPI(newBaseApiForTest(m), m.DB, nil, 0, false)
-	silApi := newSilApiForTest(newBaseApiForTest(m), m.DB, nil, nil)
+	silApi := newEthApiForTest(newBaseApiForTest(m), m.DB, nil, nil)
 
 	tx, err := silApi.GetTransactionByHash(m.Ctx, common.HexToHash(debugTraceTransactionTests[0].txHash))
 	require.NoError(t, err)
@@ -717,7 +834,7 @@ func TestAccountRange(t *testing.T) {
 		require.Len(t, result.Accounts[addr].Storage, 35)
 		require.Equal(t, 1, int(result.Accounts[addr].Nonce))
 		for _, v := range result.Accounts {
-			hashedCode, _ := common.HashData(v.Code)
+			hashedCode := crypto.Keccak256Hash(v.Code)
 			require.Equal(t, v.CodeHash.String(), hashedCode.String())
 		}
 	})
@@ -821,6 +938,51 @@ func TestGetModifiedAccountsByNumber(t *testing.T) {
 		// end block beyond latest is an error (Geth semantics)
 		n2 := rpc.BlockNumber(77)
 		_, err = api.GetModifiedAccountsByNumber(m.Ctx, rpc.BlockNumber(11), &n2)
+		require.Error(t, err)
+	})
+	t.Run("block tags", func(t *testing.T) {
+		latest := rpc.LatestBlockNumber
+		earliest := rpc.EarliestBlockNumber
+
+		result, err := api.GetModifiedAccountsByNumber(m.Ctx, latest, nil)
+		require.NoError(t, err)
+		require.NotEmpty(t, result)
+
+		result, err = api.GetModifiedAccountsByNumber(m.Ctx, earliest, &latest)
+		require.NoError(t, err)
+		require.NotEmpty(t, result)
+
+		n := rpc.BlockNumber(11)
+		result, err = api.GetModifiedAccountsByNumber(m.Ctx, n, &latest)
+		require.NoError(t, err)
+		require.NotEmpty(t, result)
+
+		result, err = api.GetModifiedAccountsByNumber(m.Ctx, rpc.PendingBlockNumber, nil)
+		require.NoError(t, err)
+		require.NotEmpty(t, result)
+
+		_, err = api.GetModifiedAccountsByNumber(m.Ctx, latest, &earliest)
+		require.Error(t, err)
+
+		result, err = api.GetModifiedAccountsByNumber(m.Ctx, rpc.SafeBlockNumber, nil)
+		require.NoError(t, err)
+		require.NotEmpty(t, result)
+
+		result, err = api.GetModifiedAccountsByNumber(m.Ctx, rpc.FinalizedBlockNumber, nil)
+		require.NoError(t, err)
+		require.NotEmpty(t, result)
+
+		// Non-nil filters with a LastPendingBlock exceeding latest executed block should return an error
+		ff := rpchelper.New(t.Context(), rpchelper.FiltersConfig{}, nil, nil, nil, func() {}, log.New(), nil)
+		pendingBlock := types.NewBlockWithHeader(&types.Header{Number: *uint256.NewInt(100)})
+		payload, err := rlp.EncodeToBytes(pendingBlock)
+		require.NoError(t, err)
+		ff.HandlePendingBlock(&txpoolproto.OnPendingBlockReply{RplBlock: payload})
+
+		baseWithFilters := NewBaseApi(ff, m.StateCache, m.BlockReader, m.Engine, nil, &rpccfg.BaseApiConfig{Dirs: m.Dirs})
+		apiWithFilters := NewPrivateDebugAPI(baseWithFilters, m.DB, nil, 0, false)
+
+		_, err = apiWithFilters.GetModifiedAccountsByNumber(m.Ctx, rpc.PendingBlockNumber, nil)
 		require.Error(t, err)
 	})
 }
@@ -1032,7 +1194,7 @@ func TestGetRawTransaction(t *testing.T) {
 		t.Error("TestSentry doesn't have enough blocks for this test")
 	}
 	var testedOnce = false
-	for i := uint64(0); i < number; i++ {
+	for i := range number {
 		tx, err := m.DB.BeginRo(ctx)
 		require.NoError(err)
 		defer tx.Rollback()
@@ -1190,52 +1352,52 @@ func TestExecutionWitness(t *testing.T) {
 	})
 }
 
-// mockSilBackend implements privateapi.SilBackend for testing
-type mockSilBackend struct {
+// mockEthBackend implements privateapi.SilBackend for testing
+type mockEthBackend struct {
 	setHeadCalled bool
 	setHeadBlock  uint64
 	setHeadErr    error
 }
 
-var _ privateapi.SilBackend = (*mockSilBackend)(nil) // compile-time interface check
+var _ privateapi.SilBackend = (*mockEthBackend)(nil) // compile-time interface check
 
-func (m *mockSilBackend) Silerbase() (common.Address, error) {
+func (m *mockEthBackend) Etherbase() (common.Address, error) {
 	return common.Address{}, nil
 }
 
-func (m *mockSilBackend) NetVersion() (uint64, error) {
+func (m *mockEthBackend) NetVersion() (uint64, error) {
 	return 1, nil
 }
 
-func (m *mockSilBackend) NetPeerCount() (uint64, error) {
+func (m *mockEthBackend) NetPeerCount() (uint64, error) {
 	return 0, nil
 }
 
-func (m *mockSilBackend) NodesInfo(limit int) (*remoteproto.NodesInfoReply, error) {
+func (m *mockEthBackend) NodesInfo(limit int) (*remoteproto.NodesInfoReply, error) {
 	return &remoteproto.NodesInfoReply{}, nil
 }
 
-func (m *mockSilBackend) Peers(ctx context.Context) (*remoteproto.PeersReply, error) {
+func (m *mockEthBackend) Peers(ctx context.Context) (*remoteproto.PeersReply, error) {
 	return &remoteproto.PeersReply{}, nil
 }
 
-func (m *mockSilBackend) AddPeer(ctx context.Context, req *remoteproto.AddPeerRequest) (*remoteproto.AddPeerReply, error) {
+func (m *mockEthBackend) AddPeer(ctx context.Context, req *remoteproto.AddPeerRequest) (*remoteproto.AddPeerReply, error) {
 	return &remoteproto.AddPeerReply{}, nil
 }
 
-func (m *mockSilBackend) RemovePeer(ctx context.Context, req *remoteproto.RemovePeerRequest) (*remoteproto.RemovePeerReply, error) {
+func (m *mockEthBackend) RemovePeer(ctx context.Context, req *remoteproto.RemovePeerRequest) (*remoteproto.RemovePeerReply, error) {
 	return &remoteproto.RemovePeerReply{}, nil
 }
 
-func (m *mockSilBackend) AddTrustedPeer(ctx context.Context, url *remoteproto.AddPeerRequest) (*remoteproto.AddPeerReply, error) {
+func (m *mockEthBackend) AddTrustedPeer(ctx context.Context, url *remoteproto.AddPeerRequest) (*remoteproto.AddPeerReply, error) {
 	return nil, nil
 }
 
-func (m *mockSilBackend) RemoveTrustedPeer(ctx context.Context, url *remoteproto.RemovePeerRequest) (*remoteproto.RemovePeerReply, error) {
+func (m *mockEthBackend) RemoveTrustedPeer(ctx context.Context, url *remoteproto.RemovePeerRequest) (*remoteproto.RemovePeerReply, error) {
 	return nil, nil
 }
 
-func (m *mockSilBackend) SetHead(ctx context.Context, targetBlock uint64) error {
+func (m *mockEthBackend) SetHead(ctx context.Context, targetBlock uint64) error {
 	m.setHeadCalled = true
 	m.setHeadBlock = targetBlock
 	return m.setHeadErr
@@ -1256,17 +1418,17 @@ func TestSetHead(t *testing.T) {
 	roTx.Rollback()
 	require.Greater(t, head, uint64(1), "test chain must have at least 2 blocks")
 
-	// Helper to build a DebugAPIImpl wired to a mockSilBackend
-	makeAPI := func(mock *mockSilBackend) *DebugAPIImpl {
-		backendServer := privateapi.NewSilBackendServer(ctx, mock, m.DB, m.Notifications, m.BlockReader, nil, logger, builder.NewLatestBlockBuiltStore(), nil)
-		backendClient := direct.NewSilBackendClientDirect(backendServer)
+	// Helper to build a DebugAPIImpl wired to a mockEthBackend
+	makeAPI := func(mock *mockEthBackend) *DebugAPIImpl {
+		backendServer := privateapi.NewEthBackendServer(ctx, mock, m.DB, m.Notifications, m.BlockReader, nil, logger, builder.NewLatestBlockBuiltStore(), nil)
+		backendClient := direct.NewEthBackendClientDirect(backendServer)
 		backend := rpcservices.NewRemoteBackend(backendClient, m.DB, m.BlockReader)
 		return NewPrivateDebugAPI(newBaseApiForTest(m), m.DB, backend, 0, false)
 	}
 
 	// Rewinding one block below the current head is the simplest valid rewind.
 	t.Run("set head one below current", func(t *testing.T) {
-		mock := &mockSilBackend{}
+		mock := &mockEthBackend{}
 		api := makeAPI(mock)
 		err := api.SetHead(ctx, hexutil.Uint64(head-1))
 		require.NoError(t, err)
@@ -1277,7 +1439,7 @@ func TestSetHead(t *testing.T) {
 	// We accept setting head to the current block as a harmless no-op; the backend receives
 	// the call and can short-circuit internally.
 	t.Run("set head to current block is allowed", func(t *testing.T) {
-		mock := &mockSilBackend{}
+		mock := &mockEthBackend{}
 		api := makeAPI(mock)
 		err := api.SetHead(ctx, hexutil.Uint64(head))
 		require.NoError(t, err)
@@ -1287,7 +1449,7 @@ func TestSetHead(t *testing.T) {
 
 	// Setting head one beyond the current canonical head must be rejected before reaching the backend.
 	t.Run("block exactly one past head is rejected", func(t *testing.T) {
-		mock := &mockSilBackend{}
+		mock := &mockEthBackend{}
 		api := makeAPI(mock)
 		err := api.SetHead(ctx, hexutil.Uint64(head+1))
 		require.Error(t, err)
@@ -1297,7 +1459,7 @@ func TestSetHead(t *testing.T) {
 
 	// A far-future block number must be rejected.
 	t.Run("far future block is rejected", func(t *testing.T) {
-		mock := &mockSilBackend{}
+		mock := &mockEthBackend{}
 		api := makeAPI(mock)
 		err := api.SetHead(ctx, hexutil.Uint64(99999))
 		require.Error(t, err)
@@ -1307,7 +1469,7 @@ func TestSetHead(t *testing.T) {
 
 	// Backend errors must propagate unmodified to the caller.
 	t.Run("backend error propagates", func(t *testing.T) {
-		mock := &mockSilBackend{setHeadErr: fmt.Errorf("execution module is busy")}
+		mock := &mockEthBackend{setHeadErr: fmt.Errorf("execution module is busy")}
 		api := makeAPI(mock)
 		err := api.SetHead(ctx, hexutil.Uint64(5))
 		require.Error(t, err)
@@ -1318,7 +1480,7 @@ func TestSetHead(t *testing.T) {
 	// On a default test sentry there is no pruning configured, so we verify the
 	// wiring by confirming that a low block passes validation.
 	t.Run("low block passes when not pruned", func(t *testing.T) {
-		mock := &mockSilBackend{}
+		mock := &mockEthBackend{}
 		api := makeAPI(mock)
 		err := api.SetHead(ctx, hexutil.Uint64(1))
 		require.NoError(t, err)

@@ -34,32 +34,32 @@ import (
 	"github.com/sila-chain/sila-erigon/common/log/v3"
 	"github.com/sila-chain/sila-erigon/execution/builder"
 	"github.com/sila-chain/sila-erigon/execution/chain"
-	"github.com/sila-chain/sila-erigon/execution/engineapi/engine_types"
+	"github.com/sila-chain/sila-erigon/execution/engineapi/silaEngine_types"
 	"github.com/sila-chain/sila-erigon/execution/execmodule"
 	"github.com/sila-chain/sila-erigon/execution/types"
 	"github.com/sila-chain/sila-erigon/node/gointerfaces/typesproto"
 )
 
-type ChainReaderWriterSil1 struct {
+type ChainReaderWriterEth1 struct {
 	cfg             *chain.Config
 	executionModule execmodule.ExecutionModule
 
 	fcuTimeout time.Duration
 }
 
-func NewChainReaderSil1(cfg *chain.Config, executionModule execmodule.ExecutionModule, fcuTimeout time.Duration) ChainReaderWriterSil1 {
-	return ChainReaderWriterSil1{
+func NewChainReaderEth1(cfg *chain.Config, executionModule execmodule.ExecutionModule, fcuTimeout time.Duration) ChainReaderWriterEth1 {
+	return ChainReaderWriterEth1{
 		cfg:             cfg,
 		executionModule: executionModule,
 		fcuTimeout:      fcuTimeout,
 	}
 }
 
-func (c ChainReaderWriterSil1) Config() *chain.Config {
+func (c ChainReaderWriterEth1) Config() *chain.Config {
 	return c.cfg
 }
 
-func (c ChainReaderWriterSil1) CurrentHeader(ctx context.Context) *types.Header {
+func (c ChainReaderWriterEth1) CurrentHeader(ctx context.Context) *types.Header {
 	h, err := c.executionModule.CurrentHeader(ctx)
 	if err != nil {
 		log.Warn("[engine] CurrentHeader", "err", err)
@@ -68,7 +68,7 @@ func (c ChainReaderWriterSil1) CurrentHeader(ctx context.Context) *types.Header 
 	return h
 }
 
-func (c ChainReaderWriterSil1) GetHeader(ctx context.Context, hash common.Hash, number uint64) *types.Header {
+func (c ChainReaderWriterEth1) GetHeader(ctx context.Context, hash common.Hash, number uint64) *types.Header {
 	h, err := c.executionModule.GetHeader(ctx, &hash, &number)
 	if err != nil {
 		log.Warn("[engine] GetHeader", "err", err)
@@ -77,7 +77,7 @@ func (c ChainReaderWriterSil1) GetHeader(ctx context.Context, hash common.Hash, 
 	return h
 }
 
-func (c ChainReaderWriterSil1) GetBlockByHash(ctx context.Context, hash common.Hash) *types.Block {
+func (c ChainReaderWriterEth1) GetBlockByHash(ctx context.Context, hash common.Hash) *types.Block {
 	header := c.GetHeaderByHash(ctx, hash)
 	if header == nil {
 		return nil
@@ -100,7 +100,7 @@ func (c ChainReaderWriterSil1) GetBlockByHash(ctx context.Context, hash common.H
 	return types.NewBlock(header, txs, nil, nil, body.Withdrawals)
 }
 
-func (c ChainReaderWriterSil1) GetBlockByNumber(ctx context.Context, number uint64) *types.Block {
+func (c ChainReaderWriterEth1) GetBlockByNumber(ctx context.Context, number uint64) *types.Block {
 	header := c.GetHeaderByNumber(ctx, number)
 	if header == nil {
 		return nil
@@ -122,7 +122,7 @@ func (c ChainReaderWriterSil1) GetBlockByNumber(ctx context.Context, number uint
 	return types.NewBlock(header, txs, nil, nil, body.Withdrawals)
 }
 
-func (c ChainReaderWriterSil1) GetHeaderByHash(ctx context.Context, hash common.Hash) *types.Header {
+func (c ChainReaderWriterEth1) GetHeaderByHash(ctx context.Context, hash common.Hash) *types.Header {
 	h, err := c.executionModule.GetHeader(ctx, &hash, nil)
 	if err != nil {
 		log.Warn("[engine] GetHeaderByHash", "err", err)
@@ -131,7 +131,7 @@ func (c ChainReaderWriterSil1) GetHeaderByHash(ctx context.Context, hash common.
 	return h
 }
 
-func (c ChainReaderWriterSil1) GetHeaderByNumber(ctx context.Context, number uint64) *types.Header {
+func (c ChainReaderWriterEth1) GetHeaderByNumber(ctx context.Context, number uint64) *types.Header {
 	h, err := c.executionModule.GetHeader(ctx, nil, &number)
 	if err != nil {
 		log.Warn("[engine] GetHeaderByNumber", "err", err)
@@ -140,7 +140,7 @@ func (c ChainReaderWriterSil1) GetHeaderByNumber(ctx context.Context, number uin
 	return h
 }
 
-func (c ChainReaderWriterSil1) GetTd(ctx context.Context, hash common.Hash, number uint64) *uint256.Int {
+func (c ChainReaderWriterEth1) GetTd(ctx context.Context, hash common.Hash, number uint64) *uint256.Int {
 	td, err := c.executionModule.GetTD(ctx, &hash, &number)
 	if err != nil {
 		log.Warn("[engine] GetTd", "err", err)
@@ -149,15 +149,15 @@ func (c ChainReaderWriterSil1) GetTd(ctx context.Context, hash common.Hash, numb
 	return td
 }
 
-func (c ChainReaderWriterSil1) GetBodiesByHashes(ctx context.Context, hashes []common.Hash) ([]*types.RawBody, error) {
+func (c ChainReaderWriterEth1) GetBodiesByHashes(ctx context.Context, hashes []common.Hash) ([]*types.RawBody, error) {
 	return c.executionModule.GetBodiesByHashes(ctx, hashes)
 }
 
-func (c ChainReaderWriterSil1) GetBodiesByRange(ctx context.Context, start, count uint64) ([]*types.RawBody, error) {
+func (c ChainReaderWriterEth1) GetBodiesByRange(ctx context.Context, start, count uint64) ([]*types.RawBody, error) {
 	return c.executionModule.GetBodiesByRange(ctx, start, count)
 }
 
-func (c ChainReaderWriterSil1) GetPayloadBodiesByHash(ctx context.Context, hashes []common.Hash) ([]*engine_types.ExecutionPayloadBodyV2, error) {
+func (c ChainReaderWriterEth1) GetPayloadBodiesByHash(ctx context.Context, hashes []common.Hash) ([]*silaEngine_types.ExecutionPayloadBodyV2, error) {
 	bodies, err := c.executionModule.GetPayloadBodiesByHash(ctx, hashes)
 	if err != nil {
 		return nil, err
@@ -165,7 +165,7 @@ func (c ChainReaderWriterSil1) GetPayloadBodiesByHash(ctx context.Context, hashe
 	return convertPayloadBodies(bodies), nil
 }
 
-func (c ChainReaderWriterSil1) GetPayloadBodiesByRange(ctx context.Context, start, count uint64) ([]*engine_types.ExecutionPayloadBodyV2, error) {
+func (c ChainReaderWriterEth1) GetPayloadBodiesByRange(ctx context.Context, start, count uint64) ([]*silaEngine_types.ExecutionPayloadBodyV2, error) {
 	bodies, err := c.executionModule.GetPayloadBodiesByRange(ctx, start, count)
 	if err != nil {
 		return nil, err
@@ -173,8 +173,8 @@ func (c ChainReaderWriterSil1) GetPayloadBodiesByRange(ctx context.Context, star
 	return convertPayloadBodies(bodies), nil
 }
 
-func convertPayloadBodies(bodies []*execmodule.PayloadBody) []*engine_types.ExecutionPayloadBodyV2 {
-	result := make([]*engine_types.ExecutionPayloadBodyV2, len(bodies))
+func convertPayloadBodies(bodies []*execmodule.PayloadBody) []*silaEngine_types.ExecutionPayloadBodyV2 {
+	result := make([]*silaEngine_types.ExecutionPayloadBodyV2, len(bodies))
 	for i, body := range bodies {
 		if body == nil {
 			continue
@@ -183,28 +183,33 @@ func convertPayloadBodies(bodies []*execmodule.PayloadBody) []*engine_types.Exec
 		for j, tx := range body.Transactions {
 			txs[j] = tx
 		}
-		result[i] = &engine_types.ExecutionPayloadBodyV2{
+		var blockAccessList *hexutil.Bytes
+		if body.BlockAccessList != nil {
+			bal := hexutil.Bytes(body.BlockAccessList)
+			blockAccessList = &bal
+		}
+		result[i] = &silaEngine_types.ExecutionPayloadBodyV2{
 			Transactions:    txs,
 			Withdrawals:     body.Withdrawals,
-			BlockAccessList: body.BlockAccessList,
+			BlockAccessList: blockAccessList,
 		}
 	}
 	return result
 }
 
-func (c ChainReaderWriterSil1) Ready(ctx context.Context) (bool, error) {
+func (c ChainReaderWriterEth1) Ready(ctx context.Context) (bool, error) {
 	return c.executionModule.Ready(ctx)
 }
 
-func (c ChainReaderWriterSil1) HeaderNumber(ctx context.Context, hash common.Hash) (*uint64, error) {
+func (c ChainReaderWriterEth1) HeaderNumber(ctx context.Context, hash common.Hash) (*uint64, error) {
 	return c.executionModule.GetHeaderHashNumber(ctx, hash)
 }
 
-func (c ChainReaderWriterSil1) IsCanonicalHash(ctx context.Context, hash common.Hash) (bool, error) {
+func (c ChainReaderWriterEth1) IsCanonicalHash(ctx context.Context, hash common.Hash) (bool, error) {
 	return c.executionModule.IsCanonicalHash(ctx, hash)
 }
 
-func (c ChainReaderWriterSil1) FrozenBlocks(ctx context.Context) (uint64, bool) {
+func (c ChainReaderWriterEth1) FrozenBlocks(ctx context.Context) (uint64, bool) {
 	frozen, hasGap, err := c.executionModule.FrozenBlocks(ctx)
 	if err != nil {
 		panic(err)
@@ -212,7 +217,7 @@ func (c ChainReaderWriterSil1) FrozenBlocks(ctx context.Context) (uint64, bool) 
 	return frozen, hasGap
 }
 
-func (c ChainReaderWriterSil1) InsertBlocks(ctx context.Context, blocks []*types.Block, bals [][]byte) error {
+func (c ChainReaderWriterEth1) InsertBlocks(ctx context.Context, blocks []*types.Block, bals [][]byte) error {
 	rawBlocks := blocksToRaw(blocks, bals)
 	status, err := c.executionModule.InsertBlocks(ctx, rawBlocks)
 	if err != nil {
@@ -224,7 +229,7 @@ func (c ChainReaderWriterSil1) InsertBlocks(ctx context.Context, blocks []*types
 	return nil
 }
 
-func (c ChainReaderWriterSil1) InsertBlock(ctx context.Context, block *types.Block, bal []byte) error {
+func (c ChainReaderWriterEth1) InsertBlock(ctx context.Context, block *types.Block, bal []byte) error {
 	return c.InsertBlocks(ctx, []*types.Block{block}, [][]byte{bal})
 }
 
@@ -240,7 +245,7 @@ func blocksToRaw(blocks []*types.Block, bals [][]byte) []*types.RawBlock {
 	return raw
 }
 
-func (c ChainReaderWriterSil1) ValidateChain(ctx context.Context, hash common.Hash, number uint64) (execmodule.ExecutionStatus, *string, common.Hash, error) {
+func (c ChainReaderWriterEth1) ValidateChain(ctx context.Context, hash common.Hash, number uint64) (execmodule.ExecutionStatus, *string, common.Hash, error) {
 	result, err := c.executionModule.ValidateChain(ctx, hash, number)
 	if err != nil {
 		return 0, nil, common.Hash{}, err
@@ -252,7 +257,7 @@ func (c ChainReaderWriterSil1) ValidateChain(ctx context.Context, hash common.Ha
 	return result.ValidationStatus, validationError, result.LatestValidHash, nil
 }
 
-func (c ChainReaderWriterSil1) UpdateForkChoice(ctx context.Context, headHash, safeHash, finalizeHash common.Hash, timeoutOverride ...uint64) (execmodule.ExecutionStatus, *string, common.Hash, error) {
+func (c ChainReaderWriterEth1) UpdateForkChoice(ctx context.Context, headHash, safeHash, finalizeHash common.Hash, timeoutOverride ...uint64) (execmodule.ExecutionStatus, *string, common.Hash, error) {
 	// Apply timeout via context so the native UpdateForkChoice returns Busy on deadline exceeded.
 	timeout := c.fcuTimeout
 	if len(timeoutOverride) > 0 {
@@ -275,7 +280,7 @@ func (c ChainReaderWriterSil1) UpdateForkChoice(ctx context.Context, headHash, s
 	return result.Status, validationError, result.LatestValidHash, nil
 }
 
-func (c ChainReaderWriterSil1) GetForkChoice(ctx context.Context) (headHash, finalizedHash, safeHash common.Hash, err error) {
+func (c ChainReaderWriterEth1) GetForkChoice(ctx context.Context) (headHash, finalizedHash, safeHash common.Hash, err error) {
 	state, err := c.executionModule.GetForkChoice(ctx)
 	if err != nil {
 		log.Warn("[engine] GetForkChoice", "err", err)
@@ -284,11 +289,19 @@ func (c ChainReaderWriterSil1) GetForkChoice(ctx context.Context) (headHash, fin
 	return state.HeadHash, state.FinalizedHash, state.SafeHash, nil
 }
 
-func (c ChainReaderWriterSil1) HasBlock(ctx context.Context, hash common.Hash) (bool, error) {
+func (c ChainReaderWriterEth1) HasBlock(ctx context.Context, hash common.Hash) (bool, error) {
 	return c.executionModule.HasBlock(ctx, &hash, nil)
 }
 
-func (c ChainReaderWriterSil1) AssembleBlock(baseHash common.Hash, attributes *engine_types.PayloadAttributes) (id uint64, err error) {
+// ErrExecutionBusy reports that the execution module was already occupied, which settles on its
+// own, as opposed to a rejection that returns the same answer however many times it is asked.
+var ErrExecutionBusy = errors.New("execution module is busy")
+
+// ErrUnknownPayload reports that no builder is held for a payload id, so nothing will ever arrive
+// for it. Without it a caller polling that id cannot tell it from a build still running.
+var ErrUnknownPayload = errors.New("unknown payload id")
+
+func (c ChainReaderWriterEth1) AssembleBlock(ctx context.Context, baseHash common.Hash, attributes *silaEngine_types.PayloadAttributes) (id uint64, err error) {
 	params := &builder.Parameters{
 		ParentHash:            baseHash,
 		Timestamp:             uint64(attributes.Timestamp),
@@ -299,23 +312,26 @@ func (c ChainReaderWriterSil1) AssembleBlock(baseHash common.Hash, attributes *e
 		TargetGasLimit:        (*uint64)(attributes.TargetGasLimit),
 		ParentBeaconBlockRoot: attributes.ParentBeaconBlockRoot,
 	}
-	result, err := c.executionModule.AssembleBlock(context.Background(), params)
+	result, err := c.executionModule.AssembleBlock(ctx, params)
 	if err != nil {
 		return 0, err
 	}
 	if result.Busy {
-		return 0, errors.New("execution data is still syncing")
+		return 0, ErrExecutionBusy
 	}
 	return result.PayloadID, nil
 }
 
-func (c ChainReaderWriterSil1) GetAssembledBlock(id uint64) (*cltypes.Sil1Block, *engine_types.BlobsBundle, *typesproto.RequestsBundle, *big.Int, error) {
-	result, err := c.executionModule.GetAssembledBlock(context.Background(), id)
+func (c ChainReaderWriterEth1) GetAssembledBlock(ctx context.Context, id uint64) (*cltypes.Eth1Block, *silaEngine_types.BlobsBundle, *typesproto.RequestsBundle, *big.Int, error) {
+	result, err := c.executionModule.GetAssembledBlock(ctx, id)
 	if err != nil {
 		return nil, nil, nil, nil, err
 	}
 	if result.Busy {
-		return nil, nil, nil, nil, errors.New("execution data is still syncing")
+		return nil, nil, nil, nil, ErrExecutionBusy
+	}
+	if result.Unknown {
+		return nil, nil, nil, nil, ErrUnknownPayload
 	}
 	if result.Block == nil {
 		return nil, nil, nil, nil, nil
@@ -331,12 +347,12 @@ func (c ChainReaderWriterSil1) GetAssembledBlock(id uint64) (*cltypes.Sil1Block,
 		return nil, nil, nil, nil, err
 	}
 
-	// Build CL Sil1Block
+	// Build CL Eth1Block
 	extraData := solid.NewExtraData()
 	extraData.SetBytes(header.Extra)
 	blockHash := block.Hash()
 
-	// BaseFeePerGas in cltypes.Sil1Block is stored as little-endian bytes in a common.Hash.
+	// BaseFeePerGas in cltypes.Eth1Block is stored as little-endian bytes in a common.Hash.
 	var baseFeeLE common.Hash
 	if header.BaseFee != nil {
 		be := header.BaseFee.Bytes32() // big-endian [32]byte
@@ -344,7 +360,7 @@ func (c ChainReaderWriterSil1) GetAssembledBlock(id uint64) (*cltypes.Sil1Block,
 		utils.ReverseBytes(&baseFeeLE) // convert to little-endian
 	}
 
-	sil1Block := &cltypes.Sil1Block{
+	eth1Block := &cltypes.Eth1Block{
 		ParentHash:    header.ParentHash,
 		FeeRecipient:  header.Coinbase,
 		StateRoot:     header.Root,
@@ -361,10 +377,10 @@ func (c ChainReaderWriterSil1) GetAssembledBlock(id uint64) (*cltypes.Sil1Block,
 		BaseFeePerGas: baseFeeLE,
 	}
 	if header.ExcessBlobGas != nil {
-		sil1Block.ExcessBlobGas = *header.ExcessBlobGas
+		eth1Block.ExcessBlobGas = *header.ExcessBlobGas
 	}
 	if header.BlobGasUsed != nil {
-		sil1Block.BlobGasUsed = *header.BlobGasUsed
+		eth1Block.BlobGasUsed = *header.BlobGasUsed
 	}
 
 	// Withdrawals
@@ -377,10 +393,10 @@ func (c ChainReaderWriterSil1) GetAssembledBlock(id uint64) (*cltypes.Sil1Block,
 			Validator: w.Validator,
 		})
 	}
-	sil1Block.Withdrawals = withdrawals
+	eth1Block.Withdrawals = withdrawals
 
 	// Blob bundle
-	blobsBundle, err := engine_types.BlobsBundleFromTransactions(block.Transactions())
+	blobsBundle, err := silaEngine_types.BlobsBundleFromTransactions(block.Transactions())
 	if err != nil {
 		return nil, nil, nil, nil, err
 	}
@@ -396,5 +412,5 @@ func (c ChainReaderWriterSil1) GetAssembledBlock(id uint64) (*cltypes.Sil1Block,
 
 	blockValue := result.BlockValue.ToBig()
 
-	return sil1Block, blobsBundle, requestsBundle, blockValue, nil
+	return eth1Block, blobsBundle, requestsBundle, blockValue, nil
 }

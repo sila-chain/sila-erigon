@@ -33,7 +33,7 @@ func UpdateDiskStats(ctx context.Context, logger log.Logger) {
 			return
 		case <-logEvery.C:
 
-			if err := UpdatePromsileusDiskStats(); err != nil {
+			if err := UpdatePrometheusDiskStats(); err != nil {
 				logger.Warn("[disk] error disk fault stats", "err", err)
 			}
 		}

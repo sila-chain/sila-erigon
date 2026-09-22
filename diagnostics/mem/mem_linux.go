@@ -67,7 +67,7 @@ func ReadVirtualMemStats() (process.MemoryMapsStat, error) {
 	return m, nil
 }
 
-func UpdatePromsileusVirtualMemStats(p process.MemoryMapsStat) {
+func UpdatePrometheusVirtualMemStats(p process.MemoryMapsStat) {
 	memRssGauge.SetUint64(p.Rss)
 	memSizeGauge.SetUint64(p.Size)
 	memPssGauge.SetUint64(p.Pss)

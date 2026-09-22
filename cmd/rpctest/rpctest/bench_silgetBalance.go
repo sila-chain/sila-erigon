@@ -26,13 +26,13 @@ import (
 	"github.com/sila-chain/sila-erigon/common"
 )
 
-// BenchSilGetBalance compares response of Erigon with Geth
+// BenchEthGetBalance compares response of Erigon with Geth
 // but also can be used for comparing RPCDaemon with Geth
 // parameters:
 // needCompare - if false - doesn't call Erigon and doesn't compare responses
 //
 //	use false value - to generate vegeta files, it's faster but we can generate vegeta files for Geth and Erigon
-func BenchSilGetBalance(erigonURL, gethURL string, needCompare bool, blockFrom uint64, blockTo uint64) error {
+func BenchEthGetBalance(erigonURL, gethURL string, needCompare bool, blockFrom uint64, blockTo uint64) error {
 	setRoutes(erigonURL, gethURL)
 
 	reqGen := &RequestGenerator{}
@@ -111,7 +111,7 @@ func BenchSilGetBalance(erigonURL, gethURL string, needCompare bool, blockFrom u
 	return nil
 }
 
-func BenchSilGetBalanceRandomAccount(erigonURL string, concurentRequests int) error {
+func BenchEthGetBalanceRandomAccount(erigonURL string, concurentRequests int) error {
 	setRoutes(erigonURL, "")
 
 	reqGen := &RequestGenerator{}

@@ -47,12 +47,12 @@ func (b *BeaconBody) Clone() clonable.Clonable {
 	return other
 }
 
-func (e *Sil1Block) Clone() clonable.Clonable {
-	return NewSil1Block(e.version, e.beaconCfg)
+func (e *Eth1Block) Clone() clonable.Clonable {
+	return NewEth1Block(e.version, e.beaconCfg)
 }
 
-func (*Sil1Data) Clone() clonable.Clonable {
-	return &Sil1Data{}
+func (*Eth1Data) Clone() clonable.Clonable {
+	return &Eth1Data{}
 }
 
 func (*SignedBLSToExecutionChange) Clone() clonable.Clonable {
@@ -133,8 +133,8 @@ func (*KZGCommitment) Clone() clonable.Clonable {
 	return &KZGCommitment{}
 }
 
-func (*Sil1Header) Clone() clonable.Clonable {
-	return NewSil1Header(0)
+func (*Eth1Header) Clone() clonable.Clonable {
+	return NewEth1Header(0)
 }
 
 func (*Withdrawal) Clone() clonable.Clonable {

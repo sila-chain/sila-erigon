@@ -106,7 +106,7 @@ func (t MdGasType) String() string {
 // Pre-SilaAmsterdam: all gas is regular (state reservoir is 0).
 // See process_transaction in SIP-8037.
 func SplitTxnGasLimit(txnGasLimit uint64, igas MdGas, rules *chain.Rules) MdGas {
-	if rules.IsSilaAmsterdam {
+	if rules.IsAmsterdam {
 		//intrinsic_gas = intrinsic_regular_gas + intrinsic_state_gas
 		//execution_gas = tx.gas - intrinsic_gas
 		//regular_gas_budget = TX_MAX_GAS_LIMIT - intrinsic_regular_gas

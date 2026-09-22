@@ -18,7 +18,7 @@ package accounts
 
 import "github.com/sila-chain/sila-erigon/common/crypto"
 
-// Code pairs SAVM bytecode with its interned CodeHash.
+// Code pairs EVM bytecode with its interned CodeHash.
 //
 // INVARIANT: Hash == Keccak256(Bytes), computed once at construction. Bytes is
 // a non-mutating borrow (often of a cache-owned slice) and must not be
@@ -38,7 +38,7 @@ func NewCode(bytes []byte) Code {
 	if len(bytes) == 0 {
 		return EmptyCode
 	}
-	return Code{Hash: InternCodeHash(crypto.HashData(bytes)), Bytes: bytes}
+	return Code{Hash: InternCodeHash(crypto.Keccak256Hash(bytes)), Bytes: bytes}
 }
 
 func (c Code) Len() int      { return len(c.Bytes) }

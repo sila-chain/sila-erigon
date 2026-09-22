@@ -23,12 +23,12 @@ import (
 	"fmt"
 )
 
-// OpCode is an SAVM opcode
+// OpCode is an EVM opcode
 type OpCode byte
 
 // IsPushWithImmediateArgs specifies if an opcode is a PUSH opcode with immediate arguments
 // (i.e. excluding PUSH0)
-// TODO(racytech): revisit in EOF (see immediates in https://github.com/sila-chain/go-sila/pull/30418/files)
+// TODO(racytech): revisit in EOF (see immediates in https://github.com/ethereum/go-sila/pull/30418/files)
 func (op OpCode) IsPushWithImmediateArgs() bool {
 	return PUSH1 <= op && op <= PUSH32
 }

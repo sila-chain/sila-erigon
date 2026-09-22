@@ -24,7 +24,7 @@ import (
 
 const MaximumRequestClientUpdates = 128
 
-const ProtocolPrefix = "/sil2/beacon_chain/req"
+const ProtocolPrefix = "/sila/beacon_chain/req"
 const EncodingProtocol = "/ssz_snappy"
 
 // request and response versions

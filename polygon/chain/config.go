@@ -52,12 +52,12 @@ var (
 		Bootnodes:   amoyBootnodes,
 		DNSNetwork:  "enrtree://AKUEZKN7PSKVNR65FZDHECMKOJQSGPARGTPPBI7WS2VUL4EGR6XPC@amoy.polygon-peers.io",
 	}
-	BorSilaMainnet = chainspec.Spec{
-		Name:        networkname.BorSilaMainnet,
+	BorMainnet = chainspec.Spec{
+		Name:        networkname.BorMainnet,
 		GenesisHash: common.HexToHash("0xa9c28ce2141b56c474f1dc504bee9b01eb1bd7d1a507580d5519d4437a97de1b"),
-		Config:      borSilaMainnetChainConfig,
-		Bootnodes:   borSilaMainnetBootnodes,
-		Genesis:     BorSilaMainnetGenesisBlock(),
+		Config:      borMainnetChainConfig,
+		Bootnodes:   borMainnetBootnodes,
+		Genesis:     BorMainnetGenesisBlock(),
 		DNSNetwork:  "enrtree://AKUEZKN7PSKVNR65FZDHECMKOJQSGPARGTPPBI7WS2VUL4EGR6XPC@pos.polygon-peers.io",
 	}
 	BorDevnet = chainspec.Spec{
@@ -81,7 +81,7 @@ var (
 
 func init() {
 	chainspec.RegisterChainSpec(networkname.Amoy, Amoy)
-	chainspec.RegisterChainSpec(networkname.BorSilaMainnet, BorSilaMainnet)
+	chainspec.RegisterChainSpec(networkname.BorMainnet, BorMainnet)
 	chainspec.RegisterChainSpec(networkname.BorDevnet, BorDevnet)
 	chainspec.RegisterChainSpec(networkname.Mumbai, Mumbai)
 }

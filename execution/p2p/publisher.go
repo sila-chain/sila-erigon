@@ -40,7 +40,7 @@ func NewPublisher(logger log.Logger, messageSender *MessageSender, peerTracker *
 }
 
 // Publisher manages block announcements according to the devp2p specs:
-// https://github.com/sila-chain/devp2p/blob/master/caps/sil.md#block-propagation
+// https://github.com/ethereum/devp2p/blob/master/caps/sil.md#block-propagation
 //
 // It co-operates with the PeerTracker to ensure that we do not publish block/block hash announcements to peers if:
 // 1) we have already published a given block/block hash to this peer or

@@ -57,7 +57,7 @@ import (
 	dbstate "github.com/sila-chain/sila-erigon/db/state"
 	"github.com/sila-chain/sila-erigon/db/state/execctx"
 	"github.com/sila-chain/sila-erigon/db/state/stats"
-	"github.com/sila-chain/sila-erigon/execution/builder/buildsrcfg"
+	"github.com/sila-chain/sila-erigon/execution/builder/buildercfg"
 	chain2 "github.com/sila-chain/sila-erigon/execution/chain"
 	chainspec "github.com/sila-chain/sila-erigon/execution/chain/spec"
 	"github.com/sila-chain/sila-erigon/execution/exec"
@@ -1177,7 +1177,7 @@ func blocksIO(db kv.RoDB, logger log.Logger) (dbservices.FullBlockReader, *block
 	return _blockReaderSingleton, _blockWriterSingleton
 }
 
-func newSync(ctx context.Context, db kv.TemporalRwDB, builderConfig *buildsrcfg.BuilderConfig, logger log.Logger) (
+func newSync(ctx context.Context, db kv.TemporalRwDB, builderConfig *buildercfg.BuilderConfig, logger log.Logger) (
 	dbservices.BlockRetire, func(), rules.Engine, *vm.Config, *stagedsync.Sync,
 ) {
 	dirs, pm := datadir.New(datadirCli), fromdb.PruneMode(db)
@@ -1317,7 +1317,7 @@ func initRulesEngine(ctx context.Context, cc *chain2.Config, dir string, db kv.R
 		})
 
 	} else {
-		rulesConfig = &config.Silash
+		rulesConfig = &config.Ethash
 	}
 	return rulesconfig.CreateRulesEngine(ctx, &nodecfg.Config{Dirs: datadir.New(dir)}, cc, rulesConfig,
 		false /* noVerify */, config.WithoutHeimdall, blockReader, db.ReadOnly(), logger, polygonBridge, heimdallService)

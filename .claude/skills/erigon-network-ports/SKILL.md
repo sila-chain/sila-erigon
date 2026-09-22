@@ -30,7 +30,7 @@ When running multiple Erigon instances on the same machine, every listening port
 | CLI Flag | Default | Protocol | Description |
 |----------|---------|----------|-------------|
 | `--pprof.port` | `6060` | TCP | Go pprof profiling HTTP server (requires `--pprof`) |
-| `--metrics.port` | `6061` | TCP | Promsileus metrics HTTP server (requires `--metrics`) |
+| `--metrics.port` | `6061` | TCP | Prometheus metrics HTTP server (requires `--metrics`) |
 
 ## Example: Two Instances
 

@@ -50,7 +50,7 @@ RUN mkdir -p ~/.local/share/erigon
 COPY --from=builder /app/build/bin/downloader /usr/local/bin/downloader
 COPY --from=builder /app/build/bin/erigon /usr/local/bin/erigon
 COPY --from=builder /app/build/bin/erigon-cl /usr/local/bin/erigon-cl
-COPY --from=builder /app/build/bin/savm /usr/local/bin/savm
+COPY --from=builder /app/build/bin/evm /usr/local/bin/evm
 COPY --from=builder /app/build/bin/integration /usr/local/bin/integration
 COPY --from=builder /app/build/bin/lightclient /usr/local/bin/lightclient
 COPY --from=builder /app/build/bin/pics /usr/local/bin/pics
@@ -82,7 +82,7 @@ LABEL org.label-schema.build-date=$BUILD_DATE \
       org.label-schema.schema-version="1.0" \
       org.label-schema.url="https://torquem.ch" \
       org.label-schema.vcs-ref=$VCS_REF \
-      org.label-schema.vcs-url="https://github.com/sila-chain/sila-erigon.git" \
+      org.label-schema.vcs-url="https://github.com/erigontech/erigon.git" \
       org.label-schema.vendor="Torquem" \
       org.label-schema.version=$VERSION
 

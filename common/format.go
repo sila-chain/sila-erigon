@@ -56,7 +56,7 @@ var ageUnits = []struct {
 // String implements the Stringer interface, allowing pretty printing of duration
 // values rounded to the most significant time unit.
 func (t PrettyAge) String() string {
-	// Calculate the time difference and handle the 0 cornsrcase
+	// Calculate the time difference and handle the 0 cornercase
 	diff := time.Since(time.Time(t))
 	if diff < time.Second {
 		return "0"

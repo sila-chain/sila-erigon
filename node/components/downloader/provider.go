@@ -35,7 +35,7 @@ import (
 	"github.com/sila-chain/sila-erigon/db/datadir"
 	"github.com/sila-chain/sila-erigon/db/dbservices"
 	dl "github.com/sila-chain/sila-erigon/db/downloader"
-	"github.com/sila-chain/sila-erigon/db/downloader/downloadsrcfg"
+	"github.com/sila-chain/sila-erigon/db/downloader/downloadercfg"
 	"github.com/sila-chain/sila-erigon/db/downloader/downloadergrpc"
 	"github.com/sila-chain/sila-erigon/node/silconfig"
 	"github.com/sila-chain/sila-erigon/node/gointerfaces/downloaderproto"
@@ -51,7 +51,7 @@ type Provider struct {
 	Client     dbservices.DownloaderClient // always set after Initialize (local or remote)
 
 	// Configuration
-	cfg         *downloadsrcfg.Cfg
+	cfg         *downloadercfg.Cfg
 	snapshotCfg silconfig.BlocksFreezing
 	dirs        datadir.Dirs
 	logger      log.Logger
@@ -63,7 +63,7 @@ type Provider struct {
 
 // Configure applies configuration. Call before Initialize.
 func (p *Provider) Configure(
-	cfg *downloadsrcfg.Cfg,
+	cfg *downloadercfg.Cfg,
 	snapshotCfg silconfig.BlocksFreezing,
 	dirs datadir.Dirs,
 	logger log.Logger,
@@ -86,7 +86,7 @@ func (p *Provider) Initialize(ctx context.Context) error {
 
 	// Load snapshot hashes
 	if p.cfg != nil && p.cfg.ChainName != "" {
-		if err := downloadsrcfg.LoadSnapshotsHashes(ctx, p.cfg.Dirs, p.cfg.ChainName, p.snapshotCfg.ChainTomlURL); err != nil {
+		if err := downloadercfg.LoadSnapshotsHashes(ctx, p.cfg.Dirs, p.cfg.ChainName, p.snapshotCfg.ChainTomlURL); err != nil {
 			return fmt.Errorf("load snapshot hashes: %w", err)
 		}
 	}

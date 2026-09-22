@@ -402,7 +402,7 @@ func TestStoreAnchorEnvelopePersistsWithoutMarkingVerified(t *testing.T) {
 	envelope := &cltypes.SignedExecutionPayloadEnvelope{
 		Message: &cltypes.ExecutionPayloadEnvelope{
 			BeaconBlockRoot: root,
-			Payload:         &cltypes.Sil1Block{BlockHash: execHash},
+			Payload:         &cltypes.Eth1Block{BlockHash: execHash},
 		},
 	}
 
@@ -423,7 +423,7 @@ func TestStoreAnchorEnvelopeRejectsRootMismatch(t *testing.T) {
 	envelope := &cltypes.SignedExecutionPayloadEnvelope{
 		Message: &cltypes.ExecutionPayloadEnvelope{
 			BeaconBlockRoot: otherRoot,
-			Payload:         &cltypes.Sil1Block{BlockHash: execHash},
+			Payload:         &cltypes.Eth1Block{BlockHash: execHash},
 		},
 	}
 
@@ -467,13 +467,13 @@ func newPayloadVoteTestStore(t *testing.T, root common.Hash, hasEnvelope, verifi
 	require.NoError(t, err)
 	payloadStatusByRoot, err := lru.New[common.Hash, execution_client.PayloadStatus](16)
 	require.NoError(t, err)
-	sil2Roots, err := lru.New[common.Hash, common.Hash](16)
+	eth2Roots, err := lru.New[common.Hash, common.Hash](16)
 	require.NoError(t, err)
 
 	f := &ForkChoiceStore{
 		beaconCfg:                &clparams.SilaMainnetBeaconConfig,
 		forkGraph:                payloadVoteForkGraph{hasEnvelope: hasEnvelope},
-		sil2Roots:                sil2Roots,
+		eth2Roots:                eth2Roots,
 		verifiedExecutionPayload: verifiedExecutionPayload,
 		executionPayloadStatus:   executionPayloadStatus,
 		payloadStatusByRoot:      payloadStatusByRoot,
@@ -494,7 +494,7 @@ func ptcVoteThreshold() int {
 
 func ptcVotes(trueVotes, falseVotes int) [clparams.PtcSize]int8 {
 	var votes [clparams.PtcSize]int8
-	for i := 0; i < trueVotes; i++ {
+	for i := range trueVotes {
 		votes[i] = boolToVote(true)
 	}
 	for i := trueVotes; i < trueVotes+falseVotes; i++ {

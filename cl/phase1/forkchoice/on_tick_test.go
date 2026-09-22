@@ -27,7 +27,7 @@ import (
 	"github.com/sila-chain/sila-erigon/cl/phase1/forkchoice/fork_graph"
 )
 
-// A stalled /sil/v1/events subscriber must not wedge fork choice: the finalized
+// A stalled /sila/v1/events subscriber must not wedge fork choice: the finalized
 // checkpoint event send has to run outside f.mu.
 func TestFinalizedCheckpointEmittedOutsideLock(t *testing.T) {
 	f := buildExAnteStore(t)

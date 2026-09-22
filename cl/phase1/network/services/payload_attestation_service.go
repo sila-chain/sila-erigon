@@ -120,7 +120,7 @@ func (s *payloadAttestationService) DecodeGossipMessage(_ peer.ID, data []byte, 
 }
 
 // ProcessMessage processes a payload attestation message according to the gossip spec.
-// Reference: https://github.com/sila-chain/consensus-specs/blob/dev/specs/_features/epbs/p2p-interface.md#payload_attestation_message
+// Reference: https://github.com/ethereum/consensus-specs/blob/dev/specs/_features/epbs/p2p-interface.md#payload_attestation_message
 // [New in Gloas:SIP7732]
 func (s *payloadAttestationService) ProcessMessage(ctx context.Context, _ *uint64, msg *cltypes.PayloadAttestationMessage) error {
 	if msg == nil || msg.Data == nil {

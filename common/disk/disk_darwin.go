@@ -26,7 +26,7 @@ import (
 
 var cgoCount = metrics.NewGauge(`go_cgo_calls_count`)
 
-func UpdatePromsileusDiskStats() error {
+func UpdatePrometheusDiskStats() error {
 	cgoCount.SetUint64(uint64(runtime.NumCgoCall()))
 
 	return nil

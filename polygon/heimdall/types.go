@@ -55,7 +55,7 @@ func initTypes() {
 
 	snapcfg.RegisterKnownTypes(networkname.Mumbai, borTypes)
 	snapcfg.RegisterKnownTypes(networkname.Amoy, borTypes)
-	snapcfg.RegisterKnownTypes(networkname.BorSilaMainnet, borTypes)
+	snapcfg.RegisterKnownTypes(networkname.BorMainnet, borTypes)
 }
 
 var Enums = struct {

@@ -35,7 +35,7 @@ import (
 	"github.com/sila-chain/sila-erigon/execution/types"
 	"github.com/sila-chain/sila-erigon/execution/types/accounts"
 	"github.com/sila-chain/sila-erigon/execution/vm"
-	"github.com/sila-chain/sila-erigon/execution/vm/savmtypes"
+	"github.com/sila-chain/sila-erigon/execution/vm/evmtypes"
 )
 
 //go:generate go run github.com/fjl/gencodec -type flatCallAction -field-override flatCallActionMarshaling -out gen_flatcallaction_json.go
@@ -169,7 +169,7 @@ func newFlatCallTracer(ctx *tracers.Context, cfg json.RawMessage) (*tracers.Trac
 	}, nil
 }
 
-// CaptureEnter is clled when SAVM enters a new scope (via call, create or selfdestruct).
+// CaptureEnter is clled when EVM enters a new scope (via call, create or selfdestruct).
 func (t *flatCallTracer) OnEnter(depth int, typ byte, from accounts.Address, to accounts.Address, precompile bool, input []byte, gas uint64, value uint256.Int, code []byte) {
 	if t.interrupt.Load() {
 		return
@@ -186,7 +186,7 @@ func (t *flatCallTracer) OnEnter(depth int, typ byte, from accounts.Address, to 
 	}
 }
 
-// OnExit is called when SAVM exits a scope, even if the scope didn't execute any code.
+// OnExit is called when EVM exits a scope, even if the scope didn't execute any code.
 func (t *flatCallTracer) OnExit(depth int, output []byte, gasUsed uint64, err error, reverted bool) {
 	if t.interrupt.Load() {
 		return
@@ -223,7 +223,7 @@ func (t *flatCallTracer) OnTxStart(env *tracing.VMContext, tx types.Transaction,
 		return
 	}
 	t.tracer.OnTxStart(env, tx, from)
-	blockContext := savmtypes.BlockContext{
+	blockContext := evmtypes.BlockContext{
 		BlockNumber: env.BlockNumber,
 		Time:        env.Time,
 	}

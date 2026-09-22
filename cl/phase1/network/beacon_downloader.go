@@ -17,13 +17,14 @@
 package network
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"io"
 	"math"
 	"net/http"
-	"sort"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -82,11 +83,11 @@ func (f *ForwardBeaconDownloader) SetHTTPFallbackURL(checkpointSyncURL string) {
 	if checkpointSyncURL == "" {
 		return
 	}
-	idx := strings.Index(checkpointSyncURL, "/sil/")
-	if idx >= 0 {
-		f.httpFallbackURL = checkpointSyncURL[:idx]
+	before, _, found := strings.Cut(checkpointSyncURL, "/sila/")
+	if found {
+		f.httpFallbackURL = before
 	} else {
-		// Accept bare base URL (no /sil/ path).
+		// Accept bare base URL (no /sila/ path).
 		f.httpFallbackURL = strings.TrimRight(checkpointSyncURL, "/")
 	}
 }
@@ -166,7 +167,7 @@ func (f *ForwardBeaconDownloader) RequestMore(ctx context.Context) {
 					// last batch block is FULL or EMPTY, instead of guessing FULL.
 					reqCount := count + 1
 
-					// Cap the request at the next fork epoch boundary. The Sil2 spec
+					// Cap the request at the next fork epoch boundary. The Eth2 spec
 					// says peers SHOULD NOT serve blocks across fork boundaries in a
 					// single BeaconBlocksByRange response.
 					if f.beaconCfg != nil {
@@ -260,8 +261,8 @@ Process:
 	processBlocks := resp.blocks
 	pid := resp.peerId
 
-	sort.Slice(processBlocks, func(i, j int) bool {
-		return processBlocks[i].Block.Slot < processBlocks[j].Block.Slot
+	slices.SortFunc(processBlocks, func(a, b *cltypes.SignedBeaconBlock) int {
+		return cmp.Compare(a.Block.Slot, b.Block.Slot)
 	})
 
 	// For GLOAS blocks, fetch envelopes only for FULL blocks (whose payload was delivered).
@@ -417,7 +418,7 @@ func (f *ForwardBeaconDownloader) capAtForkBoundary(reqSlot, reqCount uint64) (u
 		}
 		boundaries = append(boundaries, epoch*slotsPerEpoch)
 	}
-	sort.Slice(boundaries, func(i, j int) bool { return boundaries[i] < boundaries[j] })
+	slices.Sort(boundaries)
 
 	endSlot := reqSlot + reqCount
 	for _, boundarySlot := range boundaries {
@@ -457,17 +458,15 @@ func fetchBlocksFromBeaconAPI(ctx context.Context, baseURL string, startSlot, co
 	sem := make(chan struct{}, 8) // limit concurrent requests
 	var wg sync.WaitGroup
 
-	for i := uint64(0); i < count; i++ {
+	for i := range count {
 		slot := startSlot + i
 		idx := i
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(func() {
 			sem <- struct{}{}
 			defer func() { <-sem }()
 
 			results[idx].slot = slot
-			reqURL := fmt.Sprintf("%s/sil/v2/beacon/blocks/%d", baseURL, slot)
+			reqURL := fmt.Sprintf("%s/sila/v2/beacon/blocks/%d", baseURL, slot)
 			req, err := http.NewRequestWithContext(ctx, "GET", reqURL, nil)
 			if err != nil {
 				results[idx].err = err
@@ -501,7 +500,7 @@ func fetchBlocksFromBeaconAPI(ctx context.Context, baseURL string, startSlot, co
 				return
 			}
 			results[idx].block = block
-		}()
+		})
 	}
 	wg.Wait()
 
@@ -598,13 +597,11 @@ func fetchEnvelopesFromBeaconAPI(
 		idx := i
 		slot := item.slot
 		root := item.root
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(func() {
 			sem <- struct{}{}
 			defer func() { <-sem }()
 
-			reqURL := fmt.Sprintf("%s/sil/v1/beacon/execution_payload_envelope/%d", baseURL, slot)
+			reqURL := fmt.Sprintf("%s/sila/v1/beacon/execution_payload_envelope/%d", baseURL, slot)
 			req, err := http.NewRequestWithContext(ctx, "GET", reqURL, nil)
 			if err != nil {
 				return
@@ -629,7 +626,7 @@ func fetchEnvelopesFromBeaconAPI(
 				return
 			}
 			results[idx] = envResult{hash: common.Hash(root), envelope: envelope}
-		}()
+		})
 	}
 	wg.Wait()
 

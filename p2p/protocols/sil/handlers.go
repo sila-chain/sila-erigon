@@ -305,7 +305,7 @@ const NoSizeLimit = math.MaxInt
 // ReceiptQueryOpts controls the behavior differences between sil protocol versions
 // when answering GetReceipts queries.
 type ReceiptQueryOpts struct {
-	// SilVersion is the protocol version (e.g. direct.SIL68, direct.SIL69, direct.SIL70).
+	// SilVersion is the protocol version (e.g. direct.ETH68, direct.ETH69, direct.ETH70).
 	// sil/69+ uses encoding without the Bloom field.
 	SilVersion uint
 	// FirstBlockReceiptIndex skips this many receipts from the first block (sil/70).

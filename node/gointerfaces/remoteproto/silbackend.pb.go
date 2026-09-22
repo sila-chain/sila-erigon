@@ -78,26 +78,26 @@ func (Event) EnumDescriptor() ([]byte, []int) {
 	return file_remote_silbackend_proto_rawDescGZIP(), []int{0}
 }
 
-type SilerbaseRequest struct {
+type EtherbaseRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *SilerbaseRequest) Reset() {
-	*x = SilerbaseRequest{}
+func (x *EtherbaseRequest) Reset() {
+	*x = EtherbaseRequest{}
 	mi := &file_remote_silbackend_proto_msgTypes[0]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *SilerbaseRequest) String() string {
+func (x *EtherbaseRequest) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*SilerbaseRequest) ProtoMessage() {}
+func (*EtherbaseRequest) ProtoMessage() {}
 
-func (x *SilerbaseRequest) ProtoReflect() protoreflect.Message {
+func (x *EtherbaseRequest) ProtoReflect() protoreflect.Message {
 	mi := &file_remote_silbackend_proto_msgTypes[0]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -109,32 +109,32 @@ func (x *SilerbaseRequest) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use SilerbaseRequest.ProtoReflect.Descriptor instead.
-func (*SilerbaseRequest) Descriptor() ([]byte, []int) {
+// Deprecated: Use EtherbaseRequest.ProtoReflect.Descriptor instead.
+func (*EtherbaseRequest) Descriptor() ([]byte, []int) {
 	return file_remote_silbackend_proto_rawDescGZIP(), []int{0}
 }
 
-type SilerbaseReply struct {
+type EtherbaseReply struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Address       *typesproto.H160       `protobuf:"bytes,1,opt,name=address,proto3" json:"address,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *SilerbaseReply) Reset() {
-	*x = SilerbaseReply{}
+func (x *EtherbaseReply) Reset() {
+	*x = EtherbaseReply{}
 	mi := &file_remote_silbackend_proto_msgTypes[1]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *SilerbaseReply) String() string {
+func (x *EtherbaseReply) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*SilerbaseReply) ProtoMessage() {}
+func (*EtherbaseReply) ProtoMessage() {}
 
-func (x *SilerbaseReply) ProtoReflect() protoreflect.Message {
+func (x *EtherbaseReply) ProtoReflect() protoreflect.Message {
 	mi := &file_remote_silbackend_proto_msgTypes[1]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -146,12 +146,12 @@ func (x *SilerbaseReply) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use SilerbaseReply.ProtoReflect.Descriptor instead.
-func (*SilerbaseReply) Descriptor() ([]byte, []int) {
+// Deprecated: Use EtherbaseReply.ProtoReflect.Descriptor instead.
+func (*EtherbaseReply) Descriptor() ([]byte, []int) {
 	return file_remote_silbackend_proto_rawDescGZIP(), []int{1}
 }
 
-func (x *SilerbaseReply) GetAddress() *typesproto.H160 {
+func (x *EtherbaseReply) GetAddress() *typesproto.H160 {
 	if x != nil {
 		return x.Address
 	}
@@ -2351,8 +2351,8 @@ var File_remote_silbackend_proto protoreflect.FileDescriptor
 const file_remote_silbackend_proto_rawDesc = "" +
 	"\n" +
 	"\x17remote/silbackend.proto\x12\x06remote\x1a\x1bgoogle/protobuf/empty.proto\x1a\x11types/types.proto\x1a\x10remote/bor.proto\"\x12\n" +
-	"\x10SilerbaseRequest\"7\n" +
-	"\x0eSilerbaseReply\x12%\n" +
+	"\x10EtherbaseRequest\"7\n" +
+	"\x0eEtherbaseReply\x12%\n" +
 	"\aaddress\x18\x01 \x01(\v2\v.types.H160R\aaddress\"\x13\n" +
 	"\x11NetVersionRequest\"!\n" +
 	"\x0fNetVersionReply\x12\x0e\n" +
@@ -2496,8 +2496,8 @@ const file_remote_silbackend_proto_rawDesc = "" +
 	"\rPENDING_BLOCK\x10\x02\x12\x10\n" +
 	"\fNEW_SNAPSHOT\x10\x032\x9a\x0f\n" +
 	"\n" +
-	"SILBACKEND\x12=\n" +
-	"\tSilerbase\x12\x18.remote.SilerbaseRequest\x1a\x16.remote.SilerbaseReply\x12@\n" +
+	"ETHBACKEND\x12=\n" +
+	"\tEtherbase\x12\x18.remote.EtherbaseRequest\x1a\x16.remote.EtherbaseReply\x12@\n" +
 	"\n" +
 	"NetVersion\x12\x19.remote.NetVersionRequest\x1a\x17.remote.NetVersionReply\x12F\n" +
 	"\fNetPeerCount\x12\x1b.remote.NetPeerCountRequest\x1a\x19.remote.NetPeerCountReply\x126\n" +
@@ -2544,8 +2544,8 @@ var file_remote_silbackend_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
 var file_remote_silbackend_proto_msgTypes = make([]protoimpl.MessageInfo, 45)
 var file_remote_silbackend_proto_goTypes = []any{
 	(Event)(0),                                       // 0: remote.Event
-	(*SilerbaseRequest)(nil),                         // 1: remote.SilerbaseRequest
-	(*SilerbaseReply)(nil),                           // 2: remote.SilerbaseReply
+	(*EtherbaseRequest)(nil),                         // 1: remote.EtherbaseRequest
+	(*EtherbaseReply)(nil),                           // 2: remote.EtherbaseReply
 	(*NetVersionRequest)(nil),                        // 3: remote.NetVersionRequest
 	(*NetVersionReply)(nil),                          // 4: remote.NetVersionReply
 	(*SyncingReply)(nil),                             // 5: remote.SyncingReply
@@ -2602,7 +2602,7 @@ var file_remote_silbackend_proto_goTypes = []any{
 	(*BorEventsReply)(nil),                           // 56: remote.BorEventsReply
 }
 var file_remote_silbackend_proto_depIdxs = []int32{
-	46, // 0: remote.SilerbaseReply.address:type_name -> types.H160
+	46, // 0: remote.EtherbaseReply.address:type_name -> types.H160
 	45, // 1: remote.SyncingReply.stages:type_name -> remote.SyncingReply.StageProgress
 	47, // 2: remote.CanonicalHashReply.hash:type_name -> types.H256
 	47, // 3: remote.HeaderNumberRequest.hash:type_name -> types.H256
@@ -2629,62 +2629,62 @@ var file_remote_silbackend_proto_depIdxs = []int32{
 	49, // 24: remote.PeersReply.peers:type_name -> types.PeerInfo
 	47, // 25: remote.EngineGetPayloadBodiesByHashV1Request.hashes:type_name -> types.H256
 	50, // 26: remote.AAValidationRequest.tx:type_name -> types.AccountAbstractionTransaction
-	1,  // 27: remote.SILBACKEND.Silerbase:input_type -> remote.SilerbaseRequest
-	3,  // 28: remote.SILBACKEND.NetVersion:input_type -> remote.NetVersionRequest
-	6,  // 29: remote.SILBACKEND.NetPeerCount:input_type -> remote.NetPeerCountRequest
-	51, // 30: remote.SILBACKEND.Version:input_type -> google.protobuf.Empty
-	51, // 31: remote.SILBACKEND.Syncing:input_type -> google.protobuf.Empty
-	8,  // 32: remote.SILBACKEND.ProtocolVersion:input_type -> remote.ProtocolVersionRequest
-	10, // 33: remote.SILBACKEND.ClientVersion:input_type -> remote.ClientVersionRequest
-	18, // 34: remote.SILBACKEND.Subscribe:input_type -> remote.SubscribeRequest
-	20, // 35: remote.SILBACKEND.SubscribeLogs:input_type -> remote.LogsFilterRequest
-	22, // 36: remote.SILBACKEND.SubscribeReceipts:input_type -> remote.ReceiptsFilterRequest
-	24, // 37: remote.SILBACKEND.Block:input_type -> remote.BlockRequest
-	16, // 38: remote.SILBACKEND.CanonicalBodyForStorage:input_type -> remote.CanonicalBodyForStorageRequest
-	12, // 39: remote.SILBACKEND.CanonicalHash:input_type -> remote.CanonicalHashRequest
-	14, // 40: remote.SILBACKEND.HeaderNumber:input_type -> remote.HeaderNumberRequest
-	26, // 41: remote.SILBACKEND.TxnLookup:input_type -> remote.TxnLookupRequest
-	28, // 42: remote.SILBACKEND.NodeInfo:input_type -> remote.NodesInfoRequest
-	51, // 43: remote.SILBACKEND.Peers:input_type -> google.protobuf.Empty
-	29, // 44: remote.SILBACKEND.AddPeer:input_type -> remote.AddPeerRequest
-	30, // 45: remote.SILBACKEND.RemovePeer:input_type -> remote.RemovePeerRequest
-	29, // 46: remote.SILBACKEND.AddTrustedPeer:input_type -> remote.AddPeerRequest
-	30, // 47: remote.SILBACKEND.RemoveTrustedPeer:input_type -> remote.RemovePeerRequest
-	51, // 48: remote.SILBACKEND.PendingBlock:input_type -> google.protobuf.Empty
-	52, // 49: remote.SILBACKEND.BorTxnLookup:input_type -> remote.BorTxnLookupRequest
-	53, // 50: remote.SILBACKEND.BorEvents:input_type -> remote.BorEventsRequest
-	38, // 51: remote.SILBACKEND.AAValidation:input_type -> remote.AAValidationRequest
-	40, // 52: remote.SILBACKEND.BlockForTxNum:input_type -> remote.BlockForTxNumRequest
-	51, // 53: remote.SILBACKEND.MinimumBlockAvailable:input_type -> google.protobuf.Empty
-	43, // 54: remote.SILBACKEND.SetHead:input_type -> remote.SetHeadRequest
-	2,  // 55: remote.SILBACKEND.Silerbase:output_type -> remote.SilerbaseReply
-	4,  // 56: remote.SILBACKEND.NetVersion:output_type -> remote.NetVersionReply
-	7,  // 57: remote.SILBACKEND.NetPeerCount:output_type -> remote.NetPeerCountReply
-	54, // 58: remote.SILBACKEND.Version:output_type -> types.VersionReply
-	5,  // 59: remote.SILBACKEND.Syncing:output_type -> remote.SyncingReply
-	9,  // 60: remote.SILBACKEND.ProtocolVersion:output_type -> remote.ProtocolVersionReply
-	11, // 61: remote.SILBACKEND.ClientVersion:output_type -> remote.ClientVersionReply
-	19, // 62: remote.SILBACKEND.Subscribe:output_type -> remote.SubscribeReply
-	21, // 63: remote.SILBACKEND.SubscribeLogs:output_type -> remote.SubscribeLogsReply
-	23, // 64: remote.SILBACKEND.SubscribeReceipts:output_type -> remote.SubscribeReceiptsReply
-	25, // 65: remote.SILBACKEND.Block:output_type -> remote.BlockReply
-	17, // 66: remote.SILBACKEND.CanonicalBodyForStorage:output_type -> remote.CanonicalBodyForStorageReply
-	13, // 67: remote.SILBACKEND.CanonicalHash:output_type -> remote.CanonicalHashReply
-	15, // 68: remote.SILBACKEND.HeaderNumber:output_type -> remote.HeaderNumberReply
-	27, // 69: remote.SILBACKEND.TxnLookup:output_type -> remote.TxnLookupReply
-	31, // 70: remote.SILBACKEND.NodeInfo:output_type -> remote.NodesInfoReply
-	32, // 71: remote.SILBACKEND.Peers:output_type -> remote.PeersReply
-	33, // 72: remote.SILBACKEND.AddPeer:output_type -> remote.AddPeerReply
-	34, // 73: remote.SILBACKEND.RemovePeer:output_type -> remote.RemovePeerReply
-	33, // 74: remote.SILBACKEND.AddTrustedPeer:output_type -> remote.AddPeerReply
-	34, // 75: remote.SILBACKEND.RemoveTrustedPeer:output_type -> remote.RemovePeerReply
-	35, // 76: remote.SILBACKEND.PendingBlock:output_type -> remote.PendingBlockReply
-	55, // 77: remote.SILBACKEND.BorTxnLookup:output_type -> remote.BorTxnLookupReply
-	56, // 78: remote.SILBACKEND.BorEvents:output_type -> remote.BorEventsReply
-	39, // 79: remote.SILBACKEND.AAValidation:output_type -> remote.AAValidationReply
-	41, // 80: remote.SILBACKEND.BlockForTxNum:output_type -> remote.BlockForTxNumResponse
-	42, // 81: remote.SILBACKEND.MinimumBlockAvailable:output_type -> remote.MinimumBlockAvailableReply
-	44, // 82: remote.SILBACKEND.SetHead:output_type -> remote.SetHeadReply
+	1,  // 27: remote.ETHBACKEND.Etherbase:input_type -> remote.EtherbaseRequest
+	3,  // 28: remote.ETHBACKEND.NetVersion:input_type -> remote.NetVersionRequest
+	6,  // 29: remote.ETHBACKEND.NetPeerCount:input_type -> remote.NetPeerCountRequest
+	51, // 30: remote.ETHBACKEND.Version:input_type -> google.protobuf.Empty
+	51, // 31: remote.ETHBACKEND.Syncing:input_type -> google.protobuf.Empty
+	8,  // 32: remote.ETHBACKEND.ProtocolVersion:input_type -> remote.ProtocolVersionRequest
+	10, // 33: remote.ETHBACKEND.ClientVersion:input_type -> remote.ClientVersionRequest
+	18, // 34: remote.ETHBACKEND.Subscribe:input_type -> remote.SubscribeRequest
+	20, // 35: remote.ETHBACKEND.SubscribeLogs:input_type -> remote.LogsFilterRequest
+	22, // 36: remote.ETHBACKEND.SubscribeReceipts:input_type -> remote.ReceiptsFilterRequest
+	24, // 37: remote.ETHBACKEND.Block:input_type -> remote.BlockRequest
+	16, // 38: remote.ETHBACKEND.CanonicalBodyForStorage:input_type -> remote.CanonicalBodyForStorageRequest
+	12, // 39: remote.ETHBACKEND.CanonicalHash:input_type -> remote.CanonicalHashRequest
+	14, // 40: remote.ETHBACKEND.HeaderNumber:input_type -> remote.HeaderNumberRequest
+	26, // 41: remote.ETHBACKEND.TxnLookup:input_type -> remote.TxnLookupRequest
+	28, // 42: remote.ETHBACKEND.NodeInfo:input_type -> remote.NodesInfoRequest
+	51, // 43: remote.ETHBACKEND.Peers:input_type -> google.protobuf.Empty
+	29, // 44: remote.ETHBACKEND.AddPeer:input_type -> remote.AddPeerRequest
+	30, // 45: remote.ETHBACKEND.RemovePeer:input_type -> remote.RemovePeerRequest
+	29, // 46: remote.ETHBACKEND.AddTrustedPeer:input_type -> remote.AddPeerRequest
+	30, // 47: remote.ETHBACKEND.RemoveTrustedPeer:input_type -> remote.RemovePeerRequest
+	51, // 48: remote.ETHBACKEND.PendingBlock:input_type -> google.protobuf.Empty
+	52, // 49: remote.ETHBACKEND.BorTxnLookup:input_type -> remote.BorTxnLookupRequest
+	53, // 50: remote.ETHBACKEND.BorEvents:input_type -> remote.BorEventsRequest
+	38, // 51: remote.ETHBACKEND.AAValidation:input_type -> remote.AAValidationRequest
+	40, // 52: remote.ETHBACKEND.BlockForTxNum:input_type -> remote.BlockForTxNumRequest
+	51, // 53: remote.ETHBACKEND.MinimumBlockAvailable:input_type -> google.protobuf.Empty
+	43, // 54: remote.ETHBACKEND.SetHead:input_type -> remote.SetHeadRequest
+	2,  // 55: remote.ETHBACKEND.Etherbase:output_type -> remote.EtherbaseReply
+	4,  // 56: remote.ETHBACKEND.NetVersion:output_type -> remote.NetVersionReply
+	7,  // 57: remote.ETHBACKEND.NetPeerCount:output_type -> remote.NetPeerCountReply
+	54, // 58: remote.ETHBACKEND.Version:output_type -> types.VersionReply
+	5,  // 59: remote.ETHBACKEND.Syncing:output_type -> remote.SyncingReply
+	9,  // 60: remote.ETHBACKEND.ProtocolVersion:output_type -> remote.ProtocolVersionReply
+	11, // 61: remote.ETHBACKEND.ClientVersion:output_type -> remote.ClientVersionReply
+	19, // 62: remote.ETHBACKEND.Subscribe:output_type -> remote.SubscribeReply
+	21, // 63: remote.ETHBACKEND.SubscribeLogs:output_type -> remote.SubscribeLogsReply
+	23, // 64: remote.ETHBACKEND.SubscribeReceipts:output_type -> remote.SubscribeReceiptsReply
+	25, // 65: remote.ETHBACKEND.Block:output_type -> remote.BlockReply
+	17, // 66: remote.ETHBACKEND.CanonicalBodyForStorage:output_type -> remote.CanonicalBodyForStorageReply
+	13, // 67: remote.ETHBACKEND.CanonicalHash:output_type -> remote.CanonicalHashReply
+	15, // 68: remote.ETHBACKEND.HeaderNumber:output_type -> remote.HeaderNumberReply
+	27, // 69: remote.ETHBACKEND.TxnLookup:output_type -> remote.TxnLookupReply
+	31, // 70: remote.ETHBACKEND.NodeInfo:output_type -> remote.NodesInfoReply
+	32, // 71: remote.ETHBACKEND.Peers:output_type -> remote.PeersReply
+	33, // 72: remote.ETHBACKEND.AddPeer:output_type -> remote.AddPeerReply
+	34, // 73: remote.ETHBACKEND.RemovePeer:output_type -> remote.RemovePeerReply
+	33, // 74: remote.ETHBACKEND.AddTrustedPeer:output_type -> remote.AddPeerReply
+	34, // 75: remote.ETHBACKEND.RemoveTrustedPeer:output_type -> remote.RemovePeerReply
+	35, // 76: remote.ETHBACKEND.PendingBlock:output_type -> remote.PendingBlockReply
+	55, // 77: remote.ETHBACKEND.BorTxnLookup:output_type -> remote.BorTxnLookupReply
+	56, // 78: remote.ETHBACKEND.BorEvents:output_type -> remote.BorEventsReply
+	39, // 79: remote.ETHBACKEND.AAValidation:output_type -> remote.AAValidationReply
+	41, // 80: remote.ETHBACKEND.BlockForTxNum:output_type -> remote.BlockForTxNumResponse
+	42, // 81: remote.ETHBACKEND.MinimumBlockAvailable:output_type -> remote.MinimumBlockAvailableReply
+	44, // 82: remote.ETHBACKEND.SetHead:output_type -> remote.SetHeadReply
 	55, // [55:83] is the sub-list for method output_type
 	27, // [27:55] is the sub-list for method input_type
 	27, // [27:27] is the sub-list for extension type_name

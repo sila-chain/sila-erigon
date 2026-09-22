@@ -22,6 +22,8 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/libp2p/go-libp2p/core/peer"
+
 	"github.com/sila-chain/sila-erigon/cl/beacon/beaconevents"
 	"github.com/sila-chain/sila-erigon/cl/beacon/synced_data"
 	"github.com/sila-chain/sila-erigon/cl/clparams"
@@ -32,8 +34,8 @@ import (
 	"github.com/sila-chain/sila-erigon/cl/pool"
 	"github.com/sila-chain/sila-erigon/cl/utils"
 	"github.com/sila-chain/sila-erigon/common"
+	"github.com/sila-chain/sila-erigon/common/crypto"
 	"github.com/sila-chain/sila-erigon/node/gointerfaces/sentinelproto"
-	"github.com/libp2p/go-libp2p/core/peer"
 )
 
 // SignedBLSToExecutionChangeForGossip type represents SignedBLSToExecutionChange with the gossip data where it's coming from.
@@ -87,7 +89,7 @@ func (s *blsToExecutionChangeService) DecodeGossipMessage(pid peer.ID, data []by
 }
 
 func (s *blsToExecutionChangeService) ProcessMessage(ctx context.Context, subnet *uint64, msg *SignedBLSToExecutionChangeForGossip) error {
-	// https://github.com/sila-chain/consensus-specs/blob/dev/specs/capella/p2p-interface.md#bls_to_execution_change
+	// https://github.com/ethereum/consensus-specs/blob/dev/specs/capella/p2p-interface.md#bls_to_execution_change
 	// [IGNORE] The signed_bls_to_execution_change is the first valid signed bls to execution change received
 	// for the validator with index signed_bls_to_execution_change.message.validator_index.
 	if s.operationsPool.BLSToExecutionChangesPool.Has(msg.SignedBLSToExecutionChange.Signature) {
@@ -103,7 +105,7 @@ func (s *blsToExecutionChangeService) ProcessMessage(ctx context.Context, subnet
 		if stateReader.Version() < clparams.CapellaVersion {
 			return ErrIgnore
 		}
-		// ref: https://github.com/sila-chain/consensus-specs/blob/dev/specs/capella/beacon-chain.md#new-process_bls_to_execution_change
+		// ref: https://github.com/ethereum/consensus-specs/blob/dev/specs/capella/beacon-chain.md#new-process_bls_to_execution_change
 		// assert address_change.validator_index < len(state.validators)
 		validator, err := stateReader.ValidatorForValidatorIndex(int(change.ValidatorIndex))
 		if err != nil {
@@ -126,7 +128,7 @@ func (s *blsToExecutionChangeService) ProcessMessage(ctx context.Context, subnet
 	// assert validator.withdrawal_credentials[1:] == hash(address_change.from_bls_pubkey)[1:]
 	// Perform full validation if requested.
 	// Check the validator's withdrawal credentials against the provided message.
-	hashedFrom := utils.Sha256(change.From[:])
+	hashedFrom := crypto.Sha256(change.From[:])
 	if !bytes.Equal(hashedFrom[1:], wc[1:]) {
 		return errors.New("invalid withdrawal credentials hash")
 	}

@@ -154,7 +154,7 @@ xdg_data_home :=  ~/.local/share
 ifdef XDG_DATA_HOME
 	xdg_data_home = $(XDG_DATA_HOME)
 endif
-xdg_data_home_subdirs = $(xdg_data_home)/erigon $(xdg_data_home)/erigon-grafana $(xdg_data_home)/erigon-promsileus
+xdg_data_home_subdirs = $(xdg_data_home)/erigon $(xdg_data_home)/erigon-grafana $(xdg_data_home)/erigon-prometheus
 
 ## setup_xdg_data_home:               TODO
 setup_xdg_data_home:
@@ -194,7 +194,7 @@ COMMANDS += rpcdaemon
 COMMANDS += rpctest
 COMMANDS += sentry
 COMMANDS += txpool
-COMMANDS += savm
+COMMANDS += evm
 COMMANDS += caplin
 COMMANDS += snapshots
 COMMANDS += mcp
@@ -264,23 +264,23 @@ test-fixtures-cl:
 test-fixtures-eest:
 	tools/test-fixtures.sh test-fixtures.json test-fixtures-cache eest_stable eest_devnet eest_benchmark
 
-## test-fixtures-zksavm:                download & extract only the zksavm execution-witness tarball (eest_zksavm)
-.PHONY: test-fixtures-zksavm
-test-fixtures-zksavm:
-	tools/test-fixtures.sh test-fixtures.json test-fixtures-cache eest_zksavm
+## test-fixtures-zkevm:                download & extract only the zkevm execution-witness tarball (eest_zkevm)
+.PHONY: test-fixtures-zkevm
+test-fixtures-zkevm:
+	tools/test-fixtures.sh test-fixtures.json test-fixtures-cache eest_zkevm
 
-# EEST spec tests: run cmd/savm runners (statetest, blocktest, enginextest, zksavmtest)
+# EEST spec tests: run cmd/evm runners (statetest, blocktest, enginextest, zkevmtest)
 # against EEST fixtures. The shard list, workers, and failure budgets live in
 # tools/eest-spec-shards.yml (single source of truth shared with
 # .github/workflows/test-eest-spec.yml's load-matrix job and
 # tools/run-eest-spec-test.sh's runtime lookup). Shards whose names contain
-# "-race" dispatch through the race-instrumented savm.race binary so race
+# "-race" dispatch through the race-instrumented evm.race binary so race
 # coverage works without polluting the non-race shards. Each shard provisions
 # only its own fixture set (via tools/run-eest-spec-test.sh); all corpora
 # together are 20G+ extracted and don't fit on the smaller CI runner disks.
-.PHONY: savm.race
-savm.race:
-	$(GO_BUILD_ENV) $(GO) build -race $(GO_FLAGS) -tags $(BUILD_TAGS) -o $(GOBIN)/savm.race ./cmd/savm
+.PHONY: evm.race
+evm.race:
+	$(GO_BUILD_ENV) $(GO) build -race $(GO_FLAGS) -tags $(BUILD_TAGS) -o $(GOBIN)/evm.race ./cmd/evm
 
 # Parse the shard list only when an eest-spec-* goal is requested, so unrelated
 # targets (e.g. `make erigon`) neither require yq/jq nor pay the parse cost.
@@ -292,11 +292,11 @@ EEST_SPEC_SHARDS      := $(shell yq -o=json '.' tools/eest-spec-shards.yml | jq 
 
 .PHONY: $(addprefix eest-spec-,$(EEST_SPEC_SHARDS)) $(addprefix eest-spec-,$(EEST_SPEC_RACE_SHARDS))
 
-$(addprefix eest-spec-,$(EEST_SPEC_SHARDS)): eest-spec-%: savm
+$(addprefix eest-spec-,$(EEST_SPEC_SHARDS)): eest-spec-%: evm
 	@bash tools/run-eest-spec-test.sh "$*"
 
-$(addprefix eest-spec-,$(EEST_SPEC_RACE_SHARDS)): eest-spec-%: savm.race
-	@SAVM_BIN=$(GOBIN)/savm.race bash tools/run-eest-spec-test.sh "$*"
+$(addprefix eest-spec-,$(EEST_SPEC_RACE_SHARDS)): eest-spec-%: evm.race
+	@EVM_BIN=$(GOBIN)/evm.race bash tools/run-eest-spec-test.sh "$*"
 endif
 
 ## check-eest-shards:                  verify EEST shard coverage (stable fork partition + devnet SIP-filter liveness/completeness)
@@ -383,7 +383,7 @@ eest-devnet:
 	@if [ ! -d "temp" ]; then mkdir temp; fi
 	docker build -t "test/erigon:$(SHORT_COMMIT)" .
 	rm -rf "temp/eest-hive-$(SHORT_COMMIT)" && mkdir "temp/eest-hive-$(SHORT_COMMIT)"
-	cd "temp/eest-hive-$(SHORT_COMMIT)" && git clone https://github.com/sila-chain/hive
+	cd "temp/eest-hive-$(SHORT_COMMIT)" && git clone https://github.com/ethereum/hive
 	cd "temp/eest-hive-$(SHORT_COMMIT)/hive" && \
 		sed -i'' -e "s/^ARG baseimage=erigontech\/erigon$$/ARG baseimage=test\/erigon/" clients/erigon/Dockerfile && \
 		sed -i'' -e "s/^ARG tag=main-latest$$/ARG tag=$(SHORT_COMMIT)/" clients/erigon/Dockerfile
@@ -418,7 +418,7 @@ hive-local:
 	@if [ ! -d "temp" ]; then mkdir temp; fi
 	docker build -t "test/erigon:$(SHORT_COMMIT)" .
 	rm -rf "temp/hive-local-$(SHORT_COMMIT)" && mkdir "temp/hive-local-$(SHORT_COMMIT)"
-	cd "temp/hive-local-$(SHORT_COMMIT)" && git clone https://github.com/sila-chain/hive
+	cd "temp/hive-local-$(SHORT_COMMIT)" && git clone https://github.com/ethereum/hive
 
 	cd "temp/hive-local-$(SHORT_COMMIT)/hive" && \
 		sed -i'' -e "s/^ARG baseimage=erigontech\/erigon$$/ARG baseimage=test\/erigon/" clients/erigon/Dockerfile && \
@@ -441,7 +441,7 @@ eest-hive:
 	@if [ ! -d "temp" ]; then mkdir temp; fi
 	docker build -t "test/erigon:$(SHORT_COMMIT)" .
 	rm -rf "temp/eest-hive-$(SHORT_COMMIT)" && mkdir "temp/eest-hive-$(SHORT_COMMIT)"
-	cd "temp/eest-hive-$(SHORT_COMMIT)" && git clone https://github.com/sila-chain/hive
+	cd "temp/eest-hive-$(SHORT_COMMIT)" && git clone https://github.com/ethereum/hive
 	cd "temp/eest-hive-$(SHORT_COMMIT)/hive" && \
 		sed -i'' -e "s/^ARG baseimage=erigontech\/erigon$$/ARG baseimage=test\/erigon/" clients/erigon/Dockerfile && \
 		sed -i'' -e "s/^ARG tag=main-latest$$/ARG tag=$(SHORT_COMMIT)/" clients/erigon/Dockerfile
@@ -453,7 +453,7 @@ eest-hive:
 define run-kurtosis-assertoor
 	docker build -t test/erigon:current . ; \
 	kurtosis enclave rm -f makefile-kurtosis-testnet ; \
-	kurtosis run --enclave makefile-kurtosis-testnet github.com/silpandaops/sila-package@5.0.1 --args-file $(1) ; \
+	kurtosis run --enclave makefile-kurtosis-testnet github.com/ethpandaops/sila-package@5.0.1 --args-file $(1) ; \
 	printf "\nTo view logs: \nkurtosis service logs makefile-kurtosis-testnet el-1-erigon-lighthouse\n"
 endef
 
@@ -462,6 +462,10 @@ check-kurtosis:
 		echo "kurtosis command not found in PATH, please source it in PATH. If Kurtosis is not installed, install it by visiting https://docs.kurtosis.com/install/"; \
 		exit 1; \
 	fi; \
+
+## test-kurtosis-setup:             test the bounded Kurtosis CI setup
+test-kurtosis-setup:
+	@bash .github/actions/setup-kurtosis/setup.test.sh
 
 kurtosis-pectra-assertoor:	check-kurtosis
 	@$(call run-kurtosis-assertoor,".github/workflows/kurtosis/pectra.io")
@@ -617,9 +621,9 @@ bindings:
 	PATH=$(GOBIN):$(PATH) go generate ./execution/tests/contracts/
 	PATH=$(GOBIN):$(PATH) go generate ./execution/state/contracts/
 
-## promsileus:                        run promsileus and grafana with docker-compose
-promsileus:
-	docker compose up promsileus grafana
+## prometheus:                        run prometheus and grafana with docker-compose
+prometheus:
+	docker compose up prometheus grafana
 
 ## escape:                            run escape path={path} to check for memory leaks e.g. run escape path=cmd/erigon
 escape:

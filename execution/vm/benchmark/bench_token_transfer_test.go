@@ -21,9 +21,9 @@ var transferEventSig = common.HexToHash("ddf252ad1be2c89b69c2b068fc378daa952ba7f
 // Real SRC-20 uses keccak256(addr . slot) but for benchmarking the storage
 // access pattern matters, not the slot derivation.
 
-// BenchmarkSRC20Transfer simulates an SRC-20 transfer:
+// BenchmarkERC20Transfer simulates an SRC-20 transfer:
 // SLOAD(from_balance), SLOAD(to_balance), SUB, ADD, SSTORE×2, LOG3
-func BenchmarkSRC20Transfer(b *testing.B) {
+func BenchmarkERC20Transfer(b *testing.B) {
 	// Build bytecode for: transfer(from, to, amount)
 	// slot 0 = from balance, slot 1 = to balance
 	// SLOAD 0 → fromBal, PUSH amount, SWAP1, SUB → newFromBal
@@ -70,8 +70,8 @@ func BenchmarkSRC20Transfer(b *testing.B) {
 	})
 }
 
-// BenchmarkSRC20TransferFrom adds allowance check (extra SLOAD + SSTORE).
-func BenchmarkSRC20TransferFrom(b *testing.B) {
+// BenchmarkERC20TransferFrom adds allowance check (extra SLOAD + SSTORE).
+func BenchmarkERC20TransferFrom(b *testing.B) {
 	p, lbl := program.New().Jumpdest()
 	code := p.
 		// Check allowance: SLOAD(2)
@@ -112,8 +112,8 @@ func BenchmarkSRC20TransferFrom(b *testing.B) {
 	})
 }
 
-// BenchmarkSRC20BalanceOf measures a pure read path: SLOAD + RETURN.
-func BenchmarkSRC20BalanceOf(b *testing.B) {
+// BenchmarkERC20BalanceOf measures a pure read path: SLOAD + RETURN.
+func BenchmarkERC20BalanceOf(b *testing.B) {
 	p, lbl := program.New().Jumpdest()
 	code := p.
 		Push(0).Op(vm.SLOAD). // balances[addr]
@@ -136,9 +136,9 @@ func BenchmarkSRC20BalanceOf(b *testing.B) {
 	})
 }
 
-// BenchmarkSRC20BatchTransfers simulates N sequential transfers to different
+// BenchmarkERC20BatchTransfers simulates N sequential transfers to different
 // addresses within a single call, measuring cold→warm slot amortization.
-func BenchmarkSRC20BatchTransfers(b *testing.B) {
+func BenchmarkERC20BatchTransfers(b *testing.B) {
 	for _, n := range []int{5, 10, 50} {
 		// Each transfer: SLOAD(from), SUB, SSTORE(from), SLOAD(to_i), ADD, SSTORE(to_i)
 		// from = slot 0, to_i = slot i+1
@@ -146,7 +146,7 @@ func BenchmarkSRC20BatchTransfers(b *testing.B) {
 		slots := map[uint256.Int]uint256.Int{
 			*uint256.NewInt(0): *uint256.NewInt(uint64(n) * 1000), // from balance
 		}
-		for i := 0; i < n; i++ {
+		for i := range n {
 			toSlot := uint64(i + 1)
 			slots[*uint256.NewInt(toSlot)] = *uint256.NewInt(0) // to balance starts at 0
 			p.

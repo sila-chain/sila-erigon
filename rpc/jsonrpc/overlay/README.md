@@ -9,7 +9,7 @@ This explains how to use the overlay API.
 This method needs to be called once with the new bytecode.
 
 It first does a lookup of the creationTx for the given contract.
-Once it's found, it injects the new code and returns the new creation bytecode result from the SAVM to the caller.
+Once it's found, it injects the new code and returns the new creation bytecode result from the EVM to the caller.
 
 Example request:
 ```json

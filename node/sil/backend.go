@@ -73,11 +73,10 @@ import (
 	"github.com/sila-chain/sila-erigon/diagnostics/diaglib"
 	"github.com/sila-chain/sila-erigon/diagnostics/mem"
 	"github.com/sila-chain/sila-erigon/execution/builder"
-	"github.com/sila-chain/sila-erigon/execution/cache"
 	"github.com/sila-chain/sila-erigon/execution/chain"
 	chainspec "github.com/sila-chain/sila-erigon/execution/chain/spec"
 	"github.com/sila-chain/sila-erigon/execution/engineapi"
-	"github.com/sila-chain/sila-erigon/execution/engineapi/engine_block_downloader"
+	"github.com/sila-chain/sila-erigon/execution/engineapi/silaEngine_block_downloader"
 	"github.com/sila-chain/sila-erigon/execution/exec"
 	"github.com/sila-chain/sila-erigon/execution/execmodule"
 	"github.com/sila-chain/sila-erigon/execution/execmodule/chainreader"
@@ -144,11 +143,11 @@ type Sila struct {
 
 	engine rules.Engine
 
-	silerbase common.Address
+	etherbase common.Address
 
 	networkID uint64
 
-	lock         sync.RWMutex // Protects the variadic fields (e.g. gas price and silerbase)
+	lock         sync.RWMutex // Protects the variadic fields (e.g. gas price and etherbase)
 	chainConfig  *chain.Config
 	apiList      []rpc.API
 	genesisBlock *types.Block
@@ -189,7 +188,7 @@ type Sila struct {
 
 	notifications *shards.Notifications
 
-	unsubscribeSilstat func()
+	unsubscribeEthstat func()
 
 	txPool                    *txpool.TxPool
 	txPoolGrpcServer          txpoolproto.TxpoolServer
@@ -334,7 +333,7 @@ func New(ctx context.Context, stack *node.Node, config *silconfig.Config, logger
 		sentryCancel:              ctxCancel,
 		config:                    config,
 		networkID:                 config.NetworkID,
-		silerbase:                 config.Builder.Silerbase,
+		etherbase:                 config.Builder.Etherbase,
 		blockBuilderNotifyNewTxns: make(chan struct{}, 1),
 		miningSealingQuit:         make(chan struct{}),
 		minedBlocks:               make(chan *types.Block, 1),
@@ -382,7 +381,7 @@ func New(ctx context.Context, stack *node.Node, config *silconfig.Config, logger
 			genesisSpec = nil
 		}
 		var genesisErr error
-		chainConfig, genesis, genesisErr = genesiswrite.WriteGenesisBlock(tx, genesisSpec, config.Snapshot.ChainName, config.OverrideSilaOsakaTime, config.OverrideSilaAmsterdamTime, config.KeepStoredChainConfig, dirs, logger)
+		chainConfig, genesis, genesisErr = genesiswrite.WriteGenesisBlock(tx, genesisSpec, config.Snapshot.ChainName, config.OverrideOsakaTime, config.OverrideAmsterdamTime, config.KeepStoredChainConfig, dirs, logger)
 		if _, ok := genesisErr.(*chain.ConfigCompatError); genesisErr != nil && !ok {
 			return genesisErr
 		}
@@ -575,7 +574,7 @@ func New(ctx context.Context, stack *node.Node, config *silconfig.Config, logger
 		dl.StartTorrentPeerManager(ctx)
 	}
 
-	// setup periodic logging and promsileus updates
+	// setup periodic logging and prometheus updates
 	go mem.LogMemStats(ctx, logger)
 	go disk.UpdateDiskStats(ctx, logger)
 	go kv.CollectTableSizesPeriodically(ctx, backend.chainDB, dbcfg.ChainDB, logger)
@@ -601,7 +600,7 @@ func New(ctx context.Context, stack *node.Node, config *silconfig.Config, logger
 	} else if chainConfig.Bor != nil {
 		rulesConfig = chainConfig.Bor
 	} else {
-		rulesConfig = &config.Silash
+		rulesConfig = &config.Ethash
 	}
 
 	var heimdallClient heimdall.Client
@@ -688,12 +687,12 @@ func New(ctx context.Context, stack *node.Node, config *silconfig.Config, logger
 	}
 
 	var silashApi *silash.API
-	if casted, ok := backend.engine.(*silash.Silash); ok {
+	if casted, ok := backend.engine.(*silash.Ethash); ok {
 		silashApi = casted.APIs(nil)[1].Service.(*silash.API)
 	}
 
 	backend.miningRPC = privateapi2.NewMiningServer(ctx, backend, silashApi, logger)
-	backend.silBackendRPC = privateapi2.NewSilBackendServer(
+	backend.silBackendRPC = privateapi2.NewEthBackendServer(
 		ctx,
 		backend,
 		backend.chainDB,
@@ -723,12 +722,12 @@ func New(ctx context.Context, stack *node.Node, config *silconfig.Config, logger
 			ctx,
 			config.TxPool,
 			backend.chainDB,
-			kvcache.NewSimple(),
+			kvcache.NewLatestBatchCache(),
 			sentries,
 			backend.stateDiffClient,
 			blockBuilderNotifyNewTxns,
 			logger,
-			direct.NewSilBackendClientDirect(backend.silBackendRPC),
+			direct.NewEthBackendClientDirect(backend.silBackendRPC),
 		)
 		if err != nil {
 			return nil, err
@@ -765,26 +764,12 @@ func New(ctx context.Context, stack *node.Node, config *silconfig.Config, logger
 		backend.rpcFilters,
 		backend.rpcDaemonStateCache,
 		blockReader,
-		httpRpcCfg.WithDatadir,
-		httpRpcCfg.SavmCallTimeout,
 		backend.engine,
-		httpRpcCfg.Dirs,
 		backend.polygonBridge,
-		httpRpcCfg.BlockRangeLimit,
-		httpRpcCfg.GetLogsMaxResults,
-		httpRpcCfg.LogQueryLimit,
+		jsonrpc.NewBaseApiConfig(&httpRpcCfg),
 	)
-	silApiConfig := &jsonrpc.SilApiConfig{
-		GasCap:                      httpRpcCfg.Gascap,
-		FeeCap:                      httpRpcCfg.Feecap,
-		ReturnDataLimit:             httpRpcCfg.ReturnDataLimit,
-		AllowUnprotectedTxs:         httpRpcCfg.AllowUnprotectedTxs,
-		MaxGetProofRewindBlockCount: httpRpcCfg.MaxGetProofRewindBlockCount,
-		SubscribeLogsChannelSize:    httpRpcCfg.WebsocketSubscribeLogsChannelSize,
-		RpcTxSyncDefaultTimeout:     httpRpcCfg.RpcTxSyncDefaultTimeout,
-		RpcTxSyncMaxTimeout:         httpRpcCfg.RpcTxSyncMaxTimeout,
-	}
-	silApi := jsonrpc.NewSilAPI(
+	silApiConfig := jsonrpc.NewEthApiConfig(&httpRpcCfg)
+	silApi := jsonrpc.NewEthAPI(
 		baseApi,
 		backend.chainDB,
 		backend.silRpcClient,
@@ -839,7 +824,6 @@ func New(ctx context.Context, stack *node.Node, config *silconfig.Config, logger
 	}
 
 	blkBuilder := builder.NewBuilder(
-		backend.sentryCtx,
 		backend.chainDB,
 		&config.Builder,
 		backend.chainConfig,
@@ -973,14 +957,6 @@ func New(ctx context.Context, stack *node.Node, config *silconfig.Config, logger
 		Accumulator:    backend.notifications.Accumulator,
 		RecentReceipts: backend.notifications.RecentReceipts,
 	}
-	// Test harnesses (e.g. EngineApiTester) set StateCacheBudget small so each
-	// per-fixture ExecModule doesn't allocate the full production cache; 0 keeps
-	// the production default.
-	var domainStateCache *cache.StateCache
-	if config.StateCacheBudget > 0 {
-		b := config.StateCacheBudget
-		domainStateCache = cache.NewStateCache(b, b, b, b)
-	}
 	backend.execModule = execmodule.NewExecModule(
 		ctx,
 		blockReader,
@@ -992,7 +968,7 @@ func New(ctx context.Context, stack *node.Node, config *silconfig.Config, logger
 		hook,
 		accum,
 		execmoduleCache,
-		domainStateCache,
+		config.StateCacheBudget,
 		logger,
 		backend.engine,
 		config.Sync,
@@ -1006,7 +982,7 @@ func New(ctx context.Context, stack *node.Node, config *silconfig.Config, logger
 
 	var executionEngine executionclient.ExecutionEngine
 
-	executionEngine, err = executionclient.NewExecutionClientDirect(chainreader.NewChainReaderSil1(chainConfig, backend.execModule, config.FcuTimeout), txPoolRpcClient)
+	executionEngine, err = executionclient.NewExecutionClientDirect(chainreader.NewChainReaderEth1(chainConfig, backend.execModule, config.FcuTimeout), txPoolRpcClient)
 	if err != nil {
 		return nil, err
 	}
@@ -1015,7 +991,7 @@ func New(ctx context.Context, stack *node.Node, config *silconfig.Config, logger
 		logger,
 		chainConfig,
 		backend.execModule,
-		engine_block_downloader.NewEngineBlockDownloader(
+		silaEngine_block_downloader.NewEngineBlockDownloader(
 			ctx,
 			logger,
 			backend.execModule,
@@ -1042,7 +1018,7 @@ func New(ctx context.Context, stack *node.Node, config *silconfig.Config, logger
 		if config.CaplinConfig.EnableEngineAPI {
 			executionEngine, err = executionclient.NewExecutionClientEngineLocal(
 				engineBackendRPC,
-				chainreader.NewChainReaderSil1(chainConfig, backend.execModule, config.FcuTimeout),
+				chainreader.NewChainReaderEth1(chainConfig, backend.execModule, config.FcuTimeout),
 				txPoolRpcClient,
 				nil, // beaconCfg: local mode uses chainRW which returns properly versioned blocks
 			)
@@ -1052,8 +1028,8 @@ func New(ctx context.Context, stack *node.Node, config *silconfig.Config, logger
 			}
 		}
 		go func() {
-			sil1Getter := getters.NewExecutionSnapshotReader(ctx, blockReader, backend.chainDB)
-			if err := caplin1.RunCaplinService(ctx, executionEngine, config.CaplinConfig, dirs, sil1Getter, backend.downloaderClient, creds, segmentsBuildLimiter); err != nil {
+			eth1Getter := getters.NewExecutionSnapshotReader(ctx, blockReader, backend.chainDB)
+			if err := caplin1.RunCaplinService(ctx, executionEngine, config.CaplinConfig, dirs, eth1Getter, backend.downloaderClient, creds, segmentsBuildLimiter); err != nil {
 				if !errors.Is(err, context.Canceled) {
 					logger.Error("could not start caplin", "err", err)
 				}
@@ -1170,10 +1146,10 @@ func (s *Sila) Init(stack *node.Node, config *silconfig.Config, chainConfig *cha
 
 	// start HTTP API
 	httpRpcCfg := stack.Config().Http
-	if config.Silstats != "" {
+	if config.Ethstats != "" {
 		var headCh chan [][]byte
-		headCh, s.unsubscribeSilstat = s.notifications.Events.AddHeaderSubscription()
-		if err := silstats.New(stack, s.sentryProvider.Servers, chainKv, s.blockReader, config.Silstats, s.networkID, ctx.Done(), headCh, s.txPoolRpcClient); err != nil {
+		headCh, s.unsubscribeEthstat = s.notifications.Events.AddHeaderSubscription()
+		if err := silstats.New(stack, s.sentryProvider.Servers, chainKv, s.blockReader, config.Ethstats, s.networkID, ctx.Done(), headCh, s.txPoolRpcClient); err != nil {
 			return err
 		}
 	}
@@ -1217,15 +1193,15 @@ func (s *Sila) StateDiffClient() *direct.StateDiffClientDirect {
 	return s.stateDiffClient
 }
 
-func (s *Sila) Silerbase() (eb common.Address, err error) {
+func (s *Sila) Etherbase() (eb common.Address, err error) {
 	s.lock.RLock()
-	silerbase := s.silerbase
+	etherbase := s.etherbase
 	s.lock.RUnlock()
 
-	if silerbase != (common.Address{}) {
-		return silerbase, nil
+	if etherbase != (common.Address{}) {
+		return etherbase, nil
 	}
-	return common.Address{}, errors.New("silerbase must be explicitly specified")
+	return common.Address{}, errors.New("etherbase must be explicitly specified")
 }
 
 func (s *Sila) IsMining() bool { return false }
@@ -1511,8 +1487,8 @@ func (s *Sila) Start() error {
 func (s *Sila) Stop() error {
 	// Stop all the peer-related stuff first.
 	s.sentryCancel()
-	if s.unsubscribeSilstat != nil {
-		s.unsubscribeSilstat()
+	if s.unsubscribeEthstat != nil {
+		s.unsubscribeEthstat()
 	}
 	if s.components != nil && s.components.Downloader != nil {
 		s.components.Downloader.Close()
@@ -1578,6 +1554,10 @@ func (s *Sila) Stop() error {
 	}
 
 	s.chainDB.Close()
+
+	if s.execModule != nil {
+		s.execModule.Close()
+	}
 
 	if s.config.Downloader != nil {
 		_ = s.config.Downloader.CloseTorrentLogFile()

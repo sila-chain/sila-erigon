@@ -33,24 +33,24 @@ import (
 )
 
 func callValueTransferGas(rules *chain.Rules) uint64 {
-	if rules.IsSilaAmsterdam {
-		return params.CallValueTransferGasSIP8038
+	if rules.IsAmsterdam {
+		return params.CallValueTransferGasEIP8038
 	}
 	return params.CallValueTransferGas
 }
 
 func coldAccountAccessCost(rules *chain.Rules) uint64 {
-	if rules.IsSilaAmsterdam {
-		return params.ColdAccountAccessCostSIP8038
+	if rules.IsAmsterdam {
+		return params.ColdAccountAccessCostEIP8038
 	}
-	return params.ColdAccountAccessCostSIP2929
+	return params.ColdAccountAccessCostEIP2929
 }
 
 func coldStorageAccessCost(rules *chain.Rules) uint64 {
-	if rules.IsSilaAmsterdam {
-		return params.ColdStorageAccessCostSIP8038
+	if rules.IsAmsterdam {
+		return params.ColdStorageAccessCostEIP8038
 	}
-	return params.ColdSloadCostSIP2929
+	return params.ColdSloadCostEIP2929
 }
 
 // memoryGasCost calculates the quadratic gas for memory expansion. It does so
@@ -93,7 +93,7 @@ func memoryGasCost(callContext *CallContext, newMemSize uint64) (uint64, error) 
 // EXTCODECOPY (stack position 3)
 // RETURNDATACOPY (stack position 2)
 func memoryCopierGas(stackpos int) gasFunc {
-	return func(_ *SAVM, callContext *CallContext, scaopeGas mdgas.MdGas, memorySize uint64) (mdgas.MdGas, error) {
+	return func(_ *EVM, callContext *CallContext, scaopeGas mdgas.MdGas, memorySize uint64) (mdgas.MdGas, error) {
 		// Gas for expanding the memory
 		gas, err := memoryGasCost(callContext, memorySize)
 		if err != nil {
@@ -124,17 +124,17 @@ var (
 	gasReturnDataCopy = memoryCopierGas(2)
 )
 
-func gasSStore(savm *SAVM, callContext *CallContext, availableGas mdgas.MdGas, memorySize uint64) (mdgas.MdGas, error) {
-	if savm.readOnly {
+func gasSStore(evm *EVM, callContext *CallContext, availableGas mdgas.MdGas, memorySize uint64) (mdgas.MdGas, error) {
+	if evm.readOnly {
 		return mdgas.MdGas{}, ErrWriteProtection
 	}
 	value, x := callContext.Stack.Back(1), callContext.Stack.Back(0)
 	key := accounts.InternKey(x.Bytes32())
-	current, _ := savm.IntraBlockState().GetState(callContext.Address(), key)
+	current, _ := evm.IntraBlockState().GetState(callContext.Address(), key)
 	// The legacy gas metering only takes into consideration the current state
 	// Legacy rules should be applied if we are in Petersburg (removal of SIP-1283)
 	// OR Constantinople is not active
-	if savm.ChainRules().IsPetersburg || !savm.ChainRules().IsConstantinople {
+	if evm.ChainRules().IsPetersburg || !evm.ChainRules().IsConstantinople {
 		// This checks for 3 scenario's and calculates gas accordingly:
 		//
 		// 1. From a zero-value address to a non-zero value         (NEW VALUE)
@@ -144,7 +144,7 @@ func gasSStore(savm *SAVM, callContext *CallContext, availableGas mdgas.MdGas, m
 		case current.IsZero() && !value.IsZero(): // 0 => non 0
 			return mdgas.MdGas{Regular: params.SstoreSetGas}, nil
 		case !current.IsZero() && value.IsZero(): // non 0 => 0
-			savm.IntraBlockState().AddRefund(params.SstoreRefundGas)
+			evm.IntraBlockState().AddRefund(params.SstoreRefundGas)
 			return mdgas.MdGas{Regular: params.SstoreClearGas}, nil
 		default: // non 0 => non 0 (or 0 => 0)
 			return mdgas.MdGas{Regular: params.SstoreResetGas}, nil
@@ -167,28 +167,28 @@ func gasSStore(savm *SAVM, callContext *CallContext, availableGas mdgas.MdGas, m
 	if current.Eq(value) { // noop (1)
 		return mdgas.MdGas{Regular: params.NetSstoreNoopGas}, nil
 	}
-	var original, _ = savm.IntraBlockState().GetCommittedState(callContext.Address(), key)
+	var original, _ = evm.IntraBlockState().GetCommittedState(callContext.Address(), key)
 	if original == current {
 		if original.IsZero() { // create slot (2.1.1)
 			return mdgas.MdGas{Regular: params.NetSstoreInitGas}, nil
 		}
 		if value.IsZero() { // delete slot (2.1.2b)
-			savm.IntraBlockState().AddRefund(params.NetSstoreClearRefund)
+			evm.IntraBlockState().AddRefund(params.NetSstoreClearRefund)
 		}
 		return mdgas.MdGas{Regular: params.NetSstoreCleanGas}, nil // write existing slot (2.1.2)
 	}
 	if !original.IsZero() {
 		if current.IsZero() { // recreate slot (2.2.1.1)
-			savm.IntraBlockState().SubRefund(params.NetSstoreClearRefund)
+			evm.IntraBlockState().SubRefund(params.NetSstoreClearRefund)
 		} else if value.IsZero() { // delete slot (2.2.1.2)
-			savm.IntraBlockState().AddRefund(params.NetSstoreClearRefund)
+			evm.IntraBlockState().AddRefund(params.NetSstoreClearRefund)
 		}
 	}
 	if original.Eq(value) {
 		if original.IsZero() { // reset to original inexistent slot (2.2.2.1)
-			savm.IntraBlockState().AddRefund(params.NetSstoreResetClearRefund)
+			evm.IntraBlockState().AddRefund(params.NetSstoreResetClearRefund)
 		} else { // reset to original existing slot (2.2.2.2)
-			savm.IntraBlockState().AddRefund(params.NetSstoreResetRefund)
+			evm.IntraBlockState().AddRefund(params.NetSstoreResetRefund)
 		}
 	}
 
@@ -208,52 +208,52 @@ func gasSStore(savm *SAVM, callContext *CallContext, availableGas mdgas.MdGas, m
 //     2.2.2. If original value equals new value (this storage slot is reset):
 //     2.2.2.1. If original value is 0, add SSTORE_SET_GAS - SLOAD_GAS to refund counter.
 //     2.2.2.2. Otherwise, add SSTORE_RESET_GAS - SLOAD_GAS gas to refund counter.
-func gasSStoreSIP2200(savm *SAVM, callContext *CallContext, availableGas mdgas.MdGas, memorySize uint64) (mdgas.MdGas, error) {
-	if savm.readOnly {
+func gasSStoreEIP2200(evm *EVM, callContext *CallContext, availableGas mdgas.MdGas, memorySize uint64) (mdgas.MdGas, error) {
+	if evm.readOnly {
 		return mdgas.MdGas{}, ErrWriteProtection
 	}
 	// If we fail the minimum gas availability invariant, fail (0)
-	if callContext.gas <= params.SstoreSentryGasSIP2200 {
+	if callContext.gas <= params.SstoreSentryGasEIP2200 {
 		return mdgas.MdGas{}, errors.New("not enough gas for reentrancy sentry")
 	}
 	// Gas sentry honoured, do the actual gas calculation based on the stored value
 	value, x := callContext.Stack.Back(1), callContext.Stack.Back(0)
 	key := accounts.InternKey(x.Bytes32())
-	current, _ := savm.IntraBlockState().GetState(callContext.Address(), key)
+	current, _ := evm.IntraBlockState().GetState(callContext.Address(), key)
 
 	if current.Eq(value) { // noop (1)
-		return mdgas.MdGas{Regular: params.SloadGasSIP2200}, nil
+		return mdgas.MdGas{Regular: params.SloadGasEIP2200}, nil
 	}
 
-	var original, _ = savm.IntraBlockState().GetCommittedState(callContext.Address(), key)
+	var original, _ = evm.IntraBlockState().GetCommittedState(callContext.Address(), key)
 	if original == current {
 		if original.IsZero() { // create slot (2.1.1)
-			return mdgas.MdGas{Regular: params.SstoreSetGasSIP2200}, nil
+			return mdgas.MdGas{Regular: params.SstoreSetGasEIP2200}, nil
 		}
 		if value.IsZero() { // delete slot (2.1.2b)
-			savm.IntraBlockState().AddRefund(params.SstoreClearsScheduleRefundSIP2200)
+			evm.IntraBlockState().AddRefund(params.SstoreClearsScheduleRefundEIP2200)
 		}
-		return mdgas.MdGas{Regular: params.SstoreResetGasSIP2200}, nil // write existing slot (2.1.2)
+		return mdgas.MdGas{Regular: params.SstoreResetGasEIP2200}, nil // write existing slot (2.1.2)
 	}
 	if !original.IsZero() {
 		if current.IsZero() { // recreate slot (2.2.1.1)
-			savm.IntraBlockState().SubRefund(params.SstoreClearsScheduleRefundSIP2200)
+			evm.IntraBlockState().SubRefund(params.SstoreClearsScheduleRefundEIP2200)
 		} else if value.IsZero() { // delete slot (2.2.1.2)
-			savm.IntraBlockState().AddRefund(params.SstoreClearsScheduleRefundSIP2200)
+			evm.IntraBlockState().AddRefund(params.SstoreClearsScheduleRefundEIP2200)
 		}
 	}
 	if original.Eq(value) {
 		if original.IsZero() { // reset to original inexistent slot (2.2.2.1)
-			savm.IntraBlockState().AddRefund(params.SstoreSetGasSIP2200 - params.SloadGasSIP2200)
+			evm.IntraBlockState().AddRefund(params.SstoreSetGasEIP2200 - params.SloadGasEIP2200)
 		} else { // reset to original existing slot (2.2.2.2)
-			savm.IntraBlockState().AddRefund(params.SstoreResetGasSIP2200 - params.SloadGasSIP2200)
+			evm.IntraBlockState().AddRefund(params.SstoreResetGasEIP2200 - params.SloadGasEIP2200)
 		}
 	}
-	return mdgas.MdGas{Regular: params.SloadGasSIP2200}, nil // dirty update (2.2)
+	return mdgas.MdGas{Regular: params.SloadGasEIP2200}, nil // dirty update (2.2)
 }
 
 func makeGasLog(n uint64) gasFunc {
-	return func(_ *SAVM, callContext *CallContext, availableGas mdgas.MdGas, memorySize uint64) (mdgas.MdGas, error) {
+	return func(_ *EVM, callContext *CallContext, availableGas mdgas.MdGas, memorySize uint64) (mdgas.MdGas, error) {
 		requestedSize, overflow := callContext.Stack.Back(1).Uint64WithOverflow()
 		if overflow {
 			return mdgas.MdGas{}, ErrGasUintOverflow
@@ -282,7 +282,7 @@ func makeGasLog(n uint64) gasFunc {
 	}
 }
 
-func gasKeccak256(_ *SAVM, callContext *CallContext, availableGas mdgas.MdGas, memorySize uint64) (mdgas.MdGas, error) {
+func gasKeccak256(_ *EVM, callContext *CallContext, availableGas mdgas.MdGas, memorySize uint64) (mdgas.MdGas, error) {
 	gas, err := memoryGasCost(callContext, memorySize)
 	if err != nil {
 		return mdgas.MdGas{}, err
@@ -303,7 +303,7 @@ func gasKeccak256(_ *SAVM, callContext *CallContext, availableGas mdgas.MdGas, m
 // pureMemoryGascost is used by several operations, which aside from their
 // static cost have a dynamic cost which is solely based on the memory
 // expansion
-func pureMemoryGascost(_ *SAVM, callContext *CallContext, availableGas mdgas.MdGas, memorySize uint64) (mdgas.MdGas, error) {
+func pureMemoryGascost(_ *EVM, callContext *CallContext, availableGas mdgas.MdGas, memorySize uint64) (mdgas.MdGas, error) {
 	g, err := memoryGasCost(callContext, memorySize)
 	return mdgas.MdGas{Regular: g}, err
 }
@@ -316,16 +316,16 @@ var (
 	gasMStore  = pureMemoryGascost
 )
 
-func gasCreate(savm *SAVM, callContext *CallContext, availableGas mdgas.MdGas, memorySize uint64) (mdgas.MdGas, error) {
-	if savm.readOnly {
+func gasCreate(evm *EVM, callContext *CallContext, availableGas mdgas.MdGas, memorySize uint64) (mdgas.MdGas, error) {
+	if evm.readOnly {
 		return mdgas.MdGas{}, ErrWriteProtection
 	}
 	g, err := memoryGasCost(callContext, memorySize)
 	return mdgas.MdGas{Regular: g}, err
 }
 
-func gasCreate2(savm *SAVM, callContext *CallContext, availableGas mdgas.MdGas, memorySize uint64) (mdgas.MdGas, error) {
-	if savm.readOnly {
+func gasCreate2(evm *EVM, callContext *CallContext, availableGas mdgas.MdGas, memorySize uint64) (mdgas.MdGas, error) {
+	if evm.readOnly {
 		return mdgas.MdGas{}, ErrWriteProtection
 	}
 	gas, err := memoryGasCost(callContext, memorySize)
@@ -348,8 +348,8 @@ func gasCreate2(savm *SAVM, callContext *CallContext, availableGas mdgas.MdGas, 
 	return mdgas.MdGas{Regular: gas}, nil
 }
 
-func gasCreateSip3860(savm *SAVM, callContext *CallContext, availableGas mdgas.MdGas, memorySize uint64) (gas mdgas.MdGas, err error) {
-	if savm.readOnly {
+func gasCreateEip3860(evm *EVM, callContext *CallContext, availableGas mdgas.MdGas, memorySize uint64) (gas mdgas.MdGas, err error) {
+	if evm.readOnly {
 		return mdgas.MdGas{}, ErrWriteProtection
 	}
 	gas.Regular, err = memoryGasCost(callContext, memorySize)
@@ -360,7 +360,7 @@ func gasCreateSip3860(savm *SAVM, callContext *CallContext, availableGas mdgas.M
 	if overflow {
 		return mdgas.MdGas{}, ErrGasUintOverflow
 	}
-	if err := CheckMaxInitCodeSize(size, savm.ChainRules().IsSilaShanghai, savm.ChainRules().IsSilaAmsterdam); err != nil {
+	if err := CheckMaxInitCodeSize(size, evm.ChainRules().IsShanghai, evm.ChainRules().IsAmsterdam); err != nil {
 		return mdgas.MdGas{}, err
 	}
 	numWords := ToWordSize(size)
@@ -370,14 +370,14 @@ func gasCreateSip3860(savm *SAVM, callContext *CallContext, availableGas mdgas.M
 	if overflow {
 		return mdgas.MdGas{}, ErrGasUintOverflow
 	}
-	if savm.ChainRules().IsSilaAmsterdam {
+	if evm.ChainRules().IsAmsterdam {
 		gas.State = params.StateGasNewAccount
 	}
 	return gas, nil
 }
 
-func gasCreate2Sip3860(savm *SAVM, callContext *CallContext, availableGas mdgas.MdGas, memorySize uint64) (gas mdgas.MdGas, err error) {
-	if savm.readOnly {
+func gasCreate2Eip3860(evm *EVM, callContext *CallContext, availableGas mdgas.MdGas, memorySize uint64) (gas mdgas.MdGas, err error) {
+	if evm.readOnly {
 		return mdgas.MdGas{}, ErrWriteProtection
 	}
 	gas.Regular, err = memoryGasCost(callContext, memorySize)
@@ -388,7 +388,7 @@ func gasCreate2Sip3860(savm *SAVM, callContext *CallContext, availableGas mdgas.
 	if overflow {
 		return mdgas.MdGas{}, ErrGasUintOverflow
 	}
-	if err := CheckMaxInitCodeSize(size, savm.ChainRules().IsSilaShanghai, savm.ChainRules().IsSilaAmsterdam); err != nil {
+	if err := CheckMaxInitCodeSize(size, evm.ChainRules().IsShanghai, evm.ChainRules().IsAmsterdam); err != nil {
 		return mdgas.MdGas{}, err
 	}
 	numWords := ToWordSize(size)
@@ -398,13 +398,13 @@ func gasCreate2Sip3860(savm *SAVM, callContext *CallContext, availableGas mdgas.
 	if overflow {
 		return mdgas.MdGas{}, ErrGasUintOverflow
 	}
-	if savm.ChainRules().IsSilaAmsterdam {
+	if evm.ChainRules().IsAmsterdam {
 		gas.State = params.StateGasNewAccount
 	}
 	return gas, nil
 }
 
-func gasExpFrontier(_ *SAVM, callContext *CallContext, availableGas mdgas.MdGas, memorySize uint64) (mdgas.MdGas, error) {
+func gasExpFrontier(_ *EVM, callContext *CallContext, availableGas mdgas.MdGas, memorySize uint64) (mdgas.MdGas, error) {
 	expByteLen := uint64(common.BitLenToByteLen(callContext.Stack.data[callContext.Stack.len()-2].BitLen()))
 
 	var (
@@ -417,11 +417,11 @@ func gasExpFrontier(_ *SAVM, callContext *CallContext, availableGas mdgas.MdGas,
 	return mdgas.MdGas{Regular: gas}, nil
 }
 
-func gasExpSIP160(_ *SAVM, callContext *CallContext, availableGas mdgas.MdGas, memorySize uint64) (mdgas.MdGas, error) {
+func gasExpEIP160(_ *EVM, callContext *CallContext, availableGas mdgas.MdGas, memorySize uint64) (mdgas.MdGas, error) {
 	expByteLen := uint64(common.BitLenToByteLen(callContext.Stack.data[callContext.Stack.len()-2].BitLen()))
 
 	var (
-		gas      = expByteLen * params.ExpByteSIP160 // no overflow check required. Max is 256 * ExpByte gas
+		gas      = expByteLen * params.ExpByteEIP160 // no overflow check required. Max is 256 * ExpByte gas
 		overflow bool
 	)
 	if gas, overflow = math.SafeAdd(gas, params.ExpGas); overflow {
@@ -430,24 +430,24 @@ func gasExpSIP160(_ *SAVM, callContext *CallContext, availableGas mdgas.MdGas, m
 	return mdgas.MdGas{Regular: gas}, nil
 }
 
-func gasCall(savm *SAVM, callContext *CallContext, availableGas mdgas.MdGas, memorySize uint64) (mdgas.MdGas, error) {
-	gas, _, err := statelessGasCall(savm, callContext, availableGas, memorySize, true)
+func gasCall(evm *EVM, callContext *CallContext, availableGas mdgas.MdGas, memorySize uint64) (mdgas.MdGas, error) {
+	gas, _, err := statelessGasCall(evm, callContext, availableGas, memorySize, true)
 	return gas, err
 }
 
-func statelessGasCall(savm *SAVM, callContext *CallContext, availableGas mdgas.MdGas, memorySize uint64, withCallGasCalc bool) (mdgas.MdGas, bool, error) {
+func statelessGasCall(evm *EVM, callContext *CallContext, availableGas mdgas.MdGas, memorySize uint64, withCallGasCalc bool) (mdgas.MdGas, bool, error) {
 	var gas mdgas.MdGas
 
 	transfersValue := !callContext.Stack.Back(2).IsZero()
 	if transfersValue {
-		gas.Regular += callValueTransferGas(savm.ChainRules())
+		gas.Regular += callValueTransferGas(evm.ChainRules())
 	}
 	memoryGas, err := memoryGasCost(callContext, memorySize)
 	if err != nil {
 		return mdgas.MdGas{}, transfersValue, err
 	}
 
-	if savm.readOnly && transfersValue {
+	if evm.readOnly && transfersValue {
 		return mdgas.MdGas{}, false, ErrWriteProtection
 	}
 
@@ -461,14 +461,14 @@ func statelessGasCall(savm *SAVM, callContext *CallContext, availableGas mdgas.M
 	}
 
 	if !withCallGasCalc {
-		if dbg.TraceDynamicGas && savm.intraBlockState.Trace() {
+		if dbg.TraceDynamicGas && evm.intraBlockState.Trace() {
 			fmt.Printf("%d (%d.%d) Call Gas: avail: %d, base: %d memory(%d): %d\n",
-				savm.intraBlockState.BlockNumber(), savm.intraBlockState.TxIndex(), savm.intraBlockState.Incarnation(), availableGas, gas.Regular-memoryGas, memorySize, memoryGas)
+				evm.intraBlockState.BlockNumber(), evm.intraBlockState.TxIndex(), evm.intraBlockState.Incarnation(), availableGas, gas.Regular-memoryGas, memorySize, memoryGas)
 		}
 		return gas, transfersValue, nil
 	}
 
-	gas, err = statefulGasCall(savm, callContext, gas, availableGas, transfersValue)
+	gas, err = statefulGasCall(evm, callContext, gas, availableGas, transfersValue)
 	if err != nil {
 		return mdgas.MdGas{}, false, err
 	}
@@ -476,14 +476,14 @@ func statelessGasCall(savm *SAVM, callContext *CallContext, availableGas mdgas.M
 	if availableGas.Regular < gas.Regular {
 		return mdgas.MdGas{}, false, ErrOutOfGas
 	}
-	callGas, err := calcCallGas(savm, callContext, availableGas.Regular, gas.Regular)
+	callGas, err := calcCallGas(evm, callContext, availableGas.Regular, gas.Regular)
 	if err != nil {
 		return mdgas.MdGas{}, false, err
 	}
 
-	if dbg.TraceDynamicGas && savm.intraBlockState.Trace() {
+	if dbg.TraceDynamicGas && evm.intraBlockState.Trace() {
 		fmt.Printf("%d (%d.%d) Call Gas: avail: %d, base: %d memory(%d): %d call: %d\n",
-			savm.intraBlockState.BlockNumber(), savm.intraBlockState.TxIndex(), savm.intraBlockState.Incarnation(), availableGas, gas.Regular-memoryGas, memorySize, memoryGas, callGas)
+			evm.intraBlockState.BlockNumber(), evm.intraBlockState.TxIndex(), evm.intraBlockState.Incarnation(), availableGas, gas.Regular-memoryGas, memorySize, memoryGas, callGas)
 	}
 
 	gas.Regular, overflow = math.SafeAdd(gas.Regular, callGas)
@@ -493,35 +493,35 @@ func statelessGasCall(savm *SAVM, callContext *CallContext, availableGas mdgas.M
 	return gas, transfersValue, nil
 }
 
-func statefulGasCall(savm *SAVM, callContext *CallContext, gas mdgas.MdGas, availableGas mdgas.MdGas, transfersValue bool) (mdgas.MdGas, error) {
+func statefulGasCall(evm *EVM, callContext *CallContext, gas mdgas.MdGas, availableGas mdgas.MdGas, transfersValue bool) (mdgas.MdGas, error) {
 	var accountGas, stateGas uint64
 	var address = accounts.InternAddress(callContext.Stack.Back(1).Bytes20())
-	rules := savm.ChainRules()
-	savm.callNewAccountCharged = false
-	if rules.IsSIP161Enabled() {
-		empty, err := savm.IntraBlockState().Empty(address)
+	rules := evm.ChainRules()
+	evm.callNewAccountCharged = false
+	if rules.IsEIP161Enabled() {
+		empty, err := evm.IntraBlockState().Empty(address)
 		if err != nil {
 			return mdgas.MdGas{}, err
 		}
 		// Empty() reads account state for gas calculation — record for BAL
 		// tracking unconditionally, since the read happens regardless of
 		// whether the CALL proceeds or transfers value.
-		savm.IntraBlockState().MarkAddressAccess(address, false)
+		evm.IntraBlockState().MarkAddressAccess(address, false)
 		if transfersValue && empty {
-			if rules.IsSilaAmsterdam {
+			if rules.IsAmsterdam {
 				stateGas = params.StateGasNewAccount
-				savm.callNewAccountCharged = true
+				evm.callNewAccountCharged = true
 			} else {
 				accountGas = params.CallNewAccountGas
 			}
 		}
 	} else {
-		exists, err := savm.IntraBlockState().Exist(address)
+		exists, err := evm.IntraBlockState().Exist(address)
 		if err != nil {
 			return mdgas.MdGas{}, err
 		}
 		// Exist() reads account state for gas calculation — record for BAL.
-		savm.IntraBlockState().MarkAddressAccess(address, false)
+		evm.IntraBlockState().MarkAddressAccess(address, false)
 		if !exists {
 			// note this doesn't need updating for amsterdam since
 			// this branch is only for paths before spurious dragon
@@ -534,9 +534,9 @@ func statefulGasCall(savm *SAVM, callContext *CallContext, gas mdgas.MdGas, avai
 		return mdgas.MdGas{}, ErrGasUintOverflow
 	}
 
-	if dbg.TraceDynamicGas && savm.intraBlockState.Trace() {
+	if dbg.TraceDynamicGas && evm.intraBlockState.Trace() {
 		fmt.Printf("%d (%d.%d) Call Gas: account: %d\n",
-			savm.intraBlockState.BlockNumber(), savm.intraBlockState.TxIndex(), savm.intraBlockState.Incarnation(), accountGas)
+			evm.intraBlockState.BlockNumber(), evm.intraBlockState.TxIndex(), evm.intraBlockState.Incarnation(), accountGas)
 	}
 
 	if stateGas > 0 {
@@ -549,25 +549,25 @@ func statefulGasCall(savm *SAVM, callContext *CallContext, gas mdgas.MdGas, avai
 	return gas, nil
 }
 
-func calcCallGas(savm *SAVM, callContext *CallContext, availableGas, baseGas uint64) (uint64, error) {
-	callGas, err := callGas(savm.ChainRules().IsTangerineWhistle, availableGas, baseGas, callContext.Stack.Back(0))
+func calcCallGas(evm *EVM, callContext *CallContext, availableGas, baseGas uint64) (uint64, error) {
+	callGas, err := callGas(evm.ChainRules().IsTangerineWhistle, availableGas, baseGas, callContext.Stack.Back(0))
 	if err != nil {
 		return 0, err
 	}
-	savm.SetCallGasTemp(callGas)
+	evm.SetCallGasTemp(callGas)
 	return callGas, nil
 }
 
-func gasCallCode(savm *SAVM, callContext *CallContext, availableGas mdgas.MdGas, memorySize uint64) (mdgas.MdGas, error) {
-	gas, _, err := statelessGasCallCode(savm, callContext, availableGas, memorySize, true)
+func gasCallCode(evm *EVM, callContext *CallContext, availableGas mdgas.MdGas, memorySize uint64) (mdgas.MdGas, error) {
+	gas, _, err := statelessGasCallCode(evm, callContext, availableGas, memorySize, true)
 	return gas, err
 }
 
-func statefulGasCallCode(savm *SAVM, callContext *CallContext, gas mdgas.MdGas, availableGas mdgas.MdGas, transfersValue bool) (mdgas.MdGas, error) {
+func statefulGasCallCode(evm *EVM, callContext *CallContext, gas mdgas.MdGas, availableGas mdgas.MdGas, transfersValue bool) (mdgas.MdGas, error) {
 	return gas, nil
 }
 
-func statelessGasCallCode(savm *SAVM, callContext *CallContext, availableGas mdgas.MdGas, memorySize uint64, withCallGasCalc bool) (mdgas.MdGas, bool, error) {
+func statelessGasCallCode(evm *EVM, callContext *CallContext, availableGas mdgas.MdGas, memorySize uint64, withCallGasCalc bool) (mdgas.MdGas, bool, error) {
 	memoryGas, err := memoryGasCost(callContext, memorySize)
 	if err != nil {
 		return mdgas.MdGas{}, false, err
@@ -577,7 +577,7 @@ func statelessGasCallCode(savm *SAVM, callContext *CallContext, availableGas mdg
 		overflow bool
 	)
 	if !callContext.Stack.Back(2).IsZero() {
-		gas.Regular += callValueTransferGas(savm.ChainRules())
+		gas.Regular += callValueTransferGas(evm.ChainRules())
 	}
 
 	if gas.Regular, overflow = math.SafeAdd(gas.Regular, memoryGas); overflow {
@@ -589,18 +589,18 @@ func statelessGasCallCode(savm *SAVM, callContext *CallContext, availableGas mdg
 	}
 
 	if !withCallGasCalc {
-		if dbg.TraceDynamicGas && savm.intraBlockState.Trace() {
+		if dbg.TraceDynamicGas && evm.intraBlockState.Trace() {
 			fmt.Printf("%d (%d.%d) CallCode Gas: base: %d memory(%d): %d\n",
-				savm.intraBlockState.BlockNumber(), savm.intraBlockState.TxIndex(), savm.intraBlockState.Incarnation(), gas.Regular-memoryGas, memorySize, memoryGas)
+				evm.intraBlockState.BlockNumber(), evm.intraBlockState.TxIndex(), evm.intraBlockState.Incarnation(), gas.Regular-memoryGas, memorySize, memoryGas)
 		}
 		return gas, false, nil
 	}
 
-	callGas, err := calcCallGas(savm, callContext, availableGas.Regular, gas.Regular)
+	callGas, err := calcCallGas(evm, callContext, availableGas.Regular, gas.Regular)
 
-	if dbg.TraceDynamicGas && savm.intraBlockState.Trace() {
+	if dbg.TraceDynamicGas && evm.intraBlockState.Trace() {
 		fmt.Printf("%d (%d.%d) CallCode Gas: base: %d memory(%d): %d call: %d\n",
-			savm.intraBlockState.BlockNumber(), savm.intraBlockState.TxIndex(), savm.intraBlockState.Incarnation(), gas.Regular-memoryGas, memorySize, memoryGas, callGas)
+			evm.intraBlockState.BlockNumber(), evm.intraBlockState.TxIndex(), evm.intraBlockState.Incarnation(), gas.Regular-memoryGas, memorySize, memoryGas, callGas)
 	}
 
 	gas.Regular, overflow = math.SafeAdd(gas.Regular, callGas)
@@ -611,16 +611,16 @@ func statelessGasCallCode(savm *SAVM, callContext *CallContext, availableGas mdg
 	return gas, false, err
 }
 
-func gasDelegateCall(savm *SAVM, callContext *CallContext, availableGas mdgas.MdGas, memorySize uint64) (mdgas.MdGas, error) {
-	gas, _, err := statelessGasDelegateCall(savm, callContext, availableGas, memorySize, true)
+func gasDelegateCall(evm *EVM, callContext *CallContext, availableGas mdgas.MdGas, memorySize uint64) (mdgas.MdGas, error) {
+	gas, _, err := statelessGasDelegateCall(evm, callContext, availableGas, memorySize, true)
 	return gas, err
 }
 
-func statefulGasDelegateCall(savm *SAVM, callContext *CallContext, gas mdgas.MdGas, availableGas mdgas.MdGas, transfersValue bool) (mdgas.MdGas, error) {
+func statefulGasDelegateCall(evm *EVM, callContext *CallContext, gas mdgas.MdGas, availableGas mdgas.MdGas, transfersValue bool) (mdgas.MdGas, error) {
 	return gas, nil
 }
 
-func statelessGasDelegateCall(savm *SAVM, callContext *CallContext, availableGas mdgas.MdGas, memorySize uint64, withCallGasCalc bool) (mdgas.MdGas, bool, error) {
+func statelessGasDelegateCall(evm *EVM, callContext *CallContext, availableGas mdgas.MdGas, memorySize uint64, withCallGasCalc bool) (mdgas.MdGas, bool, error) {
 	gas, err := memoryGasCost(callContext, memorySize)
 	if err != nil {
 		return mdgas.MdGas{}, false, err
@@ -631,26 +631,26 @@ func statelessGasDelegateCall(savm *SAVM, callContext *CallContext, availableGas
 	}
 
 	var callGasTemp uint64
-	callGasTemp, err = callGas(savm.ChainRules().IsTangerineWhistle, availableGas.Regular, gas, callContext.Stack.Back(0))
-	savm.SetCallGasTemp(callGasTemp)
+	callGasTemp, err = callGas(evm.ChainRules().IsTangerineWhistle, availableGas.Regular, gas, callContext.Stack.Back(0))
+	evm.SetCallGasTemp(callGasTemp)
 
 	if err != nil {
 		return mdgas.MdGas{}, false, err
 	}
 
 	if !withCallGasCalc {
-		if dbg.TraceDynamicGas && savm.intraBlockState.Trace() {
+		if dbg.TraceDynamicGas && evm.intraBlockState.Trace() {
 			fmt.Printf("%d (%d.%d) DelegateCall Gas: memory(%d): %d\n",
-				savm.intraBlockState.BlockNumber(), savm.intraBlockState.TxIndex(), savm.intraBlockState.Incarnation(), memorySize, gas)
+				evm.intraBlockState.BlockNumber(), evm.intraBlockState.TxIndex(), evm.intraBlockState.Incarnation(), memorySize, gas)
 		}
 		return mdgas.MdGas{Regular: gas}, false, nil
 	}
 
-	callGas, err := calcCallGas(savm, callContext, availableGas.Regular, gas)
+	callGas, err := calcCallGas(evm, callContext, availableGas.Regular, gas)
 
-	if dbg.TraceDynamicGas && savm.intraBlockState.Trace() {
+	if dbg.TraceDynamicGas && evm.intraBlockState.Trace() {
 		fmt.Printf("%d (%d.%d) DelegateCall Gas: memory(%d): %d call: %d\n",
-			savm.intraBlockState.BlockNumber(), savm.intraBlockState.TxIndex(), savm.intraBlockState.Incarnation(), memorySize, gas, callGas)
+			evm.intraBlockState.BlockNumber(), evm.intraBlockState.TxIndex(), evm.intraBlockState.Incarnation(), memorySize, gas, callGas)
 	}
 
 	var overflow bool
@@ -662,16 +662,16 @@ func statelessGasDelegateCall(savm *SAVM, callContext *CallContext, availableGas
 	return mdgas.MdGas{Regular: gas}, false, err
 }
 
-func gasStaticCall(savm *SAVM, callContext *CallContext, availableGas mdgas.MdGas, memorySize uint64) (mdgas.MdGas, error) {
-	gas, _, err := statelessGasStaticCall(savm, callContext, availableGas, memorySize, true)
+func gasStaticCall(evm *EVM, callContext *CallContext, availableGas mdgas.MdGas, memorySize uint64) (mdgas.MdGas, error) {
+	gas, _, err := statelessGasStaticCall(evm, callContext, availableGas, memorySize, true)
 	return gas, err
 }
 
-func statefulGasStaticCall(savm *SAVM, callContext *CallContext, gas mdgas.MdGas, availableGas mdgas.MdGas, transfersValue bool) (mdgas.MdGas, error) {
+func statefulGasStaticCall(evm *EVM, callContext *CallContext, gas mdgas.MdGas, availableGas mdgas.MdGas, transfersValue bool) (mdgas.MdGas, error) {
 	return gas, nil
 }
 
-func statelessGasStaticCall(savm *SAVM, callContext *CallContext, availableGas mdgas.MdGas, memorySize uint64, withCallGasCalc bool) (mdgas.MdGas, bool, error) {
+func statelessGasStaticCall(evm *EVM, callContext *CallContext, availableGas mdgas.MdGas, memorySize uint64, withCallGasCalc bool) (mdgas.MdGas, bool, error) {
 	gas, err := memoryGasCost(callContext, memorySize)
 	if err != nil {
 		return mdgas.MdGas{}, false, err
@@ -682,18 +682,18 @@ func statelessGasStaticCall(savm *SAVM, callContext *CallContext, availableGas m
 	}
 
 	if !withCallGasCalc {
-		if dbg.TraceDynamicGas && savm.intraBlockState.Trace() {
+		if dbg.TraceDynamicGas && evm.intraBlockState.Trace() {
 			fmt.Printf("%d (%d.%d) StaticCall Gas: memory(%d): %d\n",
-				savm.intraBlockState.BlockNumber(), savm.intraBlockState.TxIndex(), savm.intraBlockState.Incarnation(), memorySize, gas)
+				evm.intraBlockState.BlockNumber(), evm.intraBlockState.TxIndex(), evm.intraBlockState.Incarnation(), memorySize, gas)
 		}
 		return mdgas.MdGas{Regular: gas}, false, nil
 	}
 
-	callGas, err := calcCallGas(savm, callContext, availableGas.Regular, gas)
+	callGas, err := calcCallGas(evm, callContext, availableGas.Regular, gas)
 
-	if dbg.TraceDynamicGas && savm.intraBlockState.Trace() {
+	if dbg.TraceDynamicGas && evm.intraBlockState.Trace() {
 		fmt.Printf("%d (%d.%d) StaticCall Gas: memory(%d): %d call: %d\n",
-			savm.intraBlockState.BlockNumber(), savm.intraBlockState.TxIndex(), savm.intraBlockState.Incarnation(), memorySize, gas, callGas)
+			evm.intraBlockState.BlockNumber(), evm.intraBlockState.TxIndex(), evm.intraBlockState.Incarnation(), memorySize, gas, callGas)
 	}
 
 	var overflow bool
@@ -705,26 +705,26 @@ func statelessGasStaticCall(savm *SAVM, callContext *CallContext, availableGas m
 	return mdgas.MdGas{Regular: gas}, false, err
 }
 
-func gasSelfdestruct(savm *SAVM, callContext *CallContext, availableGas mdgas.MdGas, memorySize uint64) (mdgas.MdGas, error) {
-	if savm.readOnly {
+func gasSelfdestruct(evm *EVM, callContext *CallContext, availableGas mdgas.MdGas, memorySize uint64) (mdgas.MdGas, error) {
+	if evm.readOnly {
 		return mdgas.MdGas{}, ErrWriteProtection
 	}
 
 	var gas mdgas.MdGas
 	// TangerineWhistle (SIP150) gas reprice fork:
-	if savm.ChainRules().IsTangerineWhistle {
-		gas.Regular = params.SelfdestructGasSIP150
+	if evm.ChainRules().IsTangerineWhistle {
+		gas.Regular = params.SelfdestructGasEIP150
 		var address = callContext.peekAddress()
 
-		if savm.ChainRules().IsSIP161Enabled() {
+		if evm.ChainRules().IsEIP161Enabled() {
 			// if empty and transfers value
-			empty, err := savm.IntraBlockState().Empty(address)
+			empty, err := evm.IntraBlockState().Empty(address)
 			if err != nil {
 				return mdgas.MdGas{}, err
 			}
 			// Empty() reads account state for gas calculation — record for BAL.
-			savm.IntraBlockState().MarkAddressAccess(address, false)
-			balance, err := savm.IntraBlockState().GetBalance(callContext.Address())
+			evm.IntraBlockState().MarkAddressAccess(address, false)
+			balance, err := evm.IntraBlockState().GetBalance(callContext.Address())
 			if err != nil {
 				return mdgas.MdGas{}, err
 			}
@@ -732,24 +732,24 @@ func gasSelfdestruct(savm *SAVM, callContext *CallContext, availableGas mdgas.Md
 				gas.Regular += params.CreateBySelfdestructGas
 			}
 		} else {
-			exist, err := savm.IntraBlockState().Exist(address)
+			exist, err := evm.IntraBlockState().Exist(address)
 			if err != nil {
 				return mdgas.MdGas{}, err
 			}
 			// Exist() reads account state for gas calculation — record for BAL.
-			savm.IntraBlockState().MarkAddressAccess(address, false)
+			evm.IntraBlockState().MarkAddressAccess(address, false)
 			if !exist {
 				gas.Regular += params.CreateBySelfdestructGas
 			}
 		}
 	}
 
-	hasSelfdestructed, err := savm.IntraBlockState().HasSelfdestructed(callContext.Address())
+	hasSelfdestructed, err := evm.IntraBlockState().HasSelfdestructed(callContext.Address())
 	if err != nil {
 		return mdgas.MdGas{}, err
 	}
 	if !hasSelfdestructed {
-		savm.IntraBlockState().AddRefund(params.SelfdestructRefundGas)
+		evm.IntraBlockState().AddRefund(params.SelfdestructRefundGas)
 	}
 	return gas, nil
 }

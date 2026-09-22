@@ -1,3 +1,8 @@
+---
+name: hive-test
+description: Run Sila Hive integration tests against a local Erigon build, including engine, RPC compatibility, standard EEST, BAL/SilaAmsterdam EEST, and RLP suites. Use when setting up an ephemeral Hive environment, selecting or running Hive suites, interpreting Hive failures, or cleaning up Hive test resources.
+---
+
 # Skill: hive-test
 
 Run Sila Hive integration tests against a local Erigon build. Works from a clean
@@ -48,7 +53,7 @@ The user may specify one or more test suites in any combination:
 ### Options
 - **erigon-path** - Path to local erigon source (default: current working directory)
 - **branch=BRANCH** - Clone erigon from a remote branch instead of using the local
-  working directory. The branch is cloned from `https://github.com/sila-chain/sila-erigon.git`
+  working directory. The branch is cloned from `https://github.com/erigontech/erigon.git`
   into the hive client directory. Example: `/hive-test api branch=fix/my-feature`
 - **eest-version=VERSION** - Pin EEST fixtures version (e.g. `v5.3.0`). Default: auto-discover latest.
 - **bal-version=VERSION** - Pin BAL fixtures version (e.g. `bal@v5.1.0`). Default: auto-discover latest.
@@ -96,7 +101,7 @@ BAL_TAG=$(curl -s https://api.github.com/repos/sila/execution-spec-tests/release
   | jq -r '[.[] | select(.tag_name | startswith("bal@"))][0].tag_name')
 BAL_BRANCH="tests-${BAL_TAG}"
 BAL_TAG_URLENC=$(echo "$BAL_TAG" | sed 's/@/%40/')
-BAL_FIXTURES_URL="https://github.com/sila-chain/execution-spec-tests/releases/download/${BAL_TAG_URLENC}/fixtures_bal.tar.gz"
+BAL_FIXTURES_URL="https://github.com/ethereum/execution-spec-tests/releases/download/${BAL_TAG_URLENC}/fixtures_bal.tar.gz"
 ```
 
 Then check whether the EEST mapper at the discovered tag already has the exception
@@ -130,7 +135,7 @@ EEST: $EEST_VERSION | BAL: $BAL_TAG (branch: $BAL_BRANCH) | Strict matching: ena
    ```bash
    WORKDIR=$(mktemp -d /tmp/hive-test-XXXXXX)
    cd "$WORKDIR"
-   git clone --depth 1 https://github.com/sila-chain/hive.git
+   git clone --depth 1 https://github.com/ethereum/hive.git
    cd hive
    ```
 
@@ -139,7 +144,7 @@ EEST: $EEST_VERSION | BAL: $BAL_TAG (branch: $BAL_BRANCH) | Strict matching: ena
    If `branch=BRANCH` was specified, clone that branch:
    ```bash
    git clone --depth 1 --branch "$BRANCH" \
-     https://github.com/sila-chain/sila-erigon.git clients/erigon/erigon
+     https://github.com/erigontech/erigon.git clients/erigon/erigon
    ```
 
    Otherwise, copy the local source:
@@ -237,7 +242,7 @@ with `--sim.limit "suite1|suite2|..."`.
 ./hive --client-file erigon-local.yaml \
   --sim sila/eels/consume-engine \
   --sim.parallelism=12 --docker.nocache=true \
-  --sim.buildarg fixtures=https://github.com/sila-chain/execution-spec-tests/releases/download/${EEST_VERSION}/fixtures_develop.tar.gz \
+  --sim.buildarg fixtures=https://github.com/ethereum/execution-spec-tests/releases/download/${EEST_VERSION}/fixtures_develop.tar.gz \
   --sim.timelimit 60m
 ```
 
@@ -275,7 +280,7 @@ as consume-engine.
   --sim sila/eels/consume-rlp \
   --sim.limit=".*sip2930_access_list.*" \
   --sim.parallelism=12 --docker.nocache=true \
-  --sim.buildarg fixtures=https://github.com/sila-chain/execution-spec-tests/releases/download/${EEST_VERSION}/fixtures_develop.tar.gz \
+  --sim.buildarg fixtures=https://github.com/ethereum/execution-spec-tests/releases/download/${EEST_VERSION}/fixtures_develop.tar.gz \
   --sim.timelimit 60m
 ```
 

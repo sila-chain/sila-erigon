@@ -18,13 +18,14 @@ package handler
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"mime"
 	"net/http"
-	"sort"
+	"slices"
 	"strconv"
 
 	"github.com/sila-chain/sila-erigon/cl/beacon/beaconhttp"
@@ -80,10 +81,10 @@ type ptcDutyResponse struct {
 	Slot           uint64         `json:"slot,string"`
 }
 
-// PostSilV1ValidatorDutiesPtc returns PTC duties for the given epoch.
-// POST /sil/v1/validator/duties/ptc/{epoch}
+// PostEthV1ValidatorDutiesPtc returns PTC duties for the given epoch.
+// POST /sila/v1/validator/duties/ptc/{epoch}
 // [New in Gloas:SIP7732]
-func (a *ApiHandler) PostSilV1ValidatorDutiesPtc(w http.ResponseWriter, r *http.Request) (*beaconhttp.BeaconResponse, error) {
+func (a *ApiHandler) PostEthV1ValidatorDutiesPtc(w http.ResponseWriter, r *http.Request) (*beaconhttp.BeaconResponse, error) {
 	epoch, err := beaconhttp.EpochFromRequest(r)
 	if err != nil {
 		return nil, err
@@ -179,10 +180,10 @@ type payloadAttestationDataResponse struct {
 	BlobDataAvailable bool        `json:"blob_data_available"`
 }
 
-// GetSilV1ValidatorPayloadAttestationData returns PayloadAttestationData for PTC validators.
-// GET /sil/v1/validator/payload_attestation_data/{slot}
+// GetEthV1ValidatorPayloadAttestationData returns PayloadAttestationData for PTC validators.
+// GET /sila/v1/validator/payload_attestation_data/{slot}
 // [New in Gloas:SIP7732]
-func (a *ApiHandler) GetSilV1ValidatorPayloadAttestationData(w http.ResponseWriter, r *http.Request) (*beaconhttp.BeaconResponse, error) {
+func (a *ApiHandler) GetEthV1ValidatorPayloadAttestationData(w http.ResponseWriter, r *http.Request) (*beaconhttp.BeaconResponse, error) {
 	slotStr, err := beaconhttp.StringFromRequest(r, "slot")
 	if err != nil {
 		return nil, beaconhttp.NewEndpointError(http.StatusBadRequest, err)
@@ -201,7 +202,7 @@ func (a *ApiHandler) GetSilV1ValidatorPayloadAttestationData(w http.ResponseWrit
 	}
 
 	// Get the beacon block root for this slot from fork choice
-	headRoot, headSlot, _, err := a.getHead()
+	headRoot, headSlot, _, err := a.getSelectedHead()
 	if err != nil {
 		return nil, err
 	}
@@ -231,10 +232,10 @@ func (a *ApiHandler) GetSilV1ValidatorPayloadAttestationData(w http.ResponseWrit
 
 // ---- Payload Attestation Pool ----
 
-// GetSilV1BeaconPoolPayloadAttestations returns payload attestations from the pool.
-// GET /sil/v1/beacon/pool/payload_attestations
+// GetEthV1BeaconPoolPayloadAttestations returns payload attestations from the pool.
+// GET /sila/v1/beacon/pool/payload_attestations
 // [New in Gloas:SIP7732]
-func (a *ApiHandler) GetSilV1BeaconPoolPayloadAttestations(w http.ResponseWriter, r *http.Request) (*beaconhttp.BeaconResponse, error) {
+func (a *ApiHandler) GetEthV1BeaconPoolPayloadAttestations(w http.ResponseWriter, r *http.Request) (*beaconhttp.BeaconResponse, error) {
 	slot, err := beaconhttp.Uint64FromQueryParams(r, "slot")
 	if err != nil {
 		return nil, beaconhttp.NewEndpointError(http.StatusBadRequest, err)
@@ -404,22 +405,31 @@ func aggregatePayloadAttestationMessages(
 		})
 	}
 
-	sort.Slice(candidates, func(i, j int) bool {
-		if candidates[i].weight != candidates[j].weight {
-			return candidates[i].weight > candidates[j].weight
+	slices.SortFunc(candidates, func(a, b candidate) int {
+		if a.weight != b.weight {
+			return cmp.Compare(b.weight, a.weight)
 		}
-		left := candidates[i].attestation.Data
-		right := candidates[j].attestation.Data
+		left := a.attestation.Data
+		right := b.attestation.Data
 		if left.Slot != right.Slot {
-			return left.Slot < right.Slot
+			return cmp.Compare(left.Slot, right.Slot)
 		}
-		if cmp := bytes.Compare(left.BeaconBlockRoot[:], right.BeaconBlockRoot[:]); cmp != 0 {
-			return cmp < 0
+		if c := bytes.Compare(left.BeaconBlockRoot[:], right.BeaconBlockRoot[:]); c != 0 {
+			return c
 		}
 		if left.PayloadPresent != right.PayloadPresent {
-			return left.PayloadPresent
+			if left.PayloadPresent {
+				return -1
+			}
+			return 1
 		}
-		return left.BlobDataAvailable && !right.BlobDataAvailable
+		if left.BlobDataAvailable != right.BlobDataAvailable {
+			if left.BlobDataAvailable {
+				return -1
+			}
+			return 1
+		}
+		return 0
 	})
 	for i := 0; i < len(candidates) && result.Len() < int(cfg.MaxPayloadAttestations); i++ {
 		result.Append(candidates[i].attestation)
@@ -449,11 +459,11 @@ func payloadAttestationPTCPositions(ptc []uint64) map[uint64][]int {
 	return positions
 }
 
-// PostSilV1BeaconPoolPayloadAttestations submits an array of PayloadAttestationMessages.
-// POST /sil/v1/beacon/pool/payload_attestations
+// PostEthV1BeaconPoolPayloadAttestations submits an array of PayloadAttestationMessages.
+// POST /sila/v1/beacon/pool/payload_attestations
 // Accepts application/json or application/octet-stream (SSZ).
 // [New in Gloas:SIP7732]
-func (a *ApiHandler) PostSilV1BeaconPoolPayloadAttestations(w http.ResponseWriter, r *http.Request) {
+func (a *ApiHandler) PostEthV1BeaconPoolPayloadAttestations(w http.ResponseWriter, r *http.Request) {
 	var req []*cltypes.PayloadAttestationMessage
 
 	contentType, err := requestContentType(r)
@@ -481,7 +491,7 @@ func (a *ApiHandler) PostSilV1BeaconPoolPayloadAttestations(w http.ResponseWrite
 		}
 		count := len(octets) / msgSize
 		req = make([]*cltypes.PayloadAttestationMessage, 0, count)
-		for i := 0; i < count; i++ {
+		for i := range count {
 			msg := &cltypes.PayloadAttestationMessage{}
 			if err := msg.DecodeSSZ(octets[i*msgSize:(i+1)*msgSize], int(clparams.GloasVersion)); err != nil {
 				beaconhttp.NewEndpointError(http.StatusBadRequest,
@@ -564,10 +574,10 @@ func (a *ApiHandler) PostSilV1BeaconPoolPayloadAttestations(w http.ResponseWrite
 
 // ---- Proposer Preferences Pool ----
 
-// GetSilV1BeaconPoolProposerPreferences returns proposer preferences from the pool.
-// GET /sil/v1/beacon/pool/proposer_preferences
+// GetEthV1BeaconPoolProposerPreferences returns proposer preferences from the pool.
+// GET /sila/v1/beacon/pool/proposer_preferences
 // [New in Gloas:SIP7732]
-func (a *ApiHandler) GetSilV1BeaconPoolProposerPreferences(w http.ResponseWriter, r *http.Request) (*beaconhttp.BeaconResponse, error) {
+func (a *ApiHandler) GetEthV1BeaconPoolProposerPreferences(w http.ResponseWriter, r *http.Request) (*beaconhttp.BeaconResponse, error) {
 	slot, err := beaconhttp.Uint64FromQueryParams(r, "slot")
 	if err != nil {
 		return nil, beaconhttp.NewEndpointError(http.StatusBadRequest, err)
@@ -594,11 +604,11 @@ func (a *ApiHandler) GetSilV1BeaconPoolProposerPreferences(w http.ResponseWriter
 	return newBeaconResponse(results), nil
 }
 
-// PostSilV1BeaconPoolProposerPreferences submits a SignedProposerPreferences message.
-// POST /sil/v1/beacon/pool/proposer_preferences
+// PostEthV1BeaconPoolProposerPreferences submits a SignedProposerPreferences message.
+// POST /sila/v1/beacon/pool/proposer_preferences
 // Accepts application/json or application/octet-stream (SSZ).
 // [New in Gloas:SIP7732]
-func (a *ApiHandler) PostSilV1BeaconPoolProposerPreferences(w http.ResponseWriter, r *http.Request) {
+func (a *ApiHandler) PostEthV1BeaconPoolProposerPreferences(w http.ResponseWriter, r *http.Request) {
 	reqs, ok := decodeProposerPreferencesRequest(w, r)
 	if !ok {
 		return
@@ -606,10 +616,10 @@ func (a *ApiHandler) PostSilV1BeaconPoolProposerPreferences(w http.ResponseWrite
 	a.postProposerPreferences(w, r, reqs)
 }
 
-// PostSilV1ValidatorProposerPreferences submits proposer preferences for validators.
-// POST /sil/v1/validator/proposer_preferences
+// PostEthV1ValidatorProposerPreferences submits proposer preferences for validators.
+// POST /sila/v1/validator/proposer_preferences
 // [New in Gloas:SIP7732]
-func (a *ApiHandler) PostSilV1ValidatorProposerPreferences(w http.ResponseWriter, r *http.Request) {
+func (a *ApiHandler) PostEthV1ValidatorProposerPreferences(w http.ResponseWriter, r *http.Request) {
 	reqs, ok := decodeProposerPreferencesRequest(w, r)
 	if !ok {
 		return
@@ -715,10 +725,10 @@ func (a *ApiHandler) postProposerPreferences(w http.ResponseWriter, r *http.Requ
 
 // ---- Execution Payload Envelope ----
 
-// GetSilV1BeaconExecutionPayloadEnvelope returns the SignedExecutionPayloadEnvelope for a block.
-// GET /sil/v1/beacon/execution_payload_envelope/{block_id}
+// GetEthV1BeaconExecutionPayloadEnvelope returns the SignedExecutionPayloadEnvelope for a block.
+// GET /sila/v1/beacon/execution_payload_envelope/{block_id}
 // [New in Gloas:SIP7732]
-func (a *ApiHandler) GetSilV1BeaconExecutionPayloadEnvelope(w http.ResponseWriter, r *http.Request) (*beaconhttp.BeaconResponse, error) {
+func (a *ApiHandler) GetEthV1BeaconExecutionPayloadEnvelope(w http.ResponseWriter, r *http.Request) (*beaconhttp.BeaconResponse, error) {
 	blockId, err := beaconhttp.BlockIdFromRequest(r)
 	if err != nil {
 		return nil, err
@@ -758,12 +768,12 @@ func (a *ApiHandler) GetSilV1BeaconExecutionPayloadEnvelope(w http.ResponseWrite
 		WithFinalized(isFinalized), nil
 }
 
-// PostSilV1BeaconExecutionPayloadEnvelope publishes a SignedExecutionPayloadEnvelope.
-// POST /sil/v1/beacon/execution_payload_envelope
+// PostEthV1BeaconExecutionPayloadEnvelope publishes a SignedExecutionPayloadEnvelope.
+// POST /sila/v1/beacon/execution_payload_envelope
 // Accepts application/json or application/octet-stream (SSZ).
 // The envelope is processed through forkchoice and broadcast on gossip.
 // [New in Gloas:SIP7732]
-func (a *ApiHandler) PostSilV1BeaconExecutionPayloadEnvelope(w http.ResponseWriter, r *http.Request) {
+func (a *ApiHandler) PostEthV1BeaconExecutionPayloadEnvelope(w http.ResponseWriter, r *http.Request) {
 	signedEnvelope := &cltypes.SignedExecutionPayloadEnvelope{
 		Message: cltypes.NewExecutionPayloadEnvelope(a.beaconChainCfg),
 	}
@@ -804,7 +814,7 @@ func (a *ApiHandler) PostSilV1BeaconExecutionPayloadEnvelope(w http.ResponseWrit
 	// checkBlobData=false because gossip validation handles it; validatePayload=true
 	// so the EL receives NewPayload for the execution payload.
 	if err := a.forkchoiceStore.OnExecutionPayload(r.Context(), signedEnvelope, false, true); err != nil {
-		if errors.Is(err, forkchoice.ErrIgnore) || errors.Is(err, forkchoice.ErrSIP7594ColumnDataNotAvailable) {
+		if errors.Is(err, forkchoice.ErrIgnore) || errors.Is(err, forkchoice.ErrEIP7594ColumnDataNotAvailable) {
 			a.logger.Debug("[Beacon REST] OnExecutionPayload queued or ignored", "err", err)
 		} else {
 			beaconhttp.WrapEndpointError(err).WriteTo(w)
@@ -829,10 +839,10 @@ func (a *ApiHandler) PostSilV1BeaconExecutionPayloadEnvelope(w http.ResponseWrit
 
 // ---- Execution Payload Bid ----
 
-// PostSilV1BeaconExecutionPayloadBid publishes a SignedExecutionPayloadBid.
-// POST /sil/v1/beacon/execution_payload_bid
+// PostEthV1BeaconExecutionPayloadBid publishes a SignedExecutionPayloadBid.
+// POST /sila/v1/beacon/execution_payload_bid
 // [New in Gloas:SIP7732]
-func (a *ApiHandler) PostSilV1BeaconExecutionPayloadBid(w http.ResponseWriter, r *http.Request) {
+func (a *ApiHandler) PostEthV1BeaconExecutionPayloadBid(w http.ResponseWriter, r *http.Request) {
 	req := new(cltypes.SignedExecutionPayloadBid)
 	contentType, err := requestContentType(r)
 	if err != nil {
@@ -890,10 +900,10 @@ func (a *ApiHandler) PostSilV1BeaconExecutionPayloadBid(w http.ResponseWriter, r
 	w.WriteHeader(http.StatusOK)
 }
 
-// GetSilV1ValidatorExecutionPayloadBid returns the highest bid for a given slot and builder index.
-// GET /sil/v1/validator/execution_payload_bid/{slot}/{builder_index}
+// GetEthV1ValidatorExecutionPayloadBid returns the highest bid for a given slot and builder index.
+// GET /sila/v1/validator/execution_payload_bid/{slot}/{builder_index}
 // [New in Gloas:SIP7732]
-func (a *ApiHandler) GetSilV1ValidatorExecutionPayloadBid(w http.ResponseWriter, r *http.Request) (*beaconhttp.BeaconResponse, error) {
+func (a *ApiHandler) GetEthV1ValidatorExecutionPayloadBid(w http.ResponseWriter, r *http.Request) (*beaconhttp.BeaconResponse, error) {
 	slotStr, err := beaconhttp.StringFromRequest(r, "slot")
 	if err != nil {
 		return nil, beaconhttp.NewEndpointError(http.StatusBadRequest, err)
@@ -955,12 +965,12 @@ func (a *ApiHandler) GetSilV1ValidatorExecutionPayloadBid(w http.ResponseWriter,
 
 // ---- Validator Execution Payload Envelope ----
 
-// GetSilV1ValidatorExecutionPayloadEnvelope returns the unsigned ExecutionPayloadEnvelope
+// GetEthV1ValidatorExecutionPayloadEnvelope returns the unsigned ExecutionPayloadEnvelope
 // for a given slot and builder index. Used by the validator client to retrieve the
 // self-build envelope for signing after block production.
-// GET /sil/v1/validator/execution_payload_envelope/{slot}/{builder_index}
+// GET /sila/v1/validator/execution_payload_envelope/{slot}/{builder_index}
 // [New in Gloas:SIP7732]
-func (a *ApiHandler) GetSilV1ValidatorExecutionPayloadEnvelope(w http.ResponseWriter, r *http.Request) (*beaconhttp.BeaconResponse, error) {
+func (a *ApiHandler) GetEthV1ValidatorExecutionPayloadEnvelope(w http.ResponseWriter, r *http.Request) (*beaconhttp.BeaconResponse, error) {
 	slotStr, err := beaconhttp.StringFromRequest(r, "slot")
 	if err != nil {
 		return nil, beaconhttp.NewEndpointError(http.StatusBadRequest, err)
@@ -1003,10 +1013,10 @@ func (a *ApiHandler) GetSilV1ValidatorExecutionPayloadEnvelope(w http.ResponseWr
 	return newBeaconResponse(envelope).WithVersion(a.beaconChainCfg.GetCurrentStateVersion(epoch)), nil
 }
 
-// GetSilV1ValidatorExecutionPayloadEnvelopeBySlot returns the unsigned ExecutionPayloadEnvelope for a slot.
-// GET /sil/v1/validator/execution_payload_envelopes/{slot}
+// GetEthV1ValidatorExecutionPayloadEnvelopeBySlot returns the unsigned ExecutionPayloadEnvelope for a slot.
+// GET /sila/v1/validator/execution_payload_envelopes/{slot}
 // [New in Gloas:SIP7732]
-func (a *ApiHandler) GetSilV1ValidatorExecutionPayloadEnvelopeBySlot(w http.ResponseWriter, r *http.Request) (*beaconhttp.BeaconResponse, error) {
+func (a *ApiHandler) GetEthV1ValidatorExecutionPayloadEnvelopeBySlot(w http.ResponseWriter, r *http.Request) (*beaconhttp.BeaconResponse, error) {
 	slotStr, err := beaconhttp.StringFromRequest(r, "slot")
 	if err != nil {
 		return nil, beaconhttp.NewEndpointError(http.StatusBadRequest, err)
@@ -1038,7 +1048,7 @@ func (a *ApiHandler) GetSilV1ValidatorExecutionPayloadEnvelopeBySlot(w http.Resp
 func (a *ApiHandler) blockRootFromBlockId(blockId *beaconhttp.SegmentID) (common.Hash, error) {
 	switch {
 	case blockId.Head():
-		root, _, _, err := a.getHead()
+		root, _, _, err := a.getSelectedHead()
 		return root, err
 	case blockId.Finalized():
 		// Get finalized root from fork choice

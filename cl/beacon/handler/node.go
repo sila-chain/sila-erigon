@@ -43,7 +43,7 @@ type peer struct {
 	AgentVersion       string `json:"agent_version"`
 }
 
-func (a *ApiHandler) GetSilV1NodeHealth(w http.ResponseWriter, r *http.Request) {
+func (a *ApiHandler) GetEthV1NodeHealth(w http.ResponseWriter, r *http.Request) {
 	syncingStatus, err := beaconhttp.Uint64FromQueryParams(r, "syncing_status")
 	if err != nil {
 		beaconhttp.NewEndpointError(http.StatusBadRequest, err).WriteTo(w)
@@ -60,14 +60,14 @@ func (a *ApiHandler) GetSilV1NodeHealth(w http.ResponseWriter, r *http.Request) 
 	w.WriteHeader(http.StatusOK)
 }
 
-func (a *ApiHandler) GetSilV1NodeVersion(w http.ResponseWriter, r *http.Request) (*beaconhttp.BeaconResponse, error) {
+func (a *ApiHandler) GetEthV1NodeVersion(w http.ResponseWriter, r *http.Request) (*beaconhttp.BeaconResponse, error) {
 	// Get OS and Arch
 	return newBeaconResponse(map[string]any{
 		"version": fmt.Sprintf("Caplin/%s %s/%s", a.version, runtime.GOOS, runtime.GOARCH),
 	}), nil
 }
 
-func (a *ApiHandler) GetSilV1NodePeerCount(w http.ResponseWriter, r *http.Request) (*beaconhttp.BeaconResponse, error) {
+func (a *ApiHandler) GetEthV1NodePeerCount(w http.ResponseWriter, r *http.Request) (*beaconhttp.BeaconResponse, error) {
 	ret, err := a.sentinel.GetPeers(r.Context(), &sentinelproto.EmptyMessage{})
 	if err != nil {
 		return nil, beaconhttp.NewEndpointError(http.StatusInternalServerError, err)
@@ -82,7 +82,7 @@ func (a *ApiHandler) GetSilV1NodePeerCount(w http.ResponseWriter, r *http.Reques
 	}), nil
 }
 
-func (a *ApiHandler) GetSilV1NodePeersInfos(w http.ResponseWriter, r *http.Request) (*beaconhttp.BeaconResponse, error) {
+func (a *ApiHandler) GetEthV1NodePeersInfos(w http.ResponseWriter, r *http.Request) (*beaconhttp.BeaconResponse, error) {
 	state := r.URL.Query().Get("state")
 	direction := r.URL.Query().Get("direction")
 
@@ -119,7 +119,7 @@ func (a *ApiHandler) GetSilV1NodePeersInfos(w http.ResponseWriter, r *http.Reque
 	return newBeaconResponse(peers), nil
 }
 
-func (a *ApiHandler) GetSilV1NodePeerInfos(w http.ResponseWriter, r *http.Request) (*beaconhttp.BeaconResponse, error) {
+func (a *ApiHandler) GetEthV1NodePeerInfos(w http.ResponseWriter, r *http.Request) (*beaconhttp.BeaconResponse, error) {
 	pid, err := beaconhttp.StringFromRequest(r, "peer_id")
 	if err != nil {
 		return nil, beaconhttp.NewEndpointError(http.StatusBadRequest, err)
@@ -148,7 +148,7 @@ func (a *ApiHandler) GetSilV1NodePeerInfos(w http.ResponseWriter, r *http.Reques
 	return nil, beaconhttp.NewEndpointError(http.StatusNotFound, errors.New("peer not found"))
 }
 
-func (a *ApiHandler) GetSilV1NodeIdentity(w http.ResponseWriter, r *http.Request) (*beaconhttp.BeaconResponse, error) {
+func (a *ApiHandler) GetEthV1NodeIdentity(w http.ResponseWriter, r *http.Request) (*beaconhttp.BeaconResponse, error) {
 	id, err := a.sentinel.Identity(r.Context(), &sentinelproto.EmptyMessage{})
 	if err != nil {
 		return nil, beaconhttp.NewEndpointError(http.StatusInternalServerError, err)
@@ -167,7 +167,7 @@ func (a *ApiHandler) GetSilV1NodeIdentity(w http.ResponseWriter, r *http.Request
 	}), nil
 }
 
-func (a *ApiHandler) GetSilV1NodeSyncing(w http.ResponseWriter, r *http.Request) (*beaconhttp.BeaconResponse, error) {
+func (a *ApiHandler) GetEthV1NodeSyncing(w http.ResponseWriter, r *http.Request) (*beaconhttp.BeaconResponse, error) {
 	currentSlot := a.silClock.GetCurrentSlot()
 
 	return newBeaconResponse(

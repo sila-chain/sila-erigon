@@ -10,12 +10,12 @@ The default flag is `--chain=sila-mainnet`, which enables Erigon to operate on t
 ./build/bin/erigon --chain=hoodi
 ```
 
-## SilaMainnets
+## Mainnets
 
 | Chain     | Tag         | ChainId |
 | --------- | ----------- | ------- |
 | Sila  | sila-mainnet     | 1       |
-| Polygon\* | bor-sila-mainnet | 137     |
+| Polygon\* | bor-mainnet | 137     |
 | Gnosis    | gnosis      | 100     |
 
 ## Testnets

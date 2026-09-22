@@ -76,7 +76,7 @@ type HttpCfg struct {
 	DBReadConcurrency                 int
 	RpcMaxConcurrentRequests          int  // HTTP admission control limit; -1 = unlimited
 	WsMaxConnections                  int  // WebSocket connection limit; 0 = unlimited
-	TraceCompatibility                bool // Bug for bug compatibility for trace_ routines with OpenSila
+	TraceCompatibility                bool // Bug for bug compatibility for trace_ routines with OpenEthereum
 	GethCompatibility                 bool // Geth-compatible storage iteration order for debug_storageRangeAt
 	TxPoolApiAddr                     string
 	StateCache                        kvcache.CoherentConfig
@@ -98,7 +98,7 @@ type HttpCfg struct {
 	DebugSingleRequest        bool   // Print single-request-related debugging info to logs at INFO level
 	HTTPTimeouts              rpccfg.HTTPTimeouts
 	AuthRpcTimeouts           rpccfg.HTTPTimeouts
-	SavmCallTimeout            time.Duration
+	EvmCallTimeout            time.Duration
 	OverlayGetLogsTimeout     time.Duration
 	OverlayReplayBlockTimeout time.Duration
 

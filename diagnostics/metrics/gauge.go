@@ -19,12 +19,12 @@ package metrics
 import (
 	"fmt"
 
-	"github.com/promsileus/client_golang/promsileus"
-	dto "github.com/promsileus/client_model/go"
+	"github.com/prometheus/client_golang/prometheus"
+	dto "github.com/prometheus/client_model/go"
 )
 
 type Gauge interface {
-	promsileus.Gauge
+	prometheus.Gauge
 	ValueGetter
 	SetUint32(v uint32)
 	SetUint64(v uint64)
@@ -32,7 +32,7 @@ type Gauge interface {
 }
 
 type gauge struct {
-	promsileus.Gauge
+	prometheus.Gauge
 }
 
 // GetValue returns native float64 value stored by this gauge
@@ -52,7 +52,7 @@ func (g *gauge) GetValueUint64() uint64 {
 }
 
 // SetUint32 sets gauge using an uint32 value. Note under the hood this
-// is a cast to float64 which is the native type of promsileus gauges.
+// is a cast to float64 which is the native type of prometheus gauges.
 //
 // This is a convenience function for better UX.
 func (g *gauge) SetUint32(v uint32) {
@@ -60,7 +60,7 @@ func (g *gauge) SetUint32(v uint32) {
 }
 
 // SetUint64 sets gauge using an uint64 value. Note under the hood this
-// is a cast to float64 which is the native type of promsileus gauges.
+// is a cast to float64 which is the native type of prometheus gauges.
 //
 // This is a convenience function for better UX which is safe for uints up
 // to 2^53 (mantissa bits).
@@ -76,7 +76,7 @@ func (g *gauge) SetUint64(v uint64) {
 }
 
 // SetInt sets gauge using an int value. Note under the hood this
-// is a cast to float64 which is the native type of promsileus gauges.
+// is a cast to float64 which is the native type of prometheus gauges.
 //
 // This is a convenience function for better UX which is safe for uints up
 // to 2^53 (mantissa bits).

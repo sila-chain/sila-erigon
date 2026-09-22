@@ -537,8 +537,8 @@ func TestReadHistoricalState_GloasFieldsReconstruction(t *testing.T) {
 	slotData := &state_accessors.SlotData{
 		Version:                      clparams.GloasVersion,
 		ValidatorLength:              numValidators,
-		Sil1Data:                     genesisState.Sil1Data(),
-		Sil1DepositIndex:             genesisState.Sil1DepositIndex(),
+		Eth1Data:                     genesisState.Eth1Data(),
+		Eth1DepositIndex:             genesisState.Eth1DepositIndex(),
 		Fork:                         genesisState.Fork(),
 		NextWithdrawalIndex:          0,
 		NextWithdrawalValidatorIndex: 0,
@@ -629,7 +629,7 @@ func TestReadHistoricalState_GloasFieldsReconstruction(t *testing.T) {
 	// Block roots and state roots: ReadHistoricalState needs 32 entries
 	// (one per slot from 0 to slot-1) for readHistoryHashVector.
 	zeroHash := make([]byte, 32)
-	for i := uint64(0); i < slot; i++ {
+	for i := range slot {
 		k := base_encoding.Encode64ToBytes4(i)
 		require.NoError(t, tx.Put(kv.BlockRoot, k, zeroHash))
 		require.NoError(t, tx.Put(kv.StateRoot, k, zeroHash))

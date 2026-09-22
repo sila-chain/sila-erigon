@@ -23,7 +23,7 @@ import (
 
 // NewCounter registers and returns new counter with the given name.
 //
-// name must be valid Promsileus-compatible metric with possible labels.
+// name must be valid Prometheus-compatible metric with possible labels.
 // For instance,
 //
 //   - foo
@@ -44,7 +44,7 @@ func NewCounter(name string) Counter {
 // or creates new counter if the registry doesn't contain counter with
 // the given name.
 //
-// name must be valid Promsileus-compatible metric with possible labels.
+// name must be valid Prometheus-compatible metric with possible labels.
 // For instance,
 //
 //   - foo
@@ -67,7 +67,7 @@ func GetOrCreateCounter(name string) Counter {
 // or creates a new CounterVec if the registry doesn't contain a CounterVec with
 // the given name and labels.
 //
-// name must be a valid Promsileus-compatible metric with possible labels.
+// name must be a valid Prometheus-compatible metric with possible labels.
 // labels are the names of the dimensions associated with the counter vector.
 // For instance,
 //
@@ -85,7 +85,7 @@ func GetOrCreateCounterVec(name string, labels []string, help ...string) *Counte
 
 // NewGauge registers and returns gauge with the given name.
 //
-// name must be valid Promsileus-compatible metric with possible labels.
+// name must be valid Prometheus-compatible metric with possible labels.
 // For instance,
 //
 //   - foo
@@ -106,7 +106,7 @@ func NewGauge(name string) Gauge {
 // or creates new gauge if the registry doesn't contain gauge with
 // the given name.
 //
-// name must be valid Promsileus-compatible metric with possible labels.
+// name must be valid Prometheus-compatible metric with possible labels.
 // For instance,
 //
 //   - foo
@@ -129,7 +129,7 @@ func GetOrCreateGauge(name string) Gauge {
 // or creates a new GaugeVec if the registry doesn't contain a GaugeVec with
 // the given name and labels.
 //
-// name must be a valid Promsileus-compatible metric with possible labels.
+// name must be a valid Prometheus-compatible metric with possible labels.
 // labels are the names of the dimensions associated with the gauge vector.
 // For instance,
 //
@@ -147,7 +147,7 @@ func GetOrCreateGaugeVec(name string, labels []string, help ...string) *GaugeVec
 
 // NewSummary creates and returns new summary with the given name.
 //
-// name must be valid Promsileus-compatible metric with possible labels.
+// name must be valid Prometheus-compatible metric with possible labels.
 // For instance,
 //
 //   - foo
@@ -168,7 +168,7 @@ func NewSummary(name string) Summary {
 // or creates new summary if the registry doesn't contain summary with
 // the given name.
 //
-// name must be valid Promsileus-compatible metric with possible labels.
+// name must be valid Prometheus-compatible metric with possible labels.
 // For instance,
 //
 //   - foo
@@ -211,7 +211,7 @@ func GetOrCreateSummaryWithLabels(name string, labelNames, labelValues []string)
 
 // NewHistogram creates and returns new histogram with the given name.
 //
-// name must be valid Promsileus-compatible metric with possible labels.
+// name must be valid Prometheus-compatible metric with possible labels.
 // For instance,
 //
 //   - foo
@@ -232,7 +232,7 @@ func NewHistogram(name string, buckets []float64) Histogram {
 // or creates new histogram if the registry doesn't contain histogram with
 // the given name.
 //
-// name must be valid Promsileus-compatible metric with possible labels.
+// name must be valid Prometheus-compatible metric with possible labels.
 // For instance,
 //
 //   - foo

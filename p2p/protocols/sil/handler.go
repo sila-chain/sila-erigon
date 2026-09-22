@@ -35,11 +35,11 @@ const (
 	// still included in full. Used by all protocol versions (sil/68–70).
 	softResponseLimit = 2 * 1024 * 1024
 
-	// Sil70ResponseSizeLimit is the hard, per-receipt limit introduced in sil/70.
+	// Eth70ResponseSizeLimit is the hard, per-receipt limit introduced in sil/70.
 	// Unlike softResponseLimit, it can cut a block's receipt list short (setting
 	// LastBlockIncomplete in the response). It is based on maxMessageSize minus
 	// room for the packet envelope (request-id, flag, list prefixes).
-	Sil70ResponseSizeLimit = maxMessageSize - 512
+	Eth70ResponseSizeLimit = maxMessageSize - 512
 
 	// estHeaderSize is the approximate size of an RLP encoded block header.
 	estHeaderSize = 500

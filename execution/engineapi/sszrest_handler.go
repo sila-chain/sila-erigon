@@ -16,8 +16,8 @@ import (
 	"github.com/sila-chain/sila-erigon/cl/cltypes/solid"
 	"github.com/sila-chain/sila-erigon/common"
 	"github.com/sila-chain/sila-erigon/common/hexutil"
-	"github.com/sila-chain/sila-erigon/execution/engineapi/engine_helpers"
-	"github.com/sila-chain/sila-erigon/execution/engineapi/engine_types"
+	"github.com/sila-chain/sila-erigon/execution/engineapi/silaEngine_helpers"
+	"github.com/sila-chain/sila-erigon/execution/engineapi/silaEngine_types"
 	"github.com/sila-chain/sila-erigon/rpc"
 )
 
@@ -156,16 +156,16 @@ func writeEngineError(w http.ResponseWriter, err error) {
 	var rpcErr rpc.Error
 	if errors.As(err, &rpcErr) {
 		switch rpcErr.ErrorCode() {
-		case engine_helpers.UnknownPayloadErr.Code:
+		case silaEngine_helpers.UnknownPayloadErr.Code:
 			writeSSZError(w, http.StatusNotFound, err.Error())
 			return
-		case engine_helpers.InvalidForkchoiceStateErr.Code:
+		case silaEngine_helpers.InvalidForkchoiceStateErr.Code:
 			writeSSZError(w, http.StatusConflict, err.Error())
 			return
-		case engine_helpers.InvalidPayloadAttributesErr.Code:
+		case silaEngine_helpers.InvalidPayloadAttributesErr.Code:
 			writeSSZError(w, http.StatusUnprocessableEntity, err.Error())
 			return
-		case engine_helpers.TooLargeRequestErr.Code:
+		case silaEngine_helpers.TooLargeRequestErr.Code:
 			writeSSZError(w, http.StatusRequestEntityTooLarge, err.Error())
 			return
 		}
@@ -189,7 +189,7 @@ func (e *EngineServer) handleSSZNewPayload(w http.ResponseWriter, r *http.Reques
 		writeSSZError(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	var status *engine_types.PayloadStatus
+	var status *silaEngine_types.PayloadStatus
 	switch version {
 	case 1:
 		status, err = e.NewPayloadV1(r.Context(), payload)
@@ -247,7 +247,7 @@ func (e *EngineServer) handleSSZGetPayload(w http.ResponseWriter, r *http.Reques
 	}
 }
 
-func callGetPayload(ctx context.Context, e *EngineServer, version int, id hexutil.Bytes) (*engine_types.GetPayloadResponse, error) {
+func callGetPayload(ctx context.Context, e *EngineServer, version int, id hexutil.Bytes) (*silaEngine_types.GetPayloadResponse, error) {
 	switch version {
 	case 2:
 		return e.GetPayloadV2(ctx, id)
@@ -292,7 +292,7 @@ func (e *EngineServer) handleSSZForkchoice(w http.ResponseWriter, r *http.Reques
 		writeSSZError(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	var resp *engine_types.ForkChoiceUpdatedResponse
+	var resp *silaEngine_types.ForkChoiceUpdatedResponse
 	switch version {
 	case 1:
 		resp, err = e.ForkchoiceUpdatedV1(r.Context(), &state, attrs)

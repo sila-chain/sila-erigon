@@ -3,13 +3,13 @@ package metrics
 import (
 	"fmt"
 
-	"github.com/promsileus/client_golang/promsileus"
-	dto "github.com/promsileus/client_model/go"
+	"github.com/prometheus/client_golang/prometheus"
+	dto "github.com/prometheus/client_model/go"
 )
 
 // ListMetricNames returns a sorted list of all available metric names.
 func ListMetricNames() ([]string, error) {
-	metricFamilies, err := promsileus.DefaultGatherer.Gather()
+	metricFamilies, err := prometheus.DefaultGatherer.Gather()
 	if err != nil {
 		return nil, fmt.Errorf("failed to gather metrics: %w", err)
 	}
@@ -23,11 +23,11 @@ func ListMetricNames() ([]string, error) {
 	return names, nil
 }
 
-// GatherMetricsFiltered gathers metrics from the Promsileus default registry
+// GatherMetricsFiltered gathers metrics from the Prometheus default registry
 // with optional filtering by metric name pattern (supports wildcards like "db_*" or "*_size").
 // If pattern is empty, returns all metrics.
 func GatherMetricsFiltered(pattern string) (map[string]any, error) {
-	metricFamilies, err := promsileus.DefaultGatherer.Gather()
+	metricFamilies, err := prometheus.DefaultGatherer.Gather()
 	if err != nil {
 		return nil, fmt.Errorf("failed to gather metrics: %w", err)
 	}
@@ -183,7 +183,7 @@ func matchPattern(pattern, name string) bool {
 	return j == len(pattern)
 }
 
-// GatherMetrics gathers all metrics from the Promsileus default registry
+// GatherMetrics gathers all metrics from the Prometheus default registry
 // and returns them as a structured map for MCP consumption.
 func GatherMetrics() (map[string]any, error) {
 	return GatherMetricsFiltered("")

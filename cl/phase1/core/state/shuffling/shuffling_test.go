@@ -26,33 +26,30 @@ import (
 	"github.com/sila-chain/sila-erigon/cl/phase1/core/state"
 	"github.com/sila-chain/sila-erigon/cl/phase1/core/state/raw"
 	"github.com/sila-chain/sila-erigon/cl/phase1/core/state/shuffling"
-	"github.com/sila-chain/sila-erigon/cl/utils"
-	"github.com/sila-chain/sila-erigon/cl/utils/sil2shuffle"
+	"github.com/sila-chain/sila-erigon/cl/utils/eth2shuffle"
+	"github.com/sila-chain/sila-erigon/common/crypto"
 )
 
 func BenchmarkLambdaShuffledIndex(b *testing.B) {
-	keccakOptimized := utils.OptimizedSha256NotThreadSafe()
-	sil2ShuffleHash := func(data []byte) []byte {
-		hashed := keccakOptimized(data)
+	eth2ShuffleHash := func(data []byte) []byte {
+		hashed := crypto.Sha256(data)
 		return hashed[:]
 	}
 	seed := [32]byte{2, 35, 6}
 
 	for b.Loop() {
-		sil2shuffle.PermuteIndex(sil2ShuffleHash, uint8(clparams.SilaMainnetBeaconConfig.ShuffleRoundCount), 10, 1000, seed)
+		eth2shuffle.PermuteIndex(eth2ShuffleHash, uint8(clparams.SilaMainnetBeaconConfig.ShuffleRoundCount), 10, 1000, seed)
 	}
 }
 
 // Faster by ~40%, the effects of it will be felt mostly on computation of the proposer index.
 func BenchmarkErigonShuffledIndex(b *testing.B) {
 	s := state.New(&clparams.SilaMainnetBeaconConfig)
-	keccakOptimized := utils.OptimizedSha256NotThreadSafe()
-
 	seed := [32]byte{2, 35, 6}
 	preInputs := shuffling.ComputeShuffledIndexPreInputs(s.BeaconConfig(), seed)
 
 	for b.Loop() {
-		shuffling.ComputeShuffledIndex(s.BeaconConfig(), 10, 1000, seed, preInputs, keccakOptimized)
+		shuffling.ComputeShuffledIndex(s.BeaconConfig(), 10, 1000, seed, preInputs, crypto.Sha256)
 	}
 }
 
@@ -63,7 +60,7 @@ func TestShuffling(t *testing.T) {
 	require.Equal(t, uint64(2), idx)
 }
 
-func TestComputeProposerIndexSilaFuluAllowsSlashedValidators(t *testing.T) {
+func TestComputeProposerIndexFuluAllowsSlashedValidators(t *testing.T) {
 	s := raw.GetTestState()
 	s.SetVersion(clparams.SilaFuluVersion)
 	require.NoError(t, s.SetValidatorSlashed(1, true))

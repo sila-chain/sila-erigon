@@ -20,8 +20,8 @@ import (
 	"fmt"
 )
 
-// BenchSilGetBlockByNumber generates lots of requests for sil_getBlockByNumber to attempt to reproduce issue where empty results are being returned
-func BenchSilGetBlockByNumber(erigonURL string) error {
+// BenchEthGetBlockByNumber generates lots of requests for sil_getBlockByNumber to attempt to reproduce issue where empty results are being returned
+func BenchEthGetBlockByNumber(erigonURL string) error {
 	setRoutes(erigonURL, erigonURL)
 
 	var res CallResult

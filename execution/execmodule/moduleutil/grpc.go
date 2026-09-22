@@ -24,7 +24,7 @@ import (
 	"github.com/holiman/uint256"
 
 	"github.com/sila-chain/sila-erigon/common"
-	"github.com/sila-chain/sila-erigon/execution/engineapi/engine_types"
+	"github.com/sila-chain/sila-erigon/execution/engineapi/silaEngine_types"
 	"github.com/sila-chain/sila-erigon/execution/types"
 	"github.com/sila-chain/sila-erigon/node/gointerfaces"
 	"github.com/sila-chain/sila-erigon/node/gointerfaces/executionproto"
@@ -193,7 +193,7 @@ func ConvertRawBlockBodyToRpc(in *types.RawBody, blockNumber uint64, blockHash c
 		BlockHash:    gointerfaces.ConvertHashToH256(blockHash),
 		Transactions: in.Transactions,
 		Uncles:       HeadersToHeadersRPC(in.Uncles),
-		Withdrawals:  engine_types.ConvertWithdrawalsToRpc(in.Withdrawals),
+		Withdrawals:  silaEngine_types.ConvertWithdrawalsToRpc(in.Withdrawals),
 	}
 }
 
@@ -217,7 +217,7 @@ func ConvertRawBlockBodyFromRpc(in *executionproto.BlockBody) (*types.RawBody, e
 	return &types.RawBody{
 		Transactions: in.Transactions,
 		Uncles:       uncles,
-		Withdrawals:  engine_types.ConvertWithdrawalsFromRpc(in.Withdrawals),
+		Withdrawals:  silaEngine_types.ConvertWithdrawalsFromRpc(in.Withdrawals),
 	}, nil
 }
 

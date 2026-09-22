@@ -26,7 +26,7 @@ import (
 	"github.com/sila-chain/sila-erigon/execution/tests/blockgen"
 )
 
-// CLI usage (e.g. savm blocktest via BlockTest.RunCLI) constructs the tester with
+// CLI usage (e.g. evm blocktest via BlockTest.RunCLI) constructs the tester with
 // a nil testing.TB and owns its lifecycle. New must not dereference tb.
 func TestNewWithNilTB(t *testing.T) {
 	t.Parallel()

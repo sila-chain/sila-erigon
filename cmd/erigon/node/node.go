@@ -94,12 +94,12 @@ func NewNodConfigUrfave(ctx *cli.Command, debugMux *http.ServeMux, logger log.Lo
 		logger.Info("Starting Erigon on Mumbai testnet...")
 	case networkname.Amoy:
 		logger.Info("Starting Erigon on Amoy testnet...")
-	case networkname.BorSilaMainnet:
+	case networkname.BorMainnet:
 		logger.Info("Starting Erigon on Bor SilaMainnet...")
 	case networkname.BorDevnet:
 		logger.Info("Starting Erigon on Bor Devnet...")
 	case networkname.Gnosis:
-		logger.Info("Starting Erigon on Gnosis SilaMainnet...")
+		logger.Info("Starting Erigon on Gnosis Mainnet...")
 	case networkname.Chiado:
 		logger.Info("Starting Erigon on Chiado testnet...")
 	case "", networkname.SilaMainnet:
@@ -123,9 +123,9 @@ func NewNodConfigUrfave(ctx *cli.Command, debugMux *http.ServeMux, logger log.Lo
 	return nodeConfig, nil
 }
 
-func NewSilConfigUrfave(nodeCtx context.Context, ctx *cli.Command, nodeConfig *nodecfg.Config, logger log.Logger) *silconfig.Config {
+func NewEthConfigUrfave(nodeCtx context.Context, ctx *cli.Command, nodeConfig *nodecfg.Config, logger log.Logger) *silconfig.Config {
 	silConfig := silconfig.Defaults // Needs to be a copy, not pointer
-	erigoncli.BuildSilConfig(nodeCtx, ctx, nodeConfig, &silConfig, logger)
+	erigoncli.BuildEthConfig(nodeCtx, ctx, nodeConfig, &silConfig, logger)
 	return &silConfig
 }
 

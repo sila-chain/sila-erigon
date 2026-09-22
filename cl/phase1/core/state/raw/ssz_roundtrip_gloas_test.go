@@ -29,11 +29,11 @@ func TestGloasSSZRoundTrip(t *testing.T) {
 	}
 	s1.latestBlockHash = common.HexToHash("0x3333")
 	s1.nextWithdrawalBuilderIndex = 77
-	s1.sil1DepositIndex = 99
+	s1.eth1DepositIndex = 99
 	s1.depositRequestsStartIndex = 100
 
 	// Initialize the execution payload header (pre-GLOAS, but still in state)
-	s1.latestExecutionPayloadHeader = cltypes.NewSil1Header(clparams.GloasVersion)
+	s1.latestExecutionPayloadHeader = cltypes.NewEth1Header(clparams.GloasVersion)
 
 	// Properly initialize latestExecutionPayloadBid like UpgradeToGloas does
 	s1.latestExecutionPayloadBid = &cltypes.ExecutionPayloadBid{
@@ -69,7 +69,7 @@ func TestGloasSSZRoundTrip(t *testing.T) {
 
 		// Compare leaves
 		t.Log("=== Leaf comparison ===")
-		for i := 0; i < StateLeafSizeGloas; i++ {
+		for i := range StateLeafSizeGloas {
 			leaf1 := common.BytesToHash(s1.leaves[i*32 : (i+1)*32])
 			leaf2 := common.BytesToHash(s2.leaves[i*32 : (i+1)*32])
 			if leaf1 != leaf2 {

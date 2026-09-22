@@ -17,10 +17,11 @@
 package forkchoice
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
-	"sort"
+	"slices"
 	"time"
 
 	"github.com/sila-chain/sila-erigon/cl/beacon/beaconevents"
@@ -32,7 +33,7 @@ import (
 	"github.com/sila-chain/sila-erigon/cl/phase1/core/state"
 	"github.com/sila-chain/sila-erigon/cl/phase1/execution_client"
 	"github.com/sila-chain/sila-erigon/cl/phase1/forkchoice/fork_graph"
-	"github.com/sila-chain/sila-erigon/cl/transition/impl/sil2/statechange"
+	"github.com/sila-chain/sila-erigon/cl/transition/impl/sila/statechange"
 	"github.com/sila-chain/sila-erigon/cl/utils"
 	"github.com/sila-chain/sila-erigon/cl/utils/sil_clock"
 	"github.com/sila-chain/sila-erigon/common"
@@ -46,12 +47,13 @@ import (
 const foreseenProposers = 16
 
 var (
-	ErrSIP4844DataNotAvailable       = errors.New("SIP-4844 blob data is not available")
-	ErrSIP7594ColumnDataNotAvailable = errors.New("SIP-7594 column data is not available")
+	ErrEIP4844DataNotAvailable       = errors.New("SIP-4844 blob data is not available")
+	ErrEIP7594ColumnDataNotAvailable = errors.New("SIP-7594 column data is not available")
 	ErrNewPayloadNoStatus            = errors.New("newPayload returned no status")
 	ErrMissingSegment                = errors.New("missing segment: parent state not available")
 	ErrParentEnvelopePending         = errors.New("parent execution payload envelope not yet available")
 	ErrNotFinalizedDescendant        = errors.New("block is not a descendant of the finalized checkpoint")
+	ErrForkSchemaSlotMismatch        = errors.New("block schema fork disagrees with the fork implied by its slot")
 )
 
 func verifyKzgCommitmentsAgainstTransactions(cfg *clparams.BeaconChainConfig, block *cltypes.BeaconBlock) error {
@@ -129,6 +131,10 @@ func (f *ForkChoiceStore) OnBlock(ctx context.Context, block *cltypes.SignedBeac
 	}
 	currentSlotOnEntry := f.silClock.GetCurrentSlot()
 
+	if !f.beaconCfg.ForkSchemaMatchesSlot(block.Block.Slot, block.Version()) {
+		return ErrForkSchemaSlotMismatch
+	}
+
 	// Validate parent payload status path early (before expensive operations)
 	blockEpoch := f.computeEpochAtSlot(block.Block.Slot)
 	blockVersion := f.beaconCfg.GetCurrentStateVersion(blockEpoch)
@@ -189,7 +195,7 @@ func (f *ForkChoiceStore) OnBlock(ctx context.Context, block *cltypes.SignedBeac
 				}
 				if !available {
 					if f.syncedDataManager.Syncing() {
-						return ErrSIP7594ColumnDataNotAvailable
+						return ErrEIP7594ColumnDataNotAvailable
 					} else {
 						if err := f.peerDas.SyncColumnDataLater(block); err != nil {
 							log.Warn("failed to schedule deferred column data sync", "slot", block.Block.Slot, "blockRoot", blockRoot, "err", err)
@@ -198,7 +204,7 @@ func (f *ForkChoiceStore) OnBlock(ctx context.Context, block *cltypes.SignedBeac
 				}
 			} else if block.Version() >= clparams.SilaDenebVersion {
 				if err := f.isDataAvailable(ctx, block.Block.Slot, blockRoot, block.Block.Body.BlobKzgCommitments); err != nil {
-					if errors.Is(err, ErrSIP4844DataNotAvailable) {
+					if errors.Is(err, ErrEIP4844DataNotAvailable) {
 						return err
 					}
 					return fmt.Errorf("OnBlock: data is not available for block %x: %v", common.Hash(blockRoot), err)
@@ -302,14 +308,14 @@ func (f *ForkChoiceStore) OnBlock(ctx context.Context, block *cltypes.SignedBeac
 		return fmt.Errorf("replay block, status %+v", status)
 	}
 	if block.Block.Body.ExecutionPayload != nil {
-		f.sil2Roots.Add(blockRoot, block.Block.Body.ExecutionPayload.BlockHash)
+		f.eth2Roots.Add(blockRoot, block.Block.Body.ExecutionPayload.BlockHash)
 	} else if blockVersion >= clparams.GloasVersion {
 		// [New in Gloas:SIP7732] No ExecutionPayload in beacon block (GLOAS separates them).
 		// Inherit parent's execution head as a placeholder so FCU sends a valid (non-zero) hash.
 		// OnExecutionPayload will overwrite this with the real payload hash if the envelope arrives (FULL path).
 		// If the envelope never arrives (EMPTY path), the parent hash is the correct EL head anyway.
-		if parentHash, ok := f.sil2Roots.Get(block.Block.ParentRoot); ok {
-			f.sil2Roots.Add(blockRoot, parentHash)
+		if parentHash, ok := f.eth2Roots.Get(block.Block.ParentRoot); ok {
+			f.eth2Roots.Add(blockRoot, parentHash)
 		}
 	}
 	// Note: highestSeen was already updated before AddChainSegment (line ~216)
@@ -548,18 +554,18 @@ func (f *ForkChoiceStore) isDataAvailable(ctx context.Context, slot uint64, bloc
 	}
 
 	if blobKzgCommitments.Len() != len(sidecars) {
-		return ErrSIP4844DataNotAvailable // This should then schedule the block for reprocessing
+		return ErrEIP4844DataNotAvailable // This should then schedule the block for reprocessing
 	}
 	for _, sidecar := range sidecars {
 		delete(commitmentsLeftToCheck, sidecar.KzgCommitment)
 	}
 	if len(commitmentsLeftToCheck) > 0 {
-		return ErrSIP4844DataNotAvailable // This should then schedule the block for reprocessing
+		return ErrEIP4844DataNotAvailable // This should then schedule the block for reprocessing
 	}
 	if !foundOnDisk {
 		// If we didn't find the sidecars on disk, we should write them to disk now
-		sort.Slice(sidecars, func(i, j int) bool {
-			return sidecars[i].Index < sidecars[j].Index
+		slices.SortFunc(sidecars, func(a, b *cltypes.BlobSidecar) int {
+			return cmp.Compare(a.Index, b.Index)
 		})
 		if err := f.blobStorage.WriteBlobSidecars(ctx, blockRoot, sidecars); err != nil {
 			return fmt.Errorf("failed to write blob sidecars: %v", err)

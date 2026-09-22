@@ -242,8 +242,8 @@ func makeAccessListTx(commonTx *types.CommonTx, rawTx map[string]any) types.Tran
 	return tx
 }
 
-// makeSip1559Tx builds an SIP-1559 dynamic fee transaction.
-func makeSip1559Tx(commonTx *types.CommonTx, rawTx map[string]any) types.Transaction {
+// makeEip1559Tx builds an SIP-1559 dynamic fee transaction.
+func makeEip1559Tx(commonTx *types.CommonTx, rawTx map[string]any) types.Transaction {
 	tx := &types.DynamicFeeTransaction{CommonTx: types.CommonTx{
 		Nonce:    commonTx.Nonce,
 		GasLimit: commonTx.GasLimit,
@@ -258,8 +258,8 @@ func makeSip1559Tx(commonTx *types.CommonTx, rawTx map[string]any) types.Transac
 	return tx
 }
 
-// makeSip4844Tx builds an SIP-4844 blob transaction.
-func makeSip4844Tx(commonTx *types.CommonTx, rawTx map[string]any) types.Transaction {
+// makeEip4844Tx builds an SIP-4844 blob transaction.
+func makeEip4844Tx(commonTx *types.CommonTx, rawTx map[string]any) types.Transaction {
 	blobTx := &types.BlobTx{
 		DynamicFeeTransaction: types.DynamicFeeTransaction{CommonTx: types.CommonTx{
 			Nonce:    commonTx.Nonce,
@@ -287,9 +287,9 @@ func makeSip4844Tx(commonTx *types.CommonTx, rawTx map[string]any) types.Transac
 	return blobTx
 }
 
-// makeSip7702Tx builds an SIP-7702 transaction.
+// makeEip7702Tx builds an SIP-7702 transaction.
 // (Implementation details remain to be determined.)
-func makeSip7702Tx(commonTx *types.CommonTx, rawTx map[string]any) types.Transaction {
+func makeEip7702Tx(commonTx *types.CommonTx, rawTx map[string]any) types.Transaction {
 	tx := &types.SetCodeTransaction{
 		DynamicFeeTransaction: types.DynamicFeeTransaction{CommonTx: types.CommonTx{
 			Nonce:    commonTx.Nonce,
@@ -330,11 +330,11 @@ func unMarshalTransactions(rawTxs []map[string]any) (types.Transactions, error) 
 		case "0x1": // Access List
 			tx = makeAccessListTx(commonTx, rawTx)
 		case "0x2": // SIP-1559
-			tx = makeSip1559Tx(commonTx, rawTx)
+			tx = makeEip1559Tx(commonTx, rawTx)
 		case "0x3": // SIP-4844
-			tx = makeSip4844Tx(commonTx, rawTx)
+			tx = makeEip4844Tx(commonTx, rawTx)
 		case "0x4": // SIP-7702
-			tx = makeSip7702Tx(commonTx, rawTx)
+			tx = makeEip7702Tx(commonTx, rawTx)
 		default:
 			return nil, fmt.Errorf("unknown tx type: %s", typeTx)
 		}

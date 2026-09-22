@@ -9,8 +9,8 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func getSilClock(t *testing.T) sil_clock.SilaClock {
+func getEthClock(t *testing.T) sil_clock.SilaClock {
 	s, err := initial_state.GetGenesisState(chainspec.SilaMainnetChainID)
 	require.NoError(t, err)
-	return sil_clock.NewSilaClock(s.GenesisTime(), s.GenesisValidatorsRoot(), s.BeaconConfig())
+	return sil_clock.NewEthereumClock(s.GenesisTime(), s.GenesisValidatorsRoot(), s.BeaconConfig())
 }

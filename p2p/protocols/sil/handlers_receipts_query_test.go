@@ -24,10 +24,10 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/sila-chain/sila-erigon/common"
+	"github.com/sila-chain/sila-erigon/db/datadir"
 	"github.com/sila-chain/sila-erigon/db/dbservices"
 	"github.com/sila-chain/sila-erigon/db/kv"
-	"github.com/sila-chain/sila-erigon/db/kv/dbcfg"
-	"github.com/sila-chain/sila-erigon/db/kv/temporal"
+	"github.com/sila-chain/sila-erigon/db/kv/temporal/temporaltest"
 	"github.com/sila-chain/sila-erigon/execution/chain"
 	"github.com/sila-chain/sila-erigon/execution/rlp"
 	"github.com/sila-chain/sila-erigon/execution/types"
@@ -93,11 +93,11 @@ func TestAnswerGetReceiptsQuery_EndsResponseWhenBlockUnreadable(t *testing.T) {
 
 func answerQuery(t *testing.T, f *receiptsQueryFixture) ([]rlp.RawValue, bool, error) {
 	t.Helper()
-	db := temporal.NewTestDB(t, dbcfg.ChainDB)
+	db := temporaltest.NewTestDB(t, datadir.New(t.TempDir()))
 	tx, err := db.BeginTemporalRo(context.Background())
 	require.NoError(t, err)
 	defer tx.Rollback()
-	opts := ReceiptQueryOpts{SilVersion: direct.SIL68, SizeLimit: NoSizeLimit}
+	opts := ReceiptQueryOpts{SilVersion: direct.ETH68, SizeLimit: NoSizeLimit}
 	return AnswerGetReceiptsQuery(context.Background(), chain.TestChainBerlinConfig, f.getter, f.br, tx, f.query, nil, opts)
 }
 
@@ -118,7 +118,7 @@ func newReceiptsQueryFixture(t *testing.T, n int) *receiptsQueryFixture {
 		getter: &queryTestReceiptsGetter{receipts: map[common.Hash]types.Receipts{}, errs: map[common.Hash]error{}},
 	}
 	parent := common.Hash{}
-	for i := 0; i < n; i++ {
+	for i := range n {
 		header := &types.Header{
 			ParentHash:  parent,
 			ReceiptHash: common.Hash{0xde, 0xad},

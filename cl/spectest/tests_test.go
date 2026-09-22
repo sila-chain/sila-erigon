@@ -28,7 +28,7 @@ import (
 	"github.com/sila-chain/sila-erigon/common/dbg"
 )
 
-var sila-mainnetDir = filepath.Join("..", "..", "test-fixtures-cache", "cl_sila-mainnet", "tests")
+var mainnetDir = filepath.Join("..", "..", "test-fixtures-cache", "cl_sila-mainnet", "tests")
 
 func Test(t *testing.T) {
 	// Skip when run as part of the broader test-all sweep; the dedicated
@@ -38,7 +38,9 @@ func Test(t *testing.T) {
 	if dbg.EnvBool("ERIGON_SKIP_CL_SPECTEST", false) {
 		t.Skip("ERIGON_SKIP_CL_SPECTEST=true; consensus spec tests are covered by test-integration-caplin")
 	}
-	caplinConfig := clparams.CaplinConfig{}
-	clparams.InitGlobalStaticConfig(&clparams.SilaMainnetBeaconConfig, &caplinConfig)
-	spectest.RunCases(t, consensus_tests.TestFormats, transition.ValidatingMachine, os.DirFS(sila-mainnetDir))
+	if clparams.GetBeaconConfig() == nil {
+		caplinConfig := clparams.CaplinConfig{}
+		clparams.InitGlobalStaticConfig(&clparams.SilaMainnetBeaconConfig, &caplinConfig)
+	}
+	spectest.RunCases(t, consensus_tests.TestFormats, transition.ValidatingMachine, os.DirFS(mainnetDir))
 }

@@ -23,7 +23,7 @@ import (
 	"sync"
 	"time"
 
-	gosilkzg "github.com/crate-crypto/go-sil-kzg"
+	goethkzg "github.com/crate-crypto/go-eth-kzg"
 	"github.com/libp2p/go-libp2p/core/peer"
 
 	"github.com/sila-chain/sila-erigon/cl/gossip"
@@ -166,7 +166,7 @@ func (b *blobSidecarService) verifyAndStoreBlobSidecar(msg *cltypes.BlobSidecar)
 	}
 
 	start := time.Now()
-	if err := kzgCtx.VerifyBlobKZGProof((*gosilkzg.Blob)(&msg.Blob), gosilkzg.KZGCommitment(msg.KzgCommitment), gosilkzg.KZGProof(msg.KzgProof)); err != nil {
+	if err := kzgCtx.VerifyBlobKZGProof((*goethkzg.Blob)(&msg.Blob), goethkzg.KZGCommitment(msg.KzgCommitment), goethkzg.KZGProof(msg.KzgProof)); err != nil {
 		return fmt.Errorf("blob KZG proof verification failed: %v", err)
 	}
 

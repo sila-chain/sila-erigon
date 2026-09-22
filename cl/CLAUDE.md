@@ -3,7 +3,7 @@
 This directory contains consensus-critical Caplin code. Review all changes
 against the upstream Sila consensus specifications, not only local tests.
 
-Primary spec reference: https://github.com/sila-chain/consensus-specs
+Primary spec reference: https://github.com/ethereum/consensus-specs
 
 ## Per-Directory Spec Maps
 

@@ -36,7 +36,7 @@ import (
 	"github.com/sila-chain/sila-erigon/cl/phase1/core/state/lru"
 	"github.com/sila-chain/sila-erigon/cl/phase1/execution_client"
 	"github.com/sila-chain/sila-erigon/cl/phase1/forkchoice"
-	"github.com/sila-chain/sila-erigon/cl/transition/impl/sil2"
+	"github.com/sila-chain/sila-erigon/cl/transition/impl/eth2"
 	"github.com/sila-chain/sila-erigon/cl/utils/sil_clock"
 	"github.com/sila-chain/sila-erigon/common"
 	"github.com/sila-chain/sila-erigon/common/log/v3"
@@ -63,7 +63,7 @@ type blockService struct {
 	silClock        sil_clock.SilaClock
 	beaconCfg       *clparams.BeaconChainConfig
 
-	// reference: https://github.com/sila-chain/consensus-specs/blob/dev/specs/phase0/p2p-interface.md#beacon_block
+	// reference: https://github.com/ethereum/consensus-specs/blob/dev/specs/phase0/p2p-interface.md#beacon_block
 	seenBlocksCache *lru.Cache[proposerIndexAndSlot, struct{}]
 
 	// blocks that should be scheduled for later execution (e.g missing blobs).
@@ -116,7 +116,7 @@ func (b *blockService) DecodeGossipMessage(_ peer.ID, data []byte, version clpar
 	return obj, nil
 }
 
-// ProcessMessage processes a block message according to https://github.com/sila-chain/consensus-specs/blob/dev/specs/phase0/p2p-interface.md#beacon_block
+// ProcessMessage processes a block message according to https://github.com/ethereum/consensus-specs/blob/dev/specs/phase0/p2p-interface.md#beacon_block
 func (b *blockService) ProcessMessage(ctx context.Context, _ *uint64, msg *cltypes.SignedBeaconBlock) error {
 	log.Trace("Received block via gossip", "slot", msg.Block.Slot)
 	blockEpoch := msg.Block.Slot / b.beaconCfg.SlotsPerEpoch
@@ -149,7 +149,7 @@ func (b *blockService) ProcessMessage(ctx context.Context, _ *uint64, msg *cltyp
 			return fmt.Errorf("%w: block is not from a slot greater than the latest finalized slot: %d > %d", ErrIgnore, blockEpoch, headState.FinalizedCheckpoint().Epoch)
 		}
 
-		if ok, err := sil2.VerifyBlockSignature(headState, msg); err != nil {
+		if ok, err := eth2.VerifyBlockSignature(headState, msg); err != nil {
 			return err
 		} else if !ok {
 			return ErrInvalidSignature
@@ -224,7 +224,7 @@ func (b *blockService) ProcessMessage(ctx context.Context, _ *uint64, msg *cltyp
 	b.publishBlockGossipEvent(msg)
 	// the rest of the validation is done in the forkchoice store
 	if err := b.processAndStoreBlock(ctx, msg); err != nil {
-		if errors.Is(err, forkchoice.ErrSIP4844DataNotAvailable) || errors.Is(err, forkchoice.ErrSIP7594ColumnDataNotAvailable) || errors.Is(err, forkchoice.ErrParentEnvelopePending) {
+		if errors.Is(err, forkchoice.ErrEIP4844DataNotAvailable) || errors.Is(err, forkchoice.ErrEIP7594ColumnDataNotAvailable) || errors.Is(err, forkchoice.ErrParentEnvelopePending) {
 			b.scheduleBlockForLaterProcessing(msg)
 			return nil
 		}

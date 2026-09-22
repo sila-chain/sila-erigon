@@ -33,7 +33,7 @@ import (
 	"github.com/sila-chain/sila-erigon/execution/types"
 	"github.com/sila-chain/sila-erigon/execution/types/accounts"
 	"github.com/sila-chain/sila-erigon/execution/vm"
-	"github.com/sila-chain/sila-erigon/execution/vm/savmtypes"
+	"github.com/sila-chain/sila-erigon/execution/vm/evmtypes"
 )
 
 func init() {
@@ -62,7 +62,7 @@ type fourByteTracer struct {
 }
 
 // newFourByteTracer returns a native go tracer which collects
-// 4 byte-identifiers of a tx, and implements vm.SAVMLogger.
+// 4 byte-identifiers of a tx, and implements vm.EVMLogger.
 func newFourByteTracer(ctx *tracers.Context, _ json.RawMessage) (*tracers.Tracer, error) {
 	t := &fourByteTracer{
 		ids: make(map[string]int),
@@ -89,7 +89,7 @@ func (t *fourByteTracer) store(id []byte, size int) {
 }
 
 func (t *fourByteTracer) OnTxStart(env *tracing.VMContext, tx types.Transaction, from accounts.Address) {
-	blockContext := savmtypes.BlockContext{
+	blockContext := evmtypes.BlockContext{
 		BlockNumber: env.BlockNumber,
 		Time:        env.Time,
 	}

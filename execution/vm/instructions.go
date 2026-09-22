@@ -20,13 +20,14 @@
 package vm
 
 import (
+	"bytes"
 	"fmt"
 	"math"
 
-	keccak "github.com/erigontech/fastkeccak"
 	"github.com/holiman/uint256"
 
 	"github.com/sila-chain/sila-erigon/common"
+	"github.com/sila-chain/sila-erigon/common/crypto"
 	"github.com/sila-chain/sila-erigon/common/hexutil"
 	"github.com/sila-chain/sila-erigon/common/log/v3"
 	"github.com/sila-chain/sila-erigon/execution/protocol/misc"
@@ -36,7 +37,7 @@ import (
 	"github.com/sila-chain/sila-erigon/execution/types/accounts"
 )
 
-func opAdd(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, error) {
+func opAdd(pc uint64, evm *EVM, scope *CallContext) (uint64, []byte, error) {
 	x, y := scope.Stack.pop(), scope.Stack.peek()
 	y.Add(&x, y)
 	return pc, nil, nil
@@ -47,7 +48,7 @@ func stAdd(_ uint64, scope *CallContext) string {
 	return fmt.Sprintf("%s %d %d", ADD, &x, &y)
 }
 
-func opSub(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, error) {
+func opSub(pc uint64, evm *EVM, scope *CallContext) (uint64, []byte, error) {
 	x, y := scope.Stack.pop(), scope.Stack.peek()
 	y.Sub(&x, y)
 	return pc, nil, nil
@@ -58,7 +59,7 @@ func stSub(_ uint64, scope *CallContext) string {
 	return fmt.Sprintf("%s %d %d", SUB, &x, &y)
 }
 
-func opMul(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, error) {
+func opMul(pc uint64, evm *EVM, scope *CallContext) (uint64, []byte, error) {
 	x, y := scope.Stack.pop(), scope.Stack.peek()
 	y.Mul(&x, y)
 	return pc, nil, nil
@@ -69,7 +70,7 @@ func stMul(_ uint64, scope *CallContext) string {
 	return fmt.Sprintf("%s %d %d", MUL, &x, &y)
 }
 
-func opDiv(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, error) {
+func opDiv(pc uint64, evm *EVM, scope *CallContext) (uint64, []byte, error) {
 	x, y := scope.Stack.pop(), scope.Stack.peek()
 	y.Div(&x, y)
 	return pc, nil, nil
@@ -80,7 +81,7 @@ func stDiv(_ uint64, scope *CallContext) string {
 	return fmt.Sprintf("%s %d %d", DIV, &x, &y)
 }
 
-func opSdiv(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, error) {
+func opSdiv(pc uint64, evm *EVM, scope *CallContext) (uint64, []byte, error) {
 	x, y := scope.Stack.pop(), scope.Stack.peek()
 	y.SDiv(&x, y)
 	return pc, nil, nil
@@ -91,7 +92,7 @@ func stSdiv(_ uint64, scope *CallContext) string {
 	return fmt.Sprintf("%s %d %d", SDIV, &x, &y)
 }
 
-func opMod(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, error) {
+func opMod(pc uint64, evm *EVM, scope *CallContext) (uint64, []byte, error) {
 	x, y := scope.Stack.pop(), scope.Stack.peek()
 	y.Mod(&x, y)
 	return pc, nil, nil
@@ -102,7 +103,7 @@ func stMod(_ uint64, scope *CallContext) string {
 	return fmt.Sprintf("%s %d %d", MOD, &x, &y)
 }
 
-func opSmod(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, error) {
+func opSmod(pc uint64, evm *EVM, scope *CallContext) (uint64, []byte, error) {
 	x, y := scope.Stack.pop(), scope.Stack.peek()
 	y.SMod(&x, y)
 	return pc, nil, nil
@@ -113,7 +114,7 @@ func stSmod(_ uint64, scope *CallContext) string {
 	return fmt.Sprintf("%s %d %d", SMOD, &x, &y)
 }
 
-func opExp(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, error) {
+func opExp(pc uint64, evm *EVM, scope *CallContext) (uint64, []byte, error) {
 	base, exponent := scope.Stack.pop(), scope.Stack.peek()
 	switch {
 	case exponent.IsZero():
@@ -142,13 +143,13 @@ func opExp(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, error) {
 	return pc, nil, nil
 }
 
-func opSignExtend(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, error) {
+func opSignExtend(pc uint64, evm *EVM, scope *CallContext) (uint64, []byte, error) {
 	back, num := scope.Stack.pop(), scope.Stack.peek()
 	num.ExtendSign(num, &back)
 	return pc, nil, nil
 }
 
-func opNot(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, error) {
+func opNot(pc uint64, evm *EVM, scope *CallContext) (uint64, []byte, error) {
 	x := scope.Stack.peek()
 	x.Not(x)
 	return pc, nil, nil
@@ -159,7 +160,7 @@ func stNot(_ uint64, scope *CallContext) string {
 	return fmt.Sprintf("%s %d", NOT.String(), x)
 }
 
-func opLt(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, error) {
+func opLt(pc uint64, evm *EVM, scope *CallContext) (uint64, []byte, error) {
 	x, y := scope.Stack.pop(), scope.Stack.peek()
 	if x.Lt(y) {
 		y.SetOne()
@@ -174,7 +175,7 @@ func stLt(_ uint64, scope *CallContext) string {
 	return fmt.Sprintf("%s %d %d", LT, &x, &y)
 }
 
-func opGt(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, error) {
+func opGt(pc uint64, evm *EVM, scope *CallContext) (uint64, []byte, error) {
 	x, y := scope.Stack.pop(), scope.Stack.peek()
 	if x.Gt(y) {
 		y.SetOne()
@@ -189,7 +190,7 @@ func stGt(_ uint64, scope *CallContext) string {
 	return fmt.Sprintf("%s %d %d", GT, &x, &y)
 }
 
-func opSlt(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, error) {
+func opSlt(pc uint64, evm *EVM, scope *CallContext) (uint64, []byte, error) {
 	x, y := scope.Stack.pop(), scope.Stack.peek()
 	if x.Slt(y) {
 		y.SetOne()
@@ -204,7 +205,7 @@ func stSlt(_ uint64, scope *CallContext) string {
 	return fmt.Sprintf("%s %d %d", SLT, &x, &y)
 }
 
-func opSgt(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, error) {
+func opSgt(pc uint64, evm *EVM, scope *CallContext) (uint64, []byte, error) {
 	x, y := scope.Stack.pop(), scope.Stack.peek()
 	if x.Sgt(y) {
 		y.SetOne()
@@ -219,7 +220,7 @@ func stSgt(_ uint64, scope *CallContext) string {
 	return fmt.Sprintf("%s %d %d", SGT, &x, &y)
 }
 
-func opEq(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, error) {
+func opEq(pc uint64, evm *EVM, scope *CallContext) (uint64, []byte, error) {
 	x, y := scope.Stack.pop(), scope.Stack.peek()
 	if x.Eq(y) {
 		y.SetOne()
@@ -234,7 +235,7 @@ func stEq(_ uint64, scope *CallContext) string {
 	return fmt.Sprintf("%s %d %d", EQ, &x, &y)
 }
 
-func opIszero(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, error) {
+func opIszero(pc uint64, evm *EVM, scope *CallContext) (uint64, []byte, error) {
 	x := scope.Stack.peek()
 	if x.IsZero() {
 		x.SetOne()
@@ -249,7 +250,7 @@ func stIsZero(_ uint64, scope *CallContext) string {
 	return fmt.Sprintf("%s %d", ISZERO, &x)
 }
 
-func opAnd(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, error) {
+func opAnd(pc uint64, evm *EVM, scope *CallContext) (uint64, []byte, error) {
 	x, y := scope.Stack.pop(), scope.Stack.peek()
 	y.And(&x, y)
 	return pc, nil, nil
@@ -260,7 +261,7 @@ func stAnd(_ uint64, scope *CallContext) string {
 	return fmt.Sprintf("%s %d %d", AND, &x, &y)
 }
 
-func opOr(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, error) {
+func opOr(pc uint64, evm *EVM, scope *CallContext) (uint64, []byte, error) {
 	x, y := scope.Stack.pop(), scope.Stack.peek()
 	y.Or(&x, y)
 	return pc, nil, nil
@@ -271,7 +272,7 @@ func stOr(_ uint64, scope *CallContext) string {
 	return fmt.Sprintf("%s %d %d", OR, &x, &y)
 }
 
-func opXor(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, error) {
+func opXor(pc uint64, evm *EVM, scope *CallContext) (uint64, []byte, error) {
 	x, y := scope.Stack.pop(), scope.Stack.peek()
 	y.Xor(&x, y)
 	return pc, nil, nil
@@ -282,13 +283,13 @@ func stXor(_ uint64, scope *CallContext) string {
 	return fmt.Sprintf("%s %d %d", XOR, &x, &y)
 }
 
-func opByte(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, error) {
+func opByte(pc uint64, evm *EVM, scope *CallContext) (uint64, []byte, error) {
 	th, val := scope.Stack.pop(), scope.Stack.peek()
 	val.Byte(&th)
 	return pc, nil, nil
 }
 
-func opAddmod(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, error) {
+func opAddmod(pc uint64, evm *EVM, scope *CallContext) (uint64, []byte, error) {
 	x, y, z := scope.Stack.pop(), scope.Stack.pop(), scope.Stack.peek()
 	z.AddMod(&x, &y, z)
 	return pc, nil, nil
@@ -299,7 +300,7 @@ func stAddmod(_ uint64, scope *CallContext) string {
 	return fmt.Sprintf("%s %d %d %d", ADDMOD, &x, &y, &z)
 }
 
-func opMulmod(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, error) {
+func opMulmod(pc uint64, evm *EVM, scope *CallContext) (uint64, []byte, error) {
 	x, y, z := scope.Stack.pop(), scope.Stack.pop(), scope.Stack.peek()
 	z.MulMod(&x, &y, z)
 	return pc, nil, nil
@@ -313,7 +314,7 @@ func stMulmod(_ uint64, scope *CallContext) string {
 // opSHL implements Shift Left
 // The SHL instruction (shift left) pops 2 values from the stack, first arg1 and then arg2,
 // and pushes on the stack arg2 shifted to the left by arg1 number of bits.
-func opSHL(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, error) {
+func opSHL(pc uint64, evm *EVM, scope *CallContext) (uint64, []byte, error) {
 	// Note, second operand is left in the stack; accumulate result into it, and no need to push it afterwards
 	shift, value := scope.Stack.pop(), scope.Stack.peek()
 	if shift.LtUint64(256) {
@@ -327,7 +328,7 @@ func opSHL(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, error) {
 // opSHR implements Logical Shift Right
 // The SHR instruction (logical shift right) pops 2 values from the stack, first arg1 and then arg2,
 // and pushes on the stack arg2 shifted to the right by arg1 number of bits with zero fill.
-func opSHR(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, error) {
+func opSHR(pc uint64, evm *EVM, scope *CallContext) (uint64, []byte, error) {
 	// Note, second operand is left in the stack; accumulate result into it, and no need to push it afterwards
 	shift, value := scope.Stack.pop(), scope.Stack.peek()
 	if shift.LtUint64(256) {
@@ -341,7 +342,7 @@ func opSHR(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, error) {
 // opSAR implements Arithmetic Shift Right
 // The SAR instruction (arithmetic shift right) pops 2 values from the stack, first arg1 and then arg2,
 // and pushes on the stack arg2 shifted to the right by arg1 number of bits with sign extension.
-func opSAR(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, error) {
+func opSAR(pc uint64, evm *EVM, scope *CallContext) (uint64, []byte, error) {
 	shift, value := scope.Stack.pop(), scope.Stack.peek()
 	if shift.GtUint64(255) {
 		if value.Sign() >= 0 {
@@ -357,37 +358,28 @@ func opSAR(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, error) {
 	return pc, nil, nil
 }
 
-func opKeccak256(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, error) {
+func opKeccak256(pc uint64, evm *EVM, scope *CallContext) (uint64, []byte, error) {
 	offset, size := scope.Stack.pop(), scope.Stack.peek()
 	data := scope.Memory.GetPtr(offset.Uint64(), size.Uint64())
 
-	if savm.hasher == nil {
-		savm.hasher = keccak.NewFastKeccak()
-	} else {
-		savm.hasher.Reset()
-	}
-	savm.hasher.Write(data)
-	if _, err := savm.hasher.Read(savm.hasherBuf[:]); err != nil {
-		panic(err)
-	}
-
-	size.SetBytes(savm.hasherBuf[:])
+	hash := crypto.Keccak256Hash(data)
+	size.SetBytes(hash[:])
 	return pc, nil, nil
 }
 
-func opAddress(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, error) {
+func opAddress(pc uint64, evm *EVM, scope *CallContext) (uint64, []byte, error) {
 	addrVal := scope.Contract.Address().Value()
 	scope.Stack.push(*new(uint256.Int).SetBytes(addrVal[:]))
 	return pc, nil, nil
 }
 
-func opBalance(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, error) {
+func opBalance(pc uint64, evm *EVM, scope *CallContext) (uint64, []byte, error) {
 	address := scope.peekAddress()
 	slot := scope.Stack.peek()
 	// BAL: BALANCE is a real state access per SIP-7928 — mark as non-revertable
 	// so the system address is included when explicitly queried by user txs.
-	savm.IntraBlockState().MarkAddressAccess(address, false)
-	balance, err := savm.IntraBlockState().GetBalance(address)
+	evm.IntraBlockState().MarkAddressAccess(address, false)
+	balance, err := evm.IntraBlockState().GetBalance(address)
 	if err != nil {
 		return pc, nil, fmt.Errorf("%w: %w", ErrIntraBlockStateFailed, err)
 	}
@@ -395,8 +387,8 @@ func opBalance(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, error
 	return pc, nil, nil
 }
 
-func opOrigin(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, error) {
-	if origin := savm.Origin; origin.IsNil() {
+func opOrigin(pc uint64, evm *EVM, scope *CallContext) (uint64, []byte, error) {
+	if origin := evm.Origin; origin.IsNil() {
 		scope.Stack.push(uint256.Int{})
 	} else {
 		originVal := origin.Value()
@@ -404,7 +396,7 @@ func opOrigin(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, error)
 	}
 	return pc, nil, nil
 }
-func opCaller(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, error) {
+func opCaller(pc uint64, evm *EVM, scope *CallContext) (uint64, []byte, error) {
 	if caller := scope.Contract.Caller(); caller.IsNil() {
 		scope.Stack.push(uint256.Int{})
 	} else {
@@ -419,12 +411,12 @@ func stCaller(_ uint64, scope *CallContext) string {
 	return fmt.Sprintf("%s (%d)", CALLER, new(uint256.Int).SetBytes(caller[:]))
 }
 
-func opCallValue(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, error) {
+func opCallValue(pc uint64, evm *EVM, scope *CallContext) (uint64, []byte, error) {
 	scope.Stack.push(scope.Contract.value)
 	return pc, nil, nil
 }
 
-func opCallDataLoad(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, error) {
+func opCallDataLoad(pc uint64, evm *EVM, scope *CallContext) (uint64, []byte, error) {
 	x := scope.Stack.peek()
 	if offset, overflow := x.Uint64WithOverflow(); !overflow {
 		data := getData(scope.input, offset, 32)
@@ -445,7 +437,7 @@ func stCallDataLoad(_ uint64, scope *CallContext) string {
 	return fmt.Sprintf("%s %d (%x)", CALLDATALOAD, &x, data)
 }
 
-func opCallDataSize(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, error) {
+func opCallDataSize(pc uint64, evm *EVM, scope *CallContext) (uint64, []byte, error) {
 	scope.Stack.push(*new(uint256.Int).SetUint64(uint64(len(scope.input))))
 	return pc, nil, nil
 }
@@ -454,7 +446,7 @@ func stCallDataSize(_ uint64, scope *CallContext) string {
 	return fmt.Sprintf("%s (%d)", CALLDATASIZE, new(uint256.Int).SetUint64(uint64(len(scope.input))))
 }
 
-func opCallDataCopy(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, error) {
+func opCallDataCopy(pc uint64, evm *EVM, scope *CallContext) (uint64, []byte, error) {
 	var (
 		memOffset  = scope.Stack.pop()
 		dataOffset = scope.Stack.pop()
@@ -484,12 +476,12 @@ func stCallDataCopy(_ uint64, scope *CallContext) string {
 	return fmt.Sprintf("%s %d %d %d (%x)", CALLDATACOPY, memOffset.Uint64(), dataOffset64, length.Uint64(), getData(scope.input, dataOffset64, length.Uint64()))
 }
 
-func opReturnDataSize(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, error) {
-	scope.Stack.push(*new(uint256.Int).SetUint64(uint64(len(savm.returnData))))
+func opReturnDataSize(pc uint64, evm *EVM, scope *CallContext) (uint64, []byte, error) {
+	scope.Stack.push(*new(uint256.Int).SetUint64(uint64(len(evm.returnData))))
 	return pc, nil, nil
 }
 
-func opReturnDataCopy(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, error) {
+func opReturnDataCopy(pc uint64, evm *EVM, scope *CallContext) (uint64, []byte, error) {
 	var (
 		memOffset  = scope.Stack.pop()
 		dataOffset = scope.Stack.pop()
@@ -508,10 +500,10 @@ func opReturnDataCopy(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte
 	}
 
 	end64, overflow := end.Uint64WithOverflow()
-	if overflow || uint64(len(savm.returnData)) < end64 {
+	if overflow || uint64(len(evm.returnData)) < end64 {
 		return pc, nil, ErrReturnDataOutOfBounds
 	}
-	scope.Memory.Set(memOffset.Uint64(), length.Uint64(), savm.returnData[offset64:end64])
+	scope.Memory.Set(memOffset.Uint64(), length.Uint64(), evm.returnData[offset64:end64])
 	return pc, nil, nil
 }
 
@@ -542,12 +534,12 @@ func stReturnDataCopy(_ uint64, scope *CallContext) string {
 	return fmt.Sprintf("%s %d %d %d", RETURNDATACOPY, memOffset.Uint64(), offset64, length.Uint64())
 }
 
-func opExtCodeSize(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, error) {
+func opExtCodeSize(pc uint64, evm *EVM, scope *CallContext) (uint64, []byte, error) {
 	addr := scope.peekAddress()
 	slot := scope.Stack.peek()
 	// BAL: EXTCODESIZE is a real state access per SIP-7928.
-	savm.IntraBlockState().MarkAddressAccess(addr, false)
-	codeSize, err := savm.IntraBlockState().GetCodeSize(addr)
+	evm.IntraBlockState().MarkAddressAccess(addr, false)
+	codeSize, err := evm.IntraBlockState().GetCodeSize(addr)
 	if err != nil {
 		return pc, nil, fmt.Errorf("%w: %w", ErrIntraBlockStateFailed, err)
 	}
@@ -555,14 +547,14 @@ func opExtCodeSize(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, e
 	return pc, nil, nil
 }
 
-func opCodeSize(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, error) {
+func opCodeSize(pc uint64, evm *EVM, scope *CallContext) (uint64, []byte, error) {
 	l := new(uint256.Int)
 	l.SetUint64(uint64(len(scope.Contract.Code)))
 	scope.Stack.push(*l)
 	return pc, nil, nil
 }
 
-func opCodeCopy(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, error) {
+func opCodeCopy(pc uint64, evm *EVM, scope *CallContext) (uint64, []byte, error) {
 	var (
 		memOffset  = scope.Stack.pop()
 		codeOffset = scope.Stack.pop()
@@ -576,7 +568,7 @@ func opCodeCopy(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, erro
 	return pc, nil, nil
 }
 
-func opExtCodeCopy(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, error) {
+func opExtCodeCopy(pc uint64, evm *EVM, scope *CallContext) (uint64, []byte, error) {
 	addr := scope.peekAddress()
 	stack := &scope.Stack
 	stack.pop() // consume addr
@@ -584,10 +576,10 @@ func opExtCodeCopy(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, e
 	codeOffset := stack.pop()
 	length := stack.pop()
 	// BAL: EXTCODECOPY is a real state access per SIP-7928.
-	savm.IntraBlockState().MarkAddressAccess(addr, false)
+	evm.IntraBlockState().MarkAddressAccess(addr, false)
 	len64 := length.Uint64()
 
-	code, err := savm.IntraBlockState().GetCode(addr)
+	code, err := evm.IntraBlockState().GetCode(addr)
 	if err != nil {
 		return pc, nil, fmt.Errorf("%w: %w", ErrIntraBlockStateFailed, err)
 	}
@@ -637,16 +629,16 @@ func opExtCodeCopy(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, e
 //	(7) Caller tries to get the code hash of a delegated account, the result should be
 //
 // equal the result of calling extcodehash on the account directly.
-func opExtCodeHash(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, error) {
+func opExtCodeHash(pc uint64, evm *EVM, scope *CallContext) (uint64, []byte, error) {
 	address := scope.peekAddress()
 	slot := scope.Stack.peek()
 
 	// BAL: EXTCODEHASH is a real state access per SIP-7928 — mark as
 	// non-revertable.  Also ensures non-existent accounts appear in the BAL
 	// when Empty() returns true and GetCodeHash is never called.
-	savm.IntraBlockState().MarkAddressAccess(address, false)
+	evm.IntraBlockState().MarkAddressAccess(address, false)
 
-	empty, err := savm.IntraBlockState().Empty(address)
+	empty, err := evm.IntraBlockState().Empty(address)
 	if err != nil {
 		return pc, nil, err
 	}
@@ -654,7 +646,7 @@ func opExtCodeHash(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, e
 		slot.Clear()
 	} else {
 		var codeHash accounts.CodeHash
-		codeHash, err = savm.IntraBlockState().GetCodeHash(address)
+		codeHash, err = evm.IntraBlockState().GetCodeHash(address)
 		if err != nil {
 			return pc, nil, fmt.Errorf("%w: %w", ErrIntraBlockStateFailed, err)
 		}
@@ -664,13 +656,13 @@ func opExtCodeHash(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, e
 	return pc, nil, nil
 }
 
-func opGasprice(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, error) {
-	scope.Stack.push(savm.GasPrice)
+func opGasprice(pc uint64, evm *EVM, scope *CallContext) (uint64, []byte, error) {
+	scope.Stack.push(evm.GasPrice)
 	return pc, nil, nil
 }
 
 // opBlockhash executes the BLOCKHASH opcode
-func opBlockhash(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, error) {
+func opBlockhash(pc uint64, evm *EVM, scope *CallContext) (uint64, []byte, error) {
 	arg := scope.Stack.peek()
 	arg64, overflow := arg.Uint64WithOverflow()
 	if overflow {
@@ -678,14 +670,14 @@ func opBlockhash(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, err
 		return pc, nil, nil
 	}
 	var upper, lower uint64
-	upper = savm.Context.BlockNumber
+	upper = evm.Context.BlockNumber
 	if upper <= params.BlockHashOldWindow {
 		lower = 0
 	} else {
 		lower = upper - params.BlockHashOldWindow
 	}
 	if arg64 >= lower && arg64 < upper {
-		hash, err := savm.Context.GetHash(arg64)
+		hash, err := evm.Context.GetHash(arg64)
 		if err != nil {
 			arg.Clear()
 			return pc, nil, err
@@ -703,8 +695,8 @@ func stBlockhash(_ uint64, scope *CallContext) string {
 	return fmt.Sprintf("%s %d", BLOCKHASH, &x)
 }
 
-func opCoinbase(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, error) {
-	if coinbase := savm.Context.Coinbase; coinbase.IsNil() {
+func opCoinbase(pc uint64, evm *EVM, scope *CallContext) (uint64, []byte, error) {
+	if coinbase := evm.Context.Coinbase; coinbase.IsNil() {
 		scope.Stack.push(uint256.Int{})
 	} else {
 		coinbaseValue := coinbase.Value()
@@ -713,51 +705,51 @@ func opCoinbase(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, erro
 	return pc, nil, nil
 }
 
-func opTimestamp(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, error) {
-	v := new(uint256.Int).SetUint64(savm.Context.Time)
+func opTimestamp(pc uint64, evm *EVM, scope *CallContext) (uint64, []byte, error) {
+	v := new(uint256.Int).SetUint64(evm.Context.Time)
 	scope.Stack.push(*v)
 	return pc, nil, nil
 }
 
-func opNumber(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, error) {
-	v := new(uint256.Int).SetUint64(savm.Context.BlockNumber)
+func opNumber(pc uint64, evm *EVM, scope *CallContext) (uint64, []byte, error) {
+	v := new(uint256.Int).SetUint64(evm.Context.BlockNumber)
 	scope.Stack.push(*v)
 	return pc, nil, nil
 }
 
-func opSlotNum(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, error) {
-	v := new(uint256.Int).SetUint64(savm.Context.SlotNumber)
+func opSlotNum(pc uint64, evm *EVM, scope *CallContext) (uint64, []byte, error) {
+	v := new(uint256.Int).SetUint64(evm.Context.SlotNumber)
 	scope.Stack.push(*v)
 	return pc, nil, nil
 }
 
-func opDifficulty(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, error) {
+func opDifficulty(pc uint64, evm *EVM, scope *CallContext) (uint64, []byte, error) {
 	var v uint256.Int
-	if savm.Context.PrevRanDao != nil {
+	if evm.Context.PrevRanDao != nil {
 		// SIP-4399: Supplant DIFFICULTY opcode with PREVRANDAO
-		v.SetBytes32(savm.Context.PrevRanDao[:])
+		v.SetBytes32(evm.Context.PrevRanDao[:])
 	} else {
-		v = savm.Context.Difficulty
+		v = evm.Context.Difficulty
 	}
 	scope.Stack.push(v)
 	return pc, nil, nil
 }
 
-func opGasLimit(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, error) {
-	if savm.Context.MaxGasLimit {
+func opGasLimit(pc uint64, evm *EVM, scope *CallContext) (uint64, []byte, error) {
+	if evm.Context.MaxGasLimit {
 		scope.Stack.push(*new(uint256.Int).SetAllOne())
 	} else {
-		scope.Stack.push(*new(uint256.Int).SetUint64(savm.Context.GasLimit))
+		scope.Stack.push(*new(uint256.Int).SetUint64(evm.Context.GasLimit))
 	}
 	return pc, nil, nil
 }
 
-func opPop(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, error) {
+func opPop(pc uint64, evm *EVM, scope *CallContext) (uint64, []byte, error) {
 	scope.Stack.pop()
 	return pc, nil, nil
 }
 
-func opMload(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, error) {
+func opMload(pc uint64, evm *EVM, scope *CallContext) (uint64, []byte, error) {
 	v := scope.Stack.peek()
 	offset := v.Uint64()
 	v.SetBytes(scope.Memory.GetPtr(offset, 32))
@@ -770,7 +762,7 @@ func stMload(_ uint64, scope *CallContext) string {
 	return fmt.Sprintf("%s %d (%d)", MLOAD, offset, (&uint256.Int{}).SetBytes(scope.Memory.GetPtr(offset, 32)))
 }
 
-func opMstore(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, error) {
+func opMstore(pc uint64, evm *EVM, scope *CallContext) (uint64, []byte, error) {
 	mStart, val := scope.Stack.pop(), scope.Stack.pop()
 	scope.Memory.Set32(mStart.Uint64(), &val)
 	return pc, nil, nil
@@ -781,15 +773,15 @@ func stMstore(_ uint64, scope *CallContext) string {
 	return fmt.Sprintf("%s %d %d", MSTORE, mStart.Uint64(), &val)
 }
 
-func opMstore8(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, error) {
+func opMstore8(pc uint64, evm *EVM, scope *CallContext) (uint64, []byte, error) {
 	off, val := scope.Stack.pop(), scope.Stack.pop()
 	scope.Memory.store[off.Uint64()] = byte(val.Uint64())
 	return pc, nil, nil
 }
 
-func opSload(pc uint64, savm *SAVM, scope *CallContext) (_ uint64, _ []byte, err error) {
+func opSload(pc uint64, evm *EVM, scope *CallContext) (_ uint64, _ []byte, err error) {
 	loc := scope.Stack.peek()
-	*loc, err = savm.IntraBlockState().GetState(scope.Contract.Address(), scope.peekStorageKey())
+	*loc, err = evm.IntraBlockState().GetState(scope.Contract.Address(), scope.peekStorageKey())
 	return pc, nil, err
 }
 
@@ -798,14 +790,14 @@ func stSload(_ uint64, scope *CallContext) string {
 	return fmt.Sprintf("%s %x", SLOAD, loc)
 }
 
-func opSstore(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, error) {
-	if savm.readOnly {
+func opSstore(pc uint64, evm *EVM, scope *CallContext) (uint64, []byte, error) {
+	if evm.readOnly {
 		return pc, nil, ErrWriteProtection
 	}
 	key := scope.peekStorageKey()
 	scope.Stack.pop()
 	val := scope.Stack.pop()
-	return pc, nil, savm.IntraBlockState().SetState(scope.Contract.Address(), key, val)
+	return pc, nil, evm.IntraBlockState().SetState(scope.Contract.Address(), key, val)
 }
 
 func stSstore(_ uint64, scope *CallContext) string {
@@ -813,22 +805,22 @@ func stSstore(_ uint64, scope *CallContext) string {
 	return fmt.Sprintf("%s %x %d", SSTORE, loc.Bytes32(), &val)
 }
 
-func opJump(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, error) {
-	if savm.Cancelled() {
+func opJump(pc uint64, evm *EVM, scope *CallContext) (uint64, []byte, error) {
+	if evm.Cancelled() {
 		return pc, nil, errStopToken
 	}
 	pos := scope.Stack.pop()
 	if valid, usedBitmap := scope.Contract.validJumpdest(pos); !valid {
 		if usedBitmap {
-			if savm.config.TraceJumpDest {
+			if evm.config.TraceJumpDest {
 				log.Debug("Code Bitmap used for detecting invalid jump",
-					"tx", fmt.Sprintf("0x%x", savm.TxHash),
-					"block_num", savm.Context.BlockNumber,
+					"tx", fmt.Sprintf("0x%x", evm.TxHash),
+					"block_num", evm.Context.BlockNumber,
 				)
 			} else {
 				// This is "cheaper" version because it does not require calculation of txHash for each transaction
 				log.Debug("Code Bitmap used for detecting invalid jump",
-					"block_num", savm.Context.BlockNumber,
+					"block_num", evm.Context.BlockNumber,
 				)
 			}
 		}
@@ -843,23 +835,23 @@ func stJump(_ uint64, scope *CallContext) string {
 	return fmt.Sprintf("%s %d", JUMP, pos)
 }
 
-func opJumpi(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, error) {
-	if savm.Cancelled() {
+func opJumpi(pc uint64, evm *EVM, scope *CallContext) (uint64, []byte, error) {
+	if evm.Cancelled() {
 		return pc, nil, errStopToken
 	}
 	pos, cond := scope.Stack.pop(), scope.Stack.pop()
 	if !cond.IsZero() {
 		if valid, usedBitmap := scope.Contract.validJumpdest(pos); !valid {
 			if usedBitmap {
-				if savm.config.TraceJumpDest {
+				if evm.config.TraceJumpDest {
 					log.Warn("Code Bitmap used for detecting invalid jump",
-						"tx", fmt.Sprintf("0x%x", savm.TxHash),
-						"block_num", savm.Context.BlockNumber,
+						"tx", fmt.Sprintf("0x%x", evm.TxHash),
+						"block_num", evm.Context.BlockNumber,
 					)
 				} else {
 					// This is "cheaper" version because it does not require calculation of txHash for each transaction
 					log.Warn("Code Bitmap used for detecting invalid jump",
-						"block_num", savm.Context.BlockNumber,
+						"block_num", evm.Context.BlockNumber,
 					)
 				}
 			}
@@ -875,11 +867,11 @@ func stJumpi(_ uint64, scope *CallContext) string {
 	return fmt.Sprintf("%s %v %d", JUMPI, !cond.IsZero(), &pos)
 }
 
-func opJumpdest(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, error) {
+func opJumpdest(pc uint64, evm *EVM, scope *CallContext) (uint64, []byte, error) {
 	return pc, nil, nil
 }
 
-func opPc(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, error) {
+func opPc(pc uint64, evm *EVM, scope *CallContext) (uint64, []byte, error) {
 	scope.Stack.push(*new(uint256.Int).SetUint64(pc))
 	return pc, nil, nil
 }
@@ -888,12 +880,12 @@ func stPc(pc uint64, scope *CallContext) string {
 	return fmt.Sprintf("%s %d", PC, pc)
 }
 
-func opMsize(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, error) {
+func opMsize(pc uint64, evm *EVM, scope *CallContext) (uint64, []byte, error) {
 	scope.Stack.push(*new(uint256.Int).SetUint64(uint64(scope.Memory.Len())))
 	return pc, nil, nil
 }
 
-func opGas(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, error) {
+func opGas(pc uint64, evm *EVM, scope *CallContext) (uint64, []byte, error) {
 	scope.Stack.push(*new(uint256.Int).SetUint64(scope.gas))
 	return pc, nil, nil
 }
@@ -902,94 +894,94 @@ func stGas(pc uint64, scope *CallContext) string {
 	return fmt.Sprintf("%s %d", GAS, scope.gas)
 }
 
-func opSwap1(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, error) {
+func opSwap1(pc uint64, evm *EVM, scope *CallContext) (uint64, []byte, error) {
 	scope.Stack.swap(1)
 	return pc, nil, nil
 }
 
-func opSwap2(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, error) {
+func opSwap2(pc uint64, evm *EVM, scope *CallContext) (uint64, []byte, error) {
 	scope.Stack.swap(2)
 	return pc, nil, nil
 }
 
-func opSwap3(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, error) {
+func opSwap3(pc uint64, evm *EVM, scope *CallContext) (uint64, []byte, error) {
 	scope.Stack.swap(3)
 	return pc, nil, nil
 }
 
-func opSwap4(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, error) {
+func opSwap4(pc uint64, evm *EVM, scope *CallContext) (uint64, []byte, error) {
 	scope.Stack.swap(4)
 	return pc, nil, nil
 }
 
-func opSwap5(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, error) {
+func opSwap5(pc uint64, evm *EVM, scope *CallContext) (uint64, []byte, error) {
 	scope.Stack.swap(5)
 	return pc, nil, nil
 }
 
-func opSwap6(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, error) {
+func opSwap6(pc uint64, evm *EVM, scope *CallContext) (uint64, []byte, error) {
 	scope.Stack.swap(6)
 	return pc, nil, nil
 }
 
-func opSwap7(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, error) {
+func opSwap7(pc uint64, evm *EVM, scope *CallContext) (uint64, []byte, error) {
 	scope.Stack.swap(7)
 	return pc, nil, nil
 }
 
-func opSwap8(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, error) {
+func opSwap8(pc uint64, evm *EVM, scope *CallContext) (uint64, []byte, error) {
 	scope.Stack.swap(8)
 	return pc, nil, nil
 }
 
-func opSwap9(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, error) {
+func opSwap9(pc uint64, evm *EVM, scope *CallContext) (uint64, []byte, error) {
 	scope.Stack.swap(9)
 	return pc, nil, nil
 }
 
-func opSwap10(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, error) {
+func opSwap10(pc uint64, evm *EVM, scope *CallContext) (uint64, []byte, error) {
 	scope.Stack.swap(10)
 	return pc, nil, nil
 }
 
-func opSwap11(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, error) {
+func opSwap11(pc uint64, evm *EVM, scope *CallContext) (uint64, []byte, error) {
 	scope.Stack.swap(11)
 	return pc, nil, nil
 }
 
-func opSwap12(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, error) {
+func opSwap12(pc uint64, evm *EVM, scope *CallContext) (uint64, []byte, error) {
 	scope.Stack.swap(12)
 	return pc, nil, nil
 }
 
-func opSwap13(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, error) {
+func opSwap13(pc uint64, evm *EVM, scope *CallContext) (uint64, []byte, error) {
 	scope.Stack.swap(13)
 	return pc, nil, nil
 }
 
-func opSwap14(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, error) {
+func opSwap14(pc uint64, evm *EVM, scope *CallContext) (uint64, []byte, error) {
 	scope.Stack.swap(14)
 	return pc, nil, nil
 }
 
-func opSwap15(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, error) {
+func opSwap15(pc uint64, evm *EVM, scope *CallContext) (uint64, []byte, error) {
 	scope.Stack.swap(15)
 	return pc, nil, nil
 }
 
-func opSwap16(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, error) {
+func opSwap16(pc uint64, evm *EVM, scope *CallContext) (uint64, []byte, error) {
 	scope.Stack.swap(16)
 	return pc, nil, nil
 }
 
-func opCreate(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, error) {
+func opCreate(pc uint64, evm *EVM, scope *CallContext) (uint64, []byte, error) {
 	var (
 		value  = scope.Stack.pop()
 		offset = scope.Stack.pop()
 		size   = scope.Stack.pop()
 		input  = scope.Memory.GetCopy(offset.Uint64(), size.Uint64())
 	)
-	return execCreate(pc, savm, scope, value, input, nil)
+	return execCreate(pc, evm, scope, value, input, nil)
 }
 
 func stCreate(_ uint64, scope *CallContext) string {
@@ -1004,20 +996,20 @@ func stCreate(_ uint64, scope *CallContext) string {
 	return fmt.Sprintf("%s %d %x %d", CREATE.String(), &value, input, &scope.gas)
 }
 
-func opCreate2(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, error) {
+func opCreate2(pc uint64, evm *EVM, scope *CallContext) (uint64, []byte, error) {
 	var (
 		endowment    = scope.Stack.pop()
 		offset, size = scope.Stack.pop(), scope.Stack.pop()
 		salt         = scope.Stack.pop()
 		input        = scope.Memory.GetCopy(offset.Uint64(), size.Uint64())
 	)
-	return execCreate(pc, savm, scope, endowment, input, &salt)
+	return execCreate(pc, evm, scope, endowment, input, &salt)
 }
 
 // execCreate is the shared implementation for opCreate (salt == nil) and opCreate2 (salt != nil).
-func execCreate(pc uint64, savm *SAVM, scope *CallContext, value uint256.Int, input []byte, salt *uint256.Int) (uint64, []byte, error) {
+func execCreate(pc uint64, evm *EVM, scope *CallContext, value uint256.Int, input []byte, salt *uint256.Int) (uint64, []byte, error) {
 	gas := scope.Gas()
-	if savm.ChainRules().IsTangerineWhistle {
+	if evm.ChainRules().IsTangerineWhistle {
 		gas.Regular -= gas.Regular / 64
 	}
 
@@ -1025,10 +1017,10 @@ func execCreate(pc uint64, savm *SAVM, scope *CallContext, value uint256.Int, in
 	if salt != nil {
 		gasChangeReason = tracing.GasChangeCallContractCreation2
 	}
-	scope.useGas(gas.Regular, savm.Config().Tracer, gasChangeReason)
+	scope.useGas(gas.Regular, evm.Config().Tracer, gasChangeReason)
 	scope.stateGas = 0 // pass reservoir to child via callGas; restoreChildGas returns it
 
-	res, addr, returnGas, childGasUsage, wasBalanceOnly, suberr := savm.Create(scope.Contract.Address(), input, gas, value, salt, false)
+	res, addr, returnGas, childGasUsage, wasBalanceOnly, suberr := evm.Create(scope.Contract.Address(), input, gas, value, salt, false)
 	scope.Contract.selfBalanceCached = false
 
 	// Push item on the stack based on the returned error. If the ruleset is
@@ -1037,7 +1029,7 @@ func execCreate(pc uint64, savm *SAVM, scope *CallContext, value uint256.Int, in
 	// ignore this error and pretend the operation was successful.
 	var result uint256.Int
 	if suberr != nil {
-		if !savm.ChainRules().IsHomestead && suberr == ErrCodeStoreOutOfGas {
+		if !evm.ChainRules().IsHomestead && suberr == ErrCodeStoreOutOfGas {
 			addrVal := addr.Value()
 			result.SetBytes(addrVal[:])
 		}
@@ -1047,9 +1039,9 @@ func execCreate(pc uint64, savm *SAVM, scope *CallContext, value uint256.Int, in
 	}
 	scope.Stack.push(result)
 
-	scope.restoreChildGas(returnGas, savm.config.Tracer)
+	scope.restoreChildGas(returnGas, evm.config.Tracer)
 
-	if savm.chainRules.IsSilaAmsterdam {
+	if evm.chainRules.IsAmsterdam {
 		if suberr != nil {
 			// SIP-8037: child CREATE failed, so no account was created — refill
 			// the NEW_ACCOUNT the parent charged at CREATE entry. The child's
@@ -1070,10 +1062,10 @@ func execCreate(pc uint64, savm *SAVM, scope *CallContext, value uint256.Int, in
 	}
 
 	if suberr == ErrExecutionReverted {
-		savm.returnData = res // set REVERT data to return data buffer
+		evm.returnData = res // set REVERT data to return data buffer
 		return pc, res, nil
 	}
-	savm.returnData = nil // clear dirty return data buffer
+	evm.returnData = nil // clear dirty return data buffer
 	return pc, nil, nil
 }
 
@@ -1089,12 +1081,12 @@ func stCreate2(_ uint64, scope *CallContext) string {
 	return fmt.Sprintf("%s %d %d %x %d", CREATE2.String(), &endowment, &salt, input, &scope.gas)
 }
 
-func opCall(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, error) {
+func opCall(pc uint64, evm *EVM, scope *CallContext) (uint64, []byte, error) {
 	stack := &scope.Stack
-	// Pop gas. The actual gas in savm.callGasTemp.
+	// Pop gas. The actual gas in evm.callGasTemp.
 	// We can use this as a temporary value
 	temp := stack.pop()
-	gas := scope.callGas(savm)
+	gas := scope.callGas(evm)
 	// Pop other call parameters.
 	addr, value, inOffset, inSize, retOffset, retSize := stack.pop(), stack.pop(), stack.pop(), stack.pop(), stack.pop(), stack.pop()
 	toAddr := accounts.InternAddress(addr.Bytes20())
@@ -1102,21 +1094,21 @@ func opCall(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, error) {
 	args := scope.Memory.GetPtr(inOffset.Uint64(), inSize.Uint64())
 
 	if !value.IsZero() {
-		if savm.readOnly {
+		if evm.readOnly {
 			// The gas function already called Empty() on the target for
 			// gas calculation, which recorded versioned reads.  Mark them
 			// as internal so they are kept for conflict detection but
 			// excluded from the block access list — the CALL never
 			// actually executes.
-			savm.intraBlockState.MarkReadsInternal(toAddr)
+			evm.intraBlockState.MarkReadsInternal(toAddr)
 			return pc, nil, ErrWriteProtection
 		}
 		gas.Regular += params.CallStipend
 	}
 
 	scope.stateGas = 0                             // pass reservoir to child via callGas; restoreChildGas returns it
-	newAccountCharged := savm.callNewAccountCharged // Captured before the call: nested CALL gas phases overwrite the flag.
-	ret, returnGas, childGasUsage, err := savm.Call(scope.Contract.Address(), toAddr, args, gas, value, false /* bailout */)
+	newAccountCharged := evm.callNewAccountCharged // Captured before the call: nested CALL gas phases overwrite the flag.
+	ret, returnGas, childGasUsage, err := evm.Call(scope.Contract.Address(), toAddr, args, gas, value, false /* bailout */)
 	if err != nil {
 		temp.Clear()
 	} else {
@@ -1124,12 +1116,12 @@ func opCall(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, error) {
 	}
 	stack.push(temp)
 	if err == nil || err == ErrExecutionReverted {
-		ret = common.Copy(ret)
+		ret = bytes.Clone(ret)
 		scope.Memory.Set(retOffset.Uint64(), retSize.Uint64(), ret)
 	}
 
-	scope.restoreChildGas(returnGas, savm.config.Tracer)
-	if savm.chainRules.IsSilaAmsterdam {
+	scope.restoreChildGas(returnGas, evm.config.Tracer)
+	if evm.chainRules.IsAmsterdam {
 		if err == nil {
 			scope.stateGasSpill += childGasUsage.StateSpill
 		} else if newAccountCharged {
@@ -1139,7 +1131,7 @@ func opCall(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, error) {
 		}
 	}
 	scope.Contract.selfBalanceCached = false
-	savm.returnData = ret
+	evm.returnData = ret
 	return pc, ret, nil
 }
 
@@ -1153,12 +1145,12 @@ func stCall(_ uint64, scope *CallContext) string {
 	return fmt.Sprintf("%s %x %x", CALL.String(), toAddr, args)
 }
 
-func opCallCode(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, error) {
-	// Pop gas. The actual gas is in savm.callGasTemp.
+func opCallCode(pc uint64, evm *EVM, scope *CallContext) (uint64, []byte, error) {
+	// Pop gas. The actual gas is in evm.callGasTemp.
 	stack := &scope.Stack
 	// We use it as a temporary value
 	temp := stack.pop()
-	gas := scope.callGas(savm)
+	gas := scope.callGas(evm)
 	// Pop other call parameters.
 	addr, value, inOffset, inSize, retOffset, retSize := stack.pop(), stack.pop(), stack.pop(), stack.pop(), stack.pop(), stack.pop()
 	toAddr := accounts.InternAddress(addr.Bytes20())
@@ -1171,7 +1163,7 @@ func opCallCode(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, erro
 
 	scope.stateGas = 0 // pass reservoir to child via callGas; restoreChildGas returns it
 
-	ret, returnGas, childGasUsage, err := savm.CallCode(scope.Contract.Address(), toAddr, args, gas, value)
+	ret, returnGas, childGasUsage, err := evm.CallCode(scope.Contract.Address(), toAddr, args, gas, value)
 	if err != nil {
 		temp.Clear()
 	} else {
@@ -1179,16 +1171,16 @@ func opCallCode(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, erro
 	}
 	stack.push(temp)
 	if err == nil || err == ErrExecutionReverted {
-		ret = common.Copy(ret)
+		ret = bytes.Clone(ret)
 		scope.Memory.Set(retOffset.Uint64(), retSize.Uint64(), ret)
 	}
 
-	scope.restoreChildGas(returnGas, savm.config.Tracer)
-	if savm.chainRules.IsSilaAmsterdam && err == nil {
+	scope.restoreChildGas(returnGas, evm.config.Tracer)
+	if evm.chainRules.IsAmsterdam && err == nil {
 		scope.stateGasSpill += childGasUsage.StateSpill
 	}
 	scope.Contract.selfBalanceCached = false
-	savm.returnData = ret
+	evm.returnData = ret
 	return pc, ret, nil
 }
 
@@ -1202,12 +1194,12 @@ func stCallCode(_ uint64, scope *CallContext) string {
 	return fmt.Sprintf("%s %x %x", CALLCODE.String(), toAddr, args)
 }
 
-func opDelegateCall(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, error) {
+func opDelegateCall(pc uint64, evm *EVM, scope *CallContext) (uint64, []byte, error) {
 	stack := &scope.Stack
-	// Pop gas. The actual gas is in savm.callGasTemp.
+	// Pop gas. The actual gas is in evm.callGasTemp.
 	// We use it as a temporary value
 	temp := stack.pop()
-	gas := scope.callGas(savm)
+	gas := scope.callGas(evm)
 	// Pop other call parameters.
 	addr, inOffset, inSize, retOffset, retSize := stack.pop(), stack.pop(), stack.pop(), stack.pop(), stack.pop()
 	toAddr := accounts.InternAddress(addr.Bytes20())
@@ -1216,7 +1208,7 @@ func opDelegateCall(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, 
 
 	scope.stateGas = 0 // pass reservoir to child via callGas; restoreChildGas returns it
 
-	ret, returnGas, childGasUsage, err := savm.DelegateCall(scope.Contract.addr, scope.Contract.caller, toAddr, args, scope.Contract.value, gas)
+	ret, returnGas, childGasUsage, err := evm.DelegateCall(scope.Contract.addr, scope.Contract.caller, toAddr, args, scope.Contract.value, gas)
 	if err != nil {
 		temp.Clear()
 	} else {
@@ -1224,16 +1216,16 @@ func opDelegateCall(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, 
 	}
 	stack.push(temp)
 	if err == nil || err == ErrExecutionReverted {
-		ret = common.Copy(ret)
+		ret = bytes.Clone(ret)
 		scope.Memory.Set(retOffset.Uint64(), retSize.Uint64(), ret)
 	}
 
-	scope.restoreChildGas(returnGas, savm.config.Tracer)
-	if savm.chainRules.IsSilaAmsterdam && err == nil {
+	scope.restoreChildGas(returnGas, evm.config.Tracer)
+	if evm.chainRules.IsAmsterdam && err == nil {
 		scope.stateGasSpill += childGasUsage.StateSpill
 	}
 	scope.Contract.selfBalanceCached = false
-	savm.returnData = ret
+	evm.returnData = ret
 	return pc, ret, nil
 }
 
@@ -1247,12 +1239,12 @@ func stDelegateCall(_ uint64, scope *CallContext) string {
 	return fmt.Sprintf("%s %x %x", DELEGATECALL.String(), toAddr, args)
 }
 
-func opStaticCall(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, error) {
-	// Pop gas. The actual gas is in savm.callGasTemp.
+func opStaticCall(pc uint64, evm *EVM, scope *CallContext) (uint64, []byte, error) {
+	// Pop gas. The actual gas is in evm.callGasTemp.
 	stack := &scope.Stack
 	// We use it as a temporary value
 	temp := stack.pop()
-	gas := scope.callGas(savm)
+	gas := scope.callGas(evm)
 	// Pop other call parameters.
 	addr, inOffset, inSize, retOffset, retSize := stack.pop(), stack.pop(), stack.pop(), stack.pop(), stack.pop()
 	toAddr := accounts.InternAddress(addr.Bytes20())
@@ -1261,7 +1253,7 @@ func opStaticCall(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, er
 
 	scope.stateGas = 0 // pass reservoir to child via callGas; restoreChildGas returns it
 
-	ret, returnGas, childGasUsage, err := savm.StaticCall(scope.Contract.Address(), toAddr, args, gas)
+	ret, returnGas, childGasUsage, err := evm.StaticCall(scope.Contract.Address(), toAddr, args, gas)
 	if err != nil {
 		temp.Clear()
 	} else {
@@ -1272,11 +1264,11 @@ func opStaticCall(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, er
 		scope.Memory.Set(retOffset.Uint64(), retSize.Uint64(), ret)
 	}
 
-	scope.restoreChildGas(returnGas, savm.config.Tracer)
-	if savm.chainRules.IsSilaAmsterdam && err == nil {
+	scope.restoreChildGas(returnGas, evm.config.Tracer)
+	if evm.chainRules.IsAmsterdam && err == nil {
 		scope.stateGasSpill += childGasUsage.StateSpill
 	}
-	savm.returnData = ret
+	evm.returnData = ret
 	return pc, ret, nil
 }
 
@@ -1290,60 +1282,64 @@ func stStaticCall(_ uint64, scope *CallContext) string {
 	return fmt.Sprintf("%s %x %x", STATICCALL.String(), toAddr, args)
 }
 
-func opReturn(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, error) {
+func opReturn(pc uint64, evm *EVM, scope *CallContext) (uint64, []byte, error) {
 	offset, size := scope.Stack.pop(), scope.Stack.pop()
 	ret := scope.Memory.GetCopy(offset.Uint64(), size.Uint64())
 	return pc, ret, errStopToken
 }
 
-func opRevert(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, error) {
+func opRevert(pc uint64, evm *EVM, scope *CallContext) (uint64, []byte, error) {
 	offset, size := scope.Stack.pop(), scope.Stack.pop()
 	ret := scope.Memory.GetCopy(offset.Uint64(), size.Uint64())
-	savm.returnData = ret
+	evm.returnData = ret
 	return pc, ret, ErrExecutionReverted
 }
 
-func opUndefined(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, error) {
+func opUndefined(pc uint64, evm *EVM, scope *CallContext) (uint64, []byte, error) {
 	return pc, nil, &ErrInvalidOpCode{opcode: OpCode(scope.Contract.Code[pc])}
 }
 
-func opStop(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, error) {
+func opStop(pc uint64, evm *EVM, scope *CallContext) (uint64, []byte, error) {
 	return pc, nil, errStopToken
 }
 
-func opSelfdestruct(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, error) {
-	if savm.readOnly {
+func opSelfdestruct(pc uint64, evm *EVM, scope *CallContext) (uint64, []byte, error) {
+	if evm.readOnly {
 		return pc, nil, ErrWriteProtection
 	}
 	beneficiaryAddr := scope.peekAddress()
 	scope.Stack.pop()
 	self := scope.Contract.Address()
-	ibs := savm.IntraBlockState()
+	ibs := evm.IntraBlockState()
 	balance, err := ibs.GetBalance(self)
 	if err != nil {
 		return pc, nil, err
 	}
 
-	ibs.AddBalance(beneficiaryAddr, balance, tracing.BalanceIncreaseSelfdestruct)
-	ibs.Selfdestruct(self)
-	tracer := savm.Config().Tracer
+	if err := ibs.AddBalance(beneficiaryAddr, balance, tracing.BalanceIncreaseSelfdestruct); err != nil {
+		return pc, nil, err
+	}
+	if _, err := ibs.Selfdestruct(self, false); err != nil {
+		return pc, nil, err
+	}
+	tracer := evm.Config().Tracer
 	if tracer != nil && tracer.OnEnter != nil {
-		tracer.OnEnter(savm.depth, byte(SELFDESTRUCT), scope.Contract.Address(), beneficiaryAddr, false, []byte{}, 0, balance, nil)
+		tracer.OnEnter(evm.depth, byte(SELFDESTRUCT), scope.Contract.Address(), beneficiaryAddr, false, []byte{}, 0, balance, nil)
 	}
 	if tracer != nil && tracer.OnExit != nil {
-		tracer.OnExit(savm.depth, []byte{}, 0, nil, false)
+		tracer.OnExit(evm.depth, []byte{}, 0, nil, false)
 	}
 	return pc, nil, errStopToken
 }
 
-func opSelfdestruct6780(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, error) {
-	if savm.readOnly {
+func opSelfdestruct6780(pc uint64, evm *EVM, scope *CallContext) (uint64, []byte, error) {
+	if evm.readOnly {
 		return pc, nil, ErrWriteProtection
 	}
 	beneficiaryAddr := scope.peekAddress()
 	scope.Stack.pop()
 	self := scope.Contract.Address()
-	ibs := savm.IntraBlockState()
+	ibs := evm.IntraBlockState()
 	balance, err := ibs.GetBalance(self)
 	if err != nil {
 		return pc, nil, err
@@ -1352,32 +1348,56 @@ func opSelfdestruct6780(pc uint64, savm *SAVM, scope *CallContext) (uint64, []by
 	if err != nil {
 		return pc, nil, err
 	}
-	if newContract { // Contract is new and will actually be deleted.
-		ibs.SubBalance(self, balance, tracing.BalanceDecreaseSelfdestruct)
+	rules := evm.ChainRules()
+	sip8246 := rules.IsAmsterdam
+	if sip8246 {
+		// SIP-8246: SELFDESTRUCT no longer burns. The balance moves to the
+		// beneficiary (a no-op when it is self); a same-tx-created contract is
+		// still cleared at finalization but keeps any residual balance.
 		if self != beneficiaryAddr {
-			ibs.AddBalance(beneficiaryAddr, balance, tracing.BalanceIncreaseSelfdestruct)
+			if err := ibs.SubBalance(self, balance, tracing.BalanceDecreaseSelfdestruct); err != nil {
+				return pc, nil, err
+			}
+			if err := ibs.AddBalance(beneficiaryAddr, balance, tracing.BalanceIncreaseSelfdestruct); err != nil {
+				return pc, nil, err
+			}
 		}
-		_, err = ibs.Selfdestruct(self)
+		if newContract {
+			_, err = ibs.Selfdestruct(self, true)
+			if err != nil {
+				return pc, nil, err
+			}
+		}
+	} else if newContract { // Contract is new and will actually be deleted.
+		if err := ibs.SubBalance(self, balance, tracing.BalanceDecreaseSelfdestruct); err != nil {
+			return pc, nil, err
+		}
+		if self != beneficiaryAddr {
+			if err := ibs.AddBalance(beneficiaryAddr, balance, tracing.BalanceIncreaseSelfdestruct); err != nil {
+				return pc, nil, err
+			}
+		}
+		_, err = ibs.Selfdestruct(self, false)
 		if err != nil {
 			return pc, nil, err
 		}
 	} else if self != beneficiaryAddr { // Contract already exists, only do transfer if beneficiary is not self.
-		ibs.SubBalance(self, balance, tracing.BalanceDecreaseSelfdestruct)
-		ibs.AddBalance(beneficiaryAddr, balance, tracing.BalanceIncreaseSelfdestruct)
-	}
-	if savm.ChainRules().IsSilaAmsterdam && !savm.ChainRules().IsSIPDisabled(7708) && !balance.IsZero() { // SIP-7708
-		if self != beneficiaryAddr {
-			ibs.AddLog(misc.SilTransferLog(self.Value(), beneficiaryAddr.Value(), balance))
-		} else if newContract {
-			ibs.AddLog(misc.SilBurnLog(self.Value(), balance))
+		if err := ibs.SubBalance(self, balance, tracing.BalanceDecreaseSelfdestruct); err != nil {
+			return pc, nil, err
+		}
+		if err := ibs.AddBalance(beneficiaryAddr, balance, tracing.BalanceIncreaseSelfdestruct); err != nil {
+			return pc, nil, err
 		}
 	}
-	tracer := savm.Config().Tracer
+	if rules.IsAmsterdam && !rules.IsEIPDisabled(7708) && !balance.IsZero() && self != beneficiaryAddr { // SIP-7708
+		ibs.AddLog(misc.SilTransferLog(self.Value(), beneficiaryAddr.Value(), balance))
+	}
+	tracer := evm.Config().Tracer
 	if tracer != nil && tracer.OnEnter != nil {
-		tracer.OnEnter(savm.depth, byte(SELFDESTRUCT), scope.Contract.Address(), beneficiaryAddr, false, []byte{}, 0, balance, nil)
+		tracer.OnEnter(evm.depth, byte(SELFDESTRUCT), scope.Contract.Address(), beneficiaryAddr, false, []byte{}, 0, balance, nil)
 	}
 	if tracer != nil && tracer.OnExit != nil {
-		tracer.OnExit(savm.depth, []byte{}, 0, nil, false)
+		tracer.OnExit(evm.depth, []byte{}, 0, nil, false)
 	}
 	return pc, nil, errStopToken
 }
@@ -1399,10 +1419,10 @@ func decodePair(x byte) (int, int) {
 	return r + 1, 29 - q
 }
 
-func opDupN(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, error) {
+func opDupN(pc uint64, evm *EVM, scope *CallContext) (uint64, []byte, error) {
 	code := scope.Contract.Code
 	pc++
-	x := byte(0) // see https://github.com/sila-chain/SIPs/pull/11085
+	x := byte(0) // see https://github.com/ethereum/SIPs/pull/11085
 	if pc < uint64(len(code)) {
 		x = code[pc]
 	}
@@ -1424,10 +1444,10 @@ func opDupN(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, error) {
 	return pc, nil, nil
 }
 
-func opSwapN(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, error) {
+func opSwapN(pc uint64, evm *EVM, scope *CallContext) (uint64, []byte, error) {
 	code := scope.Contract.Code
 	pc++
-	x := byte(0) // see https://github.com/sila-chain/SIPs/pull/11085
+	x := byte(0) // see https://github.com/ethereum/SIPs/pull/11085
 	if pc < uint64(len(code)) {
 		x = code[pc]
 	}
@@ -1449,10 +1469,10 @@ func opSwapN(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, error) 
 	return pc, nil, nil
 }
 
-func opExchange(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, error) {
+func opExchange(pc uint64, evm *EVM, scope *CallContext) (uint64, []byte, error) {
 	code := scope.Contract.Code
 	pc++
-	x := byte(0) // see https://github.com/sila-chain/SIPs/pull/11085
+	x := byte(0) // see https://github.com/ethereum/SIPs/pull/11085
 	if pc < uint64(len(code)) {
 		x = code[pc]
 	}
@@ -1483,26 +1503,26 @@ func opExchange(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, erro
 
 // make log instruction function
 func makeLog(size int) executionFunc {
-	return func(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, error) {
-		if savm.readOnly {
+	return func(pc uint64, evm *EVM, scope *CallContext) (uint64, []byte, error) {
+		if evm.readOnly {
 			return pc, nil, ErrWriteProtection
 		}
 		topics := make([]common.Hash, size)
 		stack := &scope.Stack
 		mStart, mSize := stack.pop(), stack.pop()
-		for i := 0; i < size; i++ {
+		for i := range size {
 			addr := stack.pop()
 			topics[i] = addr.Bytes32()
 		}
 
 		d := scope.Memory.GetCopy(mStart.Uint64(), mSize.Uint64())
-		savm.IntraBlockState().AddLog(&types.Log{
+		evm.IntraBlockState().AddLog(&types.Log{
 			Address: scope.Contract.Address().Value(),
 			Topics:  topics,
 			Data:    d,
 			// This is a non-consensus field, but assigned here because
 			// execution/state doesn't know the current block number.
-			BlockNumber: hexutil.Uint64(savm.Context.BlockNumber),
+			BlockNumber: hexutil.Uint64(evm.Context.BlockNumber),
 		})
 
 		return pc, nil, nil
@@ -1510,7 +1530,7 @@ func makeLog(size int) executionFunc {
 }
 
 // opPush1 is a specialized version of pushN
-func opPush1(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, error) {
+func opPush1(pc uint64, evm *EVM, scope *CallContext) (uint64, []byte, error) {
 	codeLen := uint64(len(scope.Contract.Code))
 	pc++
 	if pc < codeLen {
@@ -1535,7 +1555,7 @@ func stPush1(pc uint64, scope *CallContext) string {
 }
 
 // opPush2 is a specialized version of pushN
-func opPush2(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, error) {
+func opPush2(pc uint64, evm *EVM, scope *CallContext) (uint64, []byte, error) {
 	codeLen := uint64(len(scope.Contract.Code))
 	var integer uint256.Int
 	if pc+2 < codeLen {
@@ -1550,7 +1570,7 @@ func opPush2(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, error) 
 
 // make push instruction function
 func makePush(size uint64, pushByteSize int) executionFunc {
-	return func(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, error) {
+	return func(pc uint64, evm *EVM, scope *CallContext) (uint64, []byte, error) {
 		codeLen := len(scope.Contract.Code)
 
 		startMin := min(int(pc+1), codeLen)
@@ -1584,7 +1604,7 @@ func makePushStringer(size uint64, pushByteSize int) stringer {
 
 // make dup instruction function
 func makeDup(size int) executionFunc {
-	return func(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, error) {
+	return func(pc uint64, evm *EVM, scope *CallContext) (uint64, []byte, error) {
 		scope.Stack.dup(size)
 		return pc, nil, nil
 	}

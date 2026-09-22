@@ -39,7 +39,7 @@ import (
 	"github.com/sila-chain/sila-erigon/execution/types"
 	"github.com/sila-chain/sila-erigon/execution/types/accounts"
 	"github.com/sila-chain/sila-erigon/execution/vm"
-	"github.com/sila-chain/sila-erigon/execution/vm/savmtypes"
+	"github.com/sila-chain/sila-erigon/execution/vm/evmtypes"
 	"github.com/sila-chain/sila-erigon/node/direct"
 	"github.com/sila-chain/sila-erigon/node/gointerfaces"
 	"github.com/sila-chain/sila-erigon/node/gointerfaces/remoteproto"
@@ -59,7 +59,7 @@ import (
 var SilBackendAPIVersion = &typesproto.VersionReply{Major: 3, Minor: 3, Patch: 0}
 
 type SilBackendServer struct {
-	remoteproto.UnimplementedSILBACKENDServer // must be embedded to have forward compatible implementations.
+	remoteproto.UnimplementedETHBACKENDServer // must be embedded to have forward compatible implementations.
 
 	ctx                   context.Context
 	sil                   SilBackend
@@ -76,7 +76,7 @@ type SilBackendServer struct {
 }
 
 type SilBackend interface {
-	Silerbase() (common.Address, error)
+	Etherbase() (common.Address, error)
 	NetVersion() (uint64, error)
 	NetPeerCount() (uint64, error)
 	NodesInfo(limit int) (*remoteproto.NodesInfoReply, error)
@@ -88,7 +88,7 @@ type SilBackend interface {
 	SetHead(ctx context.Context, targetBlock uint64) error
 }
 
-func NewSilBackendServer(ctx context.Context, sil SilBackend, db kv.TemporalRwDB, notifications *shards.Notifications, blockReader dbservices.FullBlockReader,
+func NewEthBackendServer(ctx context.Context, sil SilBackend, db kv.TemporalRwDB, notifications *shards.Notifications, blockReader dbservices.FullBlockReader,
 	bridgeStore bridge.Store, logger log.Logger, latestBlockBuiltStore *builder.LatestBlockBuiltStore, chainConfig *chain.Config,
 ) *SilBackendServer {
 	s := &SilBackendServer{
@@ -231,10 +231,10 @@ func (s *SilBackendServer) PendingBlock(ctx context.Context, _ *emptypb.Empty) (
 	return &remoteproto.PendingBlockReply{BlockRlp: blockRlp}, nil
 }
 
-func (s *SilBackendServer) Silerbase(_ context.Context, _ *remoteproto.SilerbaseRequest) (*remoteproto.SilerbaseReply, error) {
-	out := &remoteproto.SilerbaseReply{Address: gointerfaces.ConvertAddressToH160(common.Address{})}
+func (s *SilBackendServer) Etherbase(_ context.Context, _ *remoteproto.EtherbaseRequest) (*remoteproto.EtherbaseReply, error) {
+	out := &remoteproto.EtherbaseReply{Address: gointerfaces.ConvertAddressToH160(common.Address{})}
 
-	base, err := s.sil.Silerbase()
+	base, err := s.sil.Etherbase()
 	if err != nil {
 		return out, err
 	}
@@ -259,7 +259,7 @@ func (s *SilBackendServer) NetPeerCount(_ context.Context, _ *remoteproto.NetPee
 	return &remoteproto.NetPeerCountReply{Count: id}, nil
 }
 
-func (s *SilBackendServer) Subscribe(r *remoteproto.SubscribeRequest, subscribeServer remoteproto.SILBACKEND_SubscribeServer) (err error) {
+func (s *SilBackendServer) Subscribe(r *remoteproto.SubscribeRequest, subscribeServer remoteproto.ETHBACKEND_SubscribeServer) (err error) {
 	s.logger.Debug("[rpc] new subscription to `newHeaders` events")
 	ch, clean := s.notifications.Events.AddHeaderSubscription()
 	defer clean()
@@ -297,7 +297,7 @@ func (s *SilBackendServer) Subscribe(r *remoteproto.SubscribeRequest, subscribeS
 }
 
 func (s *SilBackendServer) ProtocolVersion(_ context.Context, _ *remoteproto.ProtocolVersionRequest) (*remoteproto.ProtocolVersionReply, error) {
-	return &remoteproto.ProtocolVersionReply{Id: direct.SIL68}, nil
+	return &remoteproto.ProtocolVersionReply{Id: direct.ETH68}, nil
 }
 
 func (s *SilBackendServer) ClientVersion(_ context.Context, _ *remoteproto.ClientVersionRequest) (*remoteproto.ClientVersionReply, error) {
@@ -457,14 +457,14 @@ func (s *SilBackendServer) SetHead(ctx context.Context, req *remoteproto.SetHead
 	return &remoteproto.SetHeadReply{}, nil
 }
 
-func (s *SilBackendServer) SubscribeLogs(server remoteproto.SILBACKEND_SubscribeLogsServer) (err error) {
+func (s *SilBackendServer) SubscribeLogs(server remoteproto.ETHBACKEND_SubscribeLogsServer) (err error) {
 	if s.logsFilter != nil {
 		return s.logsFilter.subscribeLogs(server)
 	}
 	return errors.New("no logs filter available")
 }
 
-func (s *SilBackendServer) SubscribeReceipts(server remoteproto.SILBACKEND_SubscribeReceiptsServer) (err error) {
+func (s *SilBackendServer) SubscribeReceipts(server remoteproto.ETHBACKEND_SubscribeReceiptsServer) (err error) {
 	if s.receiptsFilter != nil {
 		return s.receiptsFilter.subscribeReceipts(server)
 	}
@@ -532,7 +532,7 @@ func (s *SilBackendServer) AAValidation(ctx context.Context, req *remoteproto.AA
 
 	ibs := state.New(state.NewHistoryReaderV3(tx, maxTxNum))
 
-	blockContext := protocol.NewSAVMBlockContext(header, protocol.GetHashFn(header, nil), nil, accounts.ZeroAddress, s.chainConfig)
+	blockContext := protocol.NewEVMBlockContext(header, protocol.GetHashFn(header, nil), nil, accounts.ZeroAddress, s.chainConfig)
 
 	senderCodeSize, err := ibs.GetCodeSize(aaTxn.SenderAddress)
 	if err != nil {
@@ -540,20 +540,20 @@ func (s *SilBackendServer) AAValidation(ctx context.Context, req *remoteproto.AA
 	}
 
 	validationTracer := aa.NewValidationRulesTracer(aaTxn.SenderAddress, senderCodeSize != 0)
-	savm := vm.NewSAVM(blockContext, savmtypes.TxContext{}, ibs, s.chainConfig, vm.Config{Tracer: validationTracer.Hooks(), ReadOnly: true})
+	evm := vm.NewEVM(blockContext, evmtypes.TxContext{}, ibs, s.chainConfig, vm.Config{Tracer: validationTracer.Hooks(), ReadOnly: true})
 	ibs.SetHooks(validationTracer.Hooks())
 
-	vmConfig := savm.Config()
-	rules := savm.ChainRules()
-	hasSIP3860 := vmConfig.HasSip3860(rules)
+	vmConfig := evm.Config()
+	rules := evm.ChainRules()
+	hasEIP3860 := vmConfig.HasEip3860(rules)
 
-	preTxCost, err := aaTxn.PreTransactionGasCost(rules, hasSIP3860)
+	preTxCost, err := aaTxn.PreTransactionGasCost(rules, hasEIP3860)
 	if err != nil {
 		return nil, err
 	}
 
 	totalGasLimit := preTxCost + aaTxn.ValidationGasLimit + aaTxn.PaymasterValidationGasLimit + aaTxn.GasLimit + aaTxn.PostOpGasLimit
-	_, _, err = aa.ValidateAATransaction(aaTxn, ibs, new(protocol.GasPool).AddGas(totalGasLimit), header, savm, s.chainConfig)
+	_, _, err = aa.ValidateAATransaction(aaTxn, ibs, new(protocol.GasPool).AddGas(totalGasLimit), header, evm, s.chainConfig)
 	if err != nil {
 		log.Info("RIP-7560 validation err", "err", err.Error())
 		return &remoteproto.AAValidationReply{Valid: false}, nil

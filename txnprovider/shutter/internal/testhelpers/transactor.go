@@ -29,14 +29,14 @@ import (
 	"github.com/sila-chain/sila-erigon/execution/types"
 	"github.com/sila-chain/sila-erigon/rpc"
 	"github.com/sila-chain/sila-erigon/txnprovider/shutter"
-	shuttsrcontracts "github.com/sila-chain/sila-erigon/txnprovider/shutter/internal/contracts"
-	shuttsrcrypto "github.com/sila-chain/sila-erigon/txnprovider/shutter/internal/crypto"
+	shuttercontracts "github.com/sila-chain/sila-erigon/txnprovider/shutter/internal/contracts"
+	shuttercrypto "github.com/sila-chain/sila-erigon/txnprovider/shutter/internal/crypto"
 )
 
 type EncryptedTransactor struct {
 	base             engineapitester.Transactor
 	encryptorPrivKey *ecdsa.PrivateKey
-	sequencer        *shuttsrcontracts.Sequencer
+	sequencer        *shuttercontracts.Sequencer
 }
 
 func NewEncryptedTransactor(
@@ -45,7 +45,7 @@ func NewEncryptedTransactor(
 	sequencerAddr string,
 	cb bind.ContractBackend,
 ) EncryptedTransactor {
-	sequencer, err := shuttsrcontracts.NewSequencer(common.HexToAddress(sequencerAddr), cb)
+	sequencer, err := shuttercontracts.NewSequencer(common.HexToAddress(sequencerAddr), cb)
 	if err != nil {
 		panic(err)
 	}
@@ -96,19 +96,19 @@ func (et EncryptedTransactor) SubmitEncryptedTransfer(
 	}
 
 	opts.Value = new(big.Int).Mul(block.BaseFee.ToBig(), gasLimit)
-	sigma, err := shuttsrcrypto.RandomSigma(rand.Reader)
+	sigma, err := shuttercrypto.RandomSigma(rand.Reader)
 	if err != nil {
 		return EncryptedSubmission{}, err
 	}
 
-	identityPrefix, err := shuttsrcrypto.RandomSigma(rand.Reader)
+	identityPrefix, err := shuttercrypto.RandomSigma(rand.Reader)
 	if err != nil {
 		return EncryptedSubmission{}, err
 	}
 
 	ip := shutter.IdentityPreimageFromSenderPrefix(identityPrefix, opts.From)
-	epochId := shuttsrcrypto.ComputeEpochID(ip[:])
-	encryptedTxn := shuttsrcrypto.Encrypt(signedTxnBuf.Bytes(), eonPublicKey, epochId, sigma)
+	epochId := shuttercrypto.ComputeEpochID(ip[:])
+	encryptedTxn := shuttercrypto.Encrypt(signedTxnBuf.Bytes(), eonPublicKey, epochId, sigma)
 	eonIndex := uint64(eon.Index)
 	submissionTxn, err := et.sequencer.SubmitEncryptedTransaction(
 		opts,
@@ -136,7 +136,7 @@ func (et EncryptedTransactor) SubmitEncryptedTransfer(
 type EncryptedSubmission struct {
 	OriginalTxn      types.Transaction
 	SubmissionTxn    types.Transaction
-	EncryptedTxn     *shuttsrcrypto.EncryptedMessage
+	EncryptedTxn     *shuttercrypto.EncryptedMessage
 	EonIndex         shutter.EonIndex
 	IdentityPreimage *shutter.IdentityPreimage
 	GasLimit         *big.Int

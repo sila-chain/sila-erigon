@@ -252,7 +252,7 @@ var Schema = SchemaGen{
 	},
 	CodeDomain: DomainCfg{
 		Name: kv.CodeDomain, ValuesTable: kv.TblCodeVals,
-		CompressCfg: DomainCompressCfg, Compression: seg.CompressVals, // compressing Code with keys doesn't show any benefits. Compression of values shows 4x ratio on sil-sila-mainnet and 2.5x ratio on bor-sila-mainnet
+		CompressCfg: DomainCompressCfg, Compression: seg.CompressVals, // compressing Code with keys doesn't show any benefits. Compression of values shows 4x ratio on sil-sila-mainnet and 2.5x ratio on bor-mainnet
 
 		Accessors:   AccessorBTree | AccessorExistence,
 		LargeValues: true,

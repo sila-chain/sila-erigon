@@ -4,7 +4,7 @@ import (
 	"github.com/sila-chain/sila-erigon/cl/cltypes"
 	"github.com/sila-chain/sila-erigon/cl/cltypes/solid"
 	"github.com/sila-chain/sila-erigon/common"
-	"github.com/sila-chain/sila-erigon/execution/engineapi/engine_types"
+	"github.com/sila-chain/sila-erigon/execution/engineapi/silaEngine_types"
 )
 
 type EventStream struct {
@@ -155,5 +155,5 @@ type PayloadAttributesContent struct {
 	ParentBlockNumber uint64                         `json:"parent_block_number,string"`
 	ParentBlockRoot   common.Hash                    `json:"parent_block_root"`
 	ParentBlockHash   common.Hash                    `json:"parent_block_hash"`
-	PayloadAttributes engine_types.PayloadAttributes `json:"payload_attributes"`
+	PayloadAttributes silaEngine_types.PayloadAttributes `json:"payload_attributes"`
 }

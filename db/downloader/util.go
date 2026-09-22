@@ -38,12 +38,11 @@ import (
 	"github.com/anacrolix/torrent/bencode"
 	"github.com/anacrolix/torrent/metainfo"
 
-	"github.com/sila-chain/sila-erigon/common"
 	"github.com/sila-chain/sila-erigon/common/dbg"
 	dir2 "github.com/sila-chain/sila-erigon/common/dir"
 	"github.com/sila-chain/sila-erigon/common/log/v3"
 	"github.com/sila-chain/sila-erigon/db/datadir"
-	"github.com/sila-chain/sila-erigon/db/downloader/downloadsrcfg"
+	"github.com/sila-chain/sila-erigon/db/downloader/downloadercfg"
 	"github.com/sila-chain/sila-erigon/db/kv"
 	"github.com/sila-chain/sila-erigon/db/snapcfg"
 	"github.com/sila-chain/sila-erigon/db/snaptype"
@@ -177,7 +176,7 @@ func BuildTorrentIfNeed(ctx context.Context, fName, root string, torrentFiles *A
 	fPath := filepath.Join(root, fName)
 
 	// TODO: Consider using the auto-piece sizing?
-	info := &metainfo.Info{PieceLength: downloadsrcfg.DefaultPieceSize, Name: fName}
+	info := &metainfo.Info{PieceLength: downloadercfg.DefaultPieceSize, Name: fName}
 	if err := info.BuildFromFilePath(fPath); err != nil {
 		return false, fmt.Errorf("createTorrentFileFromSegment: %w", err)
 	}
@@ -334,7 +333,7 @@ func readPeerID(db kv.RoDB) (peerID []byte, err error) {
 		if err != nil {
 			return fmt.Errorf("get peer id: %w", err)
 		}
-		peerID = common.Copy(peerIDFromDB)
+		peerID = bytes.Clone(peerIDFromDB)
 		return nil
 	}); err != nil {
 		return nil, err

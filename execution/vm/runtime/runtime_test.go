@@ -67,7 +67,7 @@ func TestDefaults(t *testing.T) {
 	}
 }
 
-func TestSAVM(t *testing.T) {
+func TestEVM(t *testing.T) {
 	t.Parallel()
 	defer func() {
 		if r := recover(); r != nil {
@@ -114,6 +114,7 @@ func TestCall(t *testing.T) {
 	tx, domains := testutil.TemporalTxSD(t, db)
 
 	state := state.New(state.NewReaderV3(domains.AsGetter(tx)))
+	defer state.Release(false)
 	address := accounts.InternAddress(common.HexToAddress("0xaa"))
 	state.SetCode(address, []byte{
 		byte(vm.PUSH1), 10,
@@ -162,12 +163,13 @@ func BenchmarkCall(b *testing.B) {
 	tx, sd := testutil.TemporalTxSD(b, db)
 	//cfg.w = state.NewWriter(execctx, nil)
 	cfg.State = state.New(state.NewReaderV3(sd.AsGetter(tx)))
-	//cfg.SAVMConfig.JumpDestCache = vm.NewJumpDestCache(128)
+	defer cfg.State.Release(false)
+	//cfg.EVMConfig.JumpDestCache = vm.NewJumpDestCache(128)
 
 	tmpdir := b.TempDir()
 
 	for b.Loop() {
-		for j := 0; j < 400; j++ {
+		for range 400 {
 			_, _, _ = Execute(code, cpurchase, cfg, tmpdir)
 			_, _, _ = Execute(code, creceived, cfg, tmpdir)
 			_, _, _ = Execute(code, refund, cfg, tmpdir)
@@ -175,7 +177,7 @@ func BenchmarkCall(b *testing.B) {
 	}
 }
 
-func benchmarkSAVM_Create(b *testing.B, code string) {
+func benchmarkEVM_Create(b *testing.B, code string) {
 	db := testutil.TemporalDB(b)
 	tx, domains := testutil.TemporalTxSD(b, db)
 
@@ -187,6 +189,7 @@ func benchmarkSAVM_Create(b *testing.B, code string) {
 		sender   = accounts.InternAddress(common.BytesToAddress([]byte("sender")))
 		receiver = accounts.InternAddress(common.BytesToAddress([]byte("receiver")))
 	)
+	defer statedb.Release(false)
 
 	statedb.CreateAccount(sender, true)
 	statedb.SetCode(receiver, common.FromHex(code), tracing.CodeChangeUnspecified)
@@ -207,7 +210,7 @@ func benchmarkSAVM_Create(b *testing.B, code string) {
 			TangerineWhistleBlock: common.NewUint64(0),
 			SpuriousDragonBlock:   common.NewUint64(0),
 		},
-		SAVMConfig: vm.Config{
+		EVMConfig: vm.Config{
 			//JumpDestCache: vm.NewJumpDestCache(128),
 		},
 	}
@@ -218,24 +221,24 @@ func benchmarkSAVM_Create(b *testing.B, code string) {
 	b.StopTimer()
 }
 
-func BenchmarkSAVM_CREATE_500(bench *testing.B) {
+func BenchmarkEVM_CREATE_500(bench *testing.B) {
 	// initcode size 500K, repeatedly calls CREATE and then modifies the mem contents
-	benchmarkSAVM_Create(bench, "5b6207a120600080f0600152600056")
+	benchmarkEVM_Create(bench, "5b6207a120600080f0600152600056")
 }
-func BenchmarkSAVM_CREATE2_500(bench *testing.B) {
+func BenchmarkEVM_CREATE2_500(bench *testing.B) {
 	// initcode size 500K, repeatedly calls CREATE2 and then modifies the mem contents
-	benchmarkSAVM_Create(bench, "5b586207a120600080f5600152600056")
+	benchmarkEVM_Create(bench, "5b586207a120600080f5600152600056")
 }
-func BenchmarkSAVM_CREATE_1200(bench *testing.B) {
+func BenchmarkEVM_CREATE_1200(bench *testing.B) {
 	// initcode size 1200K, repeatedly calls CREATE and then modifies the mem contents
-	benchmarkSAVM_Create(bench, "5b62124f80600080f0600152600056")
+	benchmarkEVM_Create(bench, "5b62124f80600080f0600152600056")
 }
-func BenchmarkSAVM_CREATE2_1200(bench *testing.B) {
+func BenchmarkEVM_CREATE2_1200(bench *testing.B) {
 	// initcode size 1200K, repeatedly calls CREATE2 and then modifies the mem contents
-	benchmarkSAVM_Create(bench, "5b5862124f80600080f5600152600056")
+	benchmarkEVM_Create(bench, "5b5862124f80600080f5600152600056")
 }
 
-func BenchmarkSAVM_RETURN(b *testing.B) {
+func BenchmarkEVM_RETURN(b *testing.B) {
 	// returns a contract that returns a zero-byte slice of len size
 	returnContract := func(size uint64) []byte {
 		contract := []byte{
@@ -251,6 +254,7 @@ func BenchmarkSAVM_RETURN(b *testing.B) {
 	tx, domains := testutil.TemporalTxSD(b, db)
 
 	statedb := state.New(state.NewReaderV3(domains.AsGetter(tx)))
+	defer statedb.Release(false)
 	contractAddr := accounts.InternAddress(common.BytesToAddress([]byte("contract")))
 
 	for _, n := range []uint64{1_000, 10_000, 100_000, 1_000_000} {
@@ -435,6 +439,7 @@ func benchmarkNonModifyingCode(gas mdgas.MdGas, code []byte, name string, tracer
 	require.NoError(b, err)
 
 	cfg.State = state.New(state.NewReaderV3(domains.AsGetter(tx)))
+	defer cfg.State.Release(false)
 	cfg.GasLimit = gas.Regular
 	//
 	// TODO revise
@@ -445,7 +450,7 @@ func benchmarkNonModifyingCode(gas mdgas.MdGas, code []byte, name string, tracer
 	//	if err != nil {
 	//		b.Fatal(err)
 	//	}
-	//	cfg.SAVMConfig = vm.Config{
+	//	cfg.EVMConfig = vm.Config{
 	//		Tracer: tracer.Hooks,
 	//	}
 	//}
@@ -545,7 +550,7 @@ func BenchmarkSimpleLoop(b *testing.B) {
 
 	//tracer := logger.NewJSONLogger(nil, os.Stdout)
 	//Execute(loopingCode, nil, &Config{
-	//	SAVMConfig: vm.Config{
+	//	EVMConfig: vm.Config{
 	//		Debug:  true,
 	//		Tracer: tracer,
 	//	}})
@@ -563,9 +568,9 @@ func BenchmarkSimpleLoop(b *testing.B) {
 	//benchmarkNonModifyingCode(10000000, loopingCode, "loop-10M", b)
 }
 
-// TestSip2929Cases contains various testcases that are used for
+// TestEip2929Cases contains various testcases that are used for
 // SIP-2929 about gas repricings
-func TestSip2929Cases(t *testing.T) {
+func TestEip2929Cases(t *testing.T) {
 
 	tmpdir := t.TempDir()
 	id := 1
@@ -587,9 +592,9 @@ func TestSip2929Cases(t *testing.T) {
 		_ = ops
 		id++
 		cfg := &Config{
-			SAVMConfig: vm.Config{
+			EVMConfig: vm.Config{
 				Tracer:    logger.NewMarkdownLogger(nil, os.Stdout).Hooks(),
-				ExtraSips: []int{2929},
+				ExtraEips: []int{2929},
 			},
 		}
 		setDefaults(cfg)
@@ -678,14 +683,14 @@ func TestSip2929Cases(t *testing.T) {
 	}
 }
 
-func BenchmarkSAVM_SWAP1(b *testing.B) {
+func BenchmarkEVM_SWAP1(b *testing.B) {
 	// returns a contract that does n swaps (SWAP1)
 	swapContract := func(n uint64) []byte {
 		contract := []byte{
 			byte(vm.PUSH0), // PUSH0
 			byte(vm.PUSH0), // PUSH0
 		}
-		for i := uint64(0); i < n; i++ {
+		for range n {
 			contract = append(contract, byte(vm.SWAP1))
 		}
 		return contract
@@ -694,6 +699,7 @@ func BenchmarkSAVM_SWAP1(b *testing.B) {
 	db := testutil.TemporalDB(b)
 	tx, domains := testutil.TemporalTxSD(b, db)
 	state := state.New(state.NewReaderV3(domains.AsGetter(tx)))
+	defer state.Release(false)
 	contractAddr := accounts.InternAddress(common.BytesToAddress([]byte("contract")))
 
 	b.Run("10k", func(b *testing.B) {
@@ -709,17 +715,18 @@ func BenchmarkSAVM_SWAP1(b *testing.B) {
 	})
 }
 
-// TestCreate2CollisionWithSIP7702Delegation verifies that CREATE2 to an address
+// TestCreate2CollisionWithEIP7702Delegation verifies that CREATE2 to an address
 // with an SIP-7702 delegation designator triggers ErrContractAddressCollision,
 // matching geth's behavior. The delegation designator (0xef0100 ++ address) is
 // non-empty code and must be treated as an occupied account.
-// See https://github.com/sila-chain-bounty/erigon/issues/2
-func TestCreate2CollisionWithSIP7702Delegation(t *testing.T) {
+// See https://github.com/sila-bounty/erigon/issues/2
+func TestCreate2CollisionWithEIP7702Delegation(t *testing.T) {
 	t.Parallel()
 
 	db := testutil.TemporalDB(t)
 	tx, domains := testutil.TemporalTxSD(t, db)
 	statedb := state.New(state.NewReaderV3(domains.AsGetter(tx)))
+	defer statedb.Release(false)
 
 	sender := accounts.InternAddress(common.HexToAddress("0x1234"))
 	statedb.CreateAccount(sender, true)
@@ -731,7 +738,7 @@ func TestCreate2CollisionWithSIP7702Delegation(t *testing.T) {
 	// Compute the CREATE2 target address: keccak256(0xff ++ factory ++ salt ++ keccak256(initcode))[12:]
 	salt := uint256.NewInt(0)
 	factoryAddr := common.HexToAddress("0xfac0")
-	create2Addr := types.CreateAddress2(factoryAddr, salt.Bytes32(), accounts.InternCodeHash(crypto.HashData(initcode)))
+	create2Addr := types.CreateAddress2(factoryAddr, salt.Bytes32(), accounts.InternCodeHash(crypto.Keccak256Hash(initcode)))
 	delegatedAddr := accounts.InternAddress(create2Addr)
 
 	// Set an SIP-7702 delegation on the target address (points to some arbitrary empty account).
@@ -770,14 +777,15 @@ func TestCreate2CollisionWithSIP7702Delegation(t *testing.T) {
 	require.Equal(t, delegationCode, code, "delegation code should be unchanged")
 }
 
-// TestCreateCollisionWithSIP7702Delegation verifies that CREATE (not just CREATE2)
+// TestCreateCollisionWithEIP7702Delegation verifies that CREATE (not just CREATE2)
 // also collides with an SIP-7702 delegated account.
-func TestCreateCollisionWithSIP7702Delegation(t *testing.T) {
+func TestCreateCollisionWithEIP7702Delegation(t *testing.T) {
 	t.Parallel()
 
 	db := testutil.TemporalDB(t)
 	tx, domains := testutil.TemporalTxSD(t, db)
 	statedb := state.New(state.NewReaderV3(domains.AsGetter(tx)))
+	defer statedb.Release(false)
 
 	sender := accounts.InternAddress(common.HexToAddress("0x1234"))
 	statedb.CreateAccount(sender, true)
@@ -797,8 +805,8 @@ func TestCreateCollisionWithSIP7702Delegation(t *testing.T) {
 
 	// Factory nonce will be 1 (set by SpuriousDragon on CreateAccount).
 	// CREATE uses nonce of the calling contract. The factory already exists with nonce=0.
-	// SAVM increments nonce before CREATE, but here the factory's nonce is 0.
-	// Actually in the SAVM, CREATE does: target = CreateAddress(caller, callerNonce), then increments.
+	// EVM increments nonce before CREATE, but here the factory's nonce is 0.
+	// Actually in the EVM, CREATE does: target = CreateAddress(caller, callerNonce), then increments.
 	// Since our factory is pre-deployed with nonce 0, CREATE target = CreateAddress(factoryAddr, 0).
 	createAddr := types.CreateAddress(factoryAddr, 0)
 	delegatedAddr := accounts.InternAddress(createAddr)
@@ -876,7 +884,7 @@ func TestGasTracingNoUnderflowOnStateGas(t *testing.T) {
 	}
 
 	cfg := &Config{
-		SAVMConfig: vm.Config{Tracer: hooks},
+		EVMConfig: vm.Config{Tracer: hooks},
 		GasLimit:  10_000_000,
 	}
 
@@ -910,6 +918,7 @@ func TestSystemCallZeroValueSkipsTransferChecks(t *testing.T) {
 	db := testutil.TemporalDB(t)
 	tx, domains := testutil.TemporalTxSD(t, db)
 	statedb := state.New(state.NewReaderV3(domains.AsGetter(tx)))
+	defer statedb.Release(false)
 
 	systemAddr := params.SystemAddress
 	target := accounts.InternAddress(common.HexToAddress("0xbeef"))
@@ -945,7 +954,7 @@ func TestSystemCallZeroValueSkipsTransferChecks(t *testing.T) {
 	cfg := &Config{
 		State:     statedb,
 		Origin:    systemAddr,
-		SAVMConfig: vm.Config{Tracer: hooks},
+		EVMConfig: vm.Config{Tracer: hooks},
 		GasLimit:  10_000_000,
 	}
 	setDefaults(cfg)
@@ -981,7 +990,7 @@ func TestSystemCallZeroValueSkipsTransferChecks(t *testing.T) {
 	// The call-level BAL must not include SYSTEM_ADDRESS when the syscall only
 	// performs the sender-side touch and no actual account access.
 	var io state.VersionedIO
-	statedb.MergeTxIOInto(&io)
+	statedb.MergeTxIOInto(&io, statedb.VersionedWrites(false))
 	bal := io.AsBlockAccessList()
 	for _, accountChanges := range bal {
 		require.NotEqual(t, systemAddr, accountChanges.Address,

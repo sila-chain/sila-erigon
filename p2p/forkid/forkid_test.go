@@ -163,7 +163,7 @@ func TestCreation(t *testing.T) {
 			},
 		},
 		{
-			polychain.BorSilaMainnet,
+			polychain.BorMainnet,
 			[]testcase{
 				{0, 0, ID{Hash: ChecksumToBytes(0x0e07e722), Activation: 0, Next: 3395000}},
 				{3395000, 0, ID{Hash: ChecksumToBytes(0x27806576), Activation: 3395000, Next: 14750000}},   // First Istanbul block

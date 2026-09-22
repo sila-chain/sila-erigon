@@ -27,7 +27,7 @@ import (
 	chainspec "github.com/sila-chain/sila-erigon/execution/chain/spec"
 )
 
-func TestSilaMainnet(t *testing.T) {
+func TestMainnet(t *testing.T) {
 	state, err := initial_state.GetGenesisState(chainspec.SilaMainnetChainID)
 	require.NoError(t, err)
 	root, err := state.HashSSZ()
@@ -35,7 +35,7 @@ func TestSilaMainnet(t *testing.T) {
 	assert.Equal(t, common.Hash(root), common.HexToHash("7e76880eb67bbdc86250aa578958e9d0675e64e714337855204fb5abaaf82c2b"))
 }
 
-func TestSilaSepolia(t *testing.T) {
+func TestSepolia(t *testing.T) {
 	state, err := initial_state.GetGenesisState(chainspec.SilaSepoliaChainID)
 	require.NoError(t, err)
 	root, err := state.HashSSZ()

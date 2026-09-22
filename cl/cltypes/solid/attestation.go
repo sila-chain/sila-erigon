@@ -33,7 +33,7 @@ import (
 
 const (
 	maxValidatorsPerCommittee  = 2048
-	aggregationBitsSizeSilaDeneb   = maxValidatorsPerCommittee
+	aggregationBitsSizeDeneb   = maxValidatorsPerCommittee
 	aggregationBitsSizeElectra = 64 * maxValidatorsPerCommittee // sila-mainnet MAX_COMMITTEES_PER_SLOT * MAX_VALIDATORS_PER_COMMITTEE
 )
 
@@ -132,7 +132,7 @@ func (a *Attestation) DecodeSSZWithConfig(buf []byte, version int, cfg *clparams
 	if len(buf) < a.EncodingSizeSSZ() {
 		return ssz.ErrLowBufferSize
 	}
-	a.AggregationBits = NewBitList(0, aggregationBitsSizeSilaDeneb)
+	a.AggregationBits = NewBitList(0, aggregationBitsSizeDeneb)
 	a.Data = &AttestationData{}
 	return ssz2.UnmarshalSSZ(buf, version, a.AggregationBits, a.Data, a.Signature[:])
 }
@@ -192,7 +192,7 @@ func (a *Attestation) UnmarshalJSON(data []byte) error {
 
 	// SilaDeneb case
 	var temp tempAttestation
-	temp.AggregationBits = NewBitList(0, aggregationBitsSizeSilaDeneb)
+	temp.AggregationBits = NewBitList(0, aggregationBitsSizeDeneb)
 	if err := json.Unmarshal(data, &temp); err != nil {
 		return err
 	}

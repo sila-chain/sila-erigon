@@ -28,4 +28,4 @@ func ReadVirtualMemStats() (process.MemoryMapsStat, error) { //nolint
 	return process.MemoryMapsStat{}, errors.New("unsupported platform")
 }
 
-func UpdatePromsileusVirtualMemStats(p process.MemoryMapsStat) {}
+func UpdatePrometheusVirtualMemStats(p process.MemoryMapsStat) {}

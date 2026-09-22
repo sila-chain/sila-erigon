@@ -21,48 +21,48 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	SILBACKEND_Silerbase_FullMethodName               = "/remote.SILBACKEND/Silerbase"
-	SILBACKEND_NetVersion_FullMethodName              = "/remote.SILBACKEND/NetVersion"
-	SILBACKEND_NetPeerCount_FullMethodName            = "/remote.SILBACKEND/NetPeerCount"
-	SILBACKEND_Version_FullMethodName                 = "/remote.SILBACKEND/Version"
-	SILBACKEND_Syncing_FullMethodName                 = "/remote.SILBACKEND/Syncing"
-	SILBACKEND_ProtocolVersion_FullMethodName         = "/remote.SILBACKEND/ProtocolVersion"
-	SILBACKEND_ClientVersion_FullMethodName           = "/remote.SILBACKEND/ClientVersion"
-	SILBACKEND_Subscribe_FullMethodName               = "/remote.SILBACKEND/Subscribe"
-	SILBACKEND_SubscribeLogs_FullMethodName           = "/remote.SILBACKEND/SubscribeLogs"
-	SILBACKEND_SubscribeReceipts_FullMethodName       = "/remote.SILBACKEND/SubscribeReceipts"
-	SILBACKEND_Block_FullMethodName                   = "/remote.SILBACKEND/Block"
-	SILBACKEND_CanonicalBodyForStorage_FullMethodName = "/remote.SILBACKEND/CanonicalBodyForStorage"
-	SILBACKEND_CanonicalHash_FullMethodName           = "/remote.SILBACKEND/CanonicalHash"
-	SILBACKEND_HeaderNumber_FullMethodName            = "/remote.SILBACKEND/HeaderNumber"
-	SILBACKEND_TxnLookup_FullMethodName               = "/remote.SILBACKEND/TxnLookup"
-	SILBACKEND_NodeInfo_FullMethodName                = "/remote.SILBACKEND/NodeInfo"
-	SILBACKEND_Peers_FullMethodName                   = "/remote.SILBACKEND/Peers"
-	SILBACKEND_AddPeer_FullMethodName                 = "/remote.SILBACKEND/AddPeer"
-	SILBACKEND_RemovePeer_FullMethodName              = "/remote.SILBACKEND/RemovePeer"
-	SILBACKEND_AddTrustedPeer_FullMethodName          = "/remote.SILBACKEND/AddTrustedPeer"
-	SILBACKEND_RemoveTrustedPeer_FullMethodName       = "/remote.SILBACKEND/RemoveTrustedPeer"
-	SILBACKEND_PendingBlock_FullMethodName            = "/remote.SILBACKEND/PendingBlock"
-	SILBACKEND_BorTxnLookup_FullMethodName            = "/remote.SILBACKEND/BorTxnLookup"
-	SILBACKEND_BorEvents_FullMethodName               = "/remote.SILBACKEND/BorEvents"
-	SILBACKEND_AAValidation_FullMethodName            = "/remote.SILBACKEND/AAValidation"
-	SILBACKEND_BlockForTxNum_FullMethodName           = "/remote.SILBACKEND/BlockForTxNum"
-	SILBACKEND_MinimumBlockAvailable_FullMethodName   = "/remote.SILBACKEND/MinimumBlockAvailable"
-	SILBACKEND_SetHead_FullMethodName                 = "/remote.SILBACKEND/SetHead"
+	ETHBACKEND_Etherbase_FullMethodName               = "/remote.ETHBACKEND/Etherbase"
+	ETHBACKEND_NetVersion_FullMethodName              = "/remote.ETHBACKEND/NetVersion"
+	ETHBACKEND_NetPeerCount_FullMethodName            = "/remote.ETHBACKEND/NetPeerCount"
+	ETHBACKEND_Version_FullMethodName                 = "/remote.ETHBACKEND/Version"
+	ETHBACKEND_Syncing_FullMethodName                 = "/remote.ETHBACKEND/Syncing"
+	ETHBACKEND_ProtocolVersion_FullMethodName         = "/remote.ETHBACKEND/ProtocolVersion"
+	ETHBACKEND_ClientVersion_FullMethodName           = "/remote.ETHBACKEND/ClientVersion"
+	ETHBACKEND_Subscribe_FullMethodName               = "/remote.ETHBACKEND/Subscribe"
+	ETHBACKEND_SubscribeLogs_FullMethodName           = "/remote.ETHBACKEND/SubscribeLogs"
+	ETHBACKEND_SubscribeReceipts_FullMethodName       = "/remote.ETHBACKEND/SubscribeReceipts"
+	ETHBACKEND_Block_FullMethodName                   = "/remote.ETHBACKEND/Block"
+	ETHBACKEND_CanonicalBodyForStorage_FullMethodName = "/remote.ETHBACKEND/CanonicalBodyForStorage"
+	ETHBACKEND_CanonicalHash_FullMethodName           = "/remote.ETHBACKEND/CanonicalHash"
+	ETHBACKEND_HeaderNumber_FullMethodName            = "/remote.ETHBACKEND/HeaderNumber"
+	ETHBACKEND_TxnLookup_FullMethodName               = "/remote.ETHBACKEND/TxnLookup"
+	ETHBACKEND_NodeInfo_FullMethodName                = "/remote.ETHBACKEND/NodeInfo"
+	ETHBACKEND_Peers_FullMethodName                   = "/remote.ETHBACKEND/Peers"
+	ETHBACKEND_AddPeer_FullMethodName                 = "/remote.ETHBACKEND/AddPeer"
+	ETHBACKEND_RemovePeer_FullMethodName              = "/remote.ETHBACKEND/RemovePeer"
+	ETHBACKEND_AddTrustedPeer_FullMethodName          = "/remote.ETHBACKEND/AddTrustedPeer"
+	ETHBACKEND_RemoveTrustedPeer_FullMethodName       = "/remote.ETHBACKEND/RemoveTrustedPeer"
+	ETHBACKEND_PendingBlock_FullMethodName            = "/remote.ETHBACKEND/PendingBlock"
+	ETHBACKEND_BorTxnLookup_FullMethodName            = "/remote.ETHBACKEND/BorTxnLookup"
+	ETHBACKEND_BorEvents_FullMethodName               = "/remote.ETHBACKEND/BorEvents"
+	ETHBACKEND_AAValidation_FullMethodName            = "/remote.ETHBACKEND/AAValidation"
+	ETHBACKEND_BlockForTxNum_FullMethodName           = "/remote.ETHBACKEND/BlockForTxNum"
+	ETHBACKEND_MinimumBlockAvailable_FullMethodName   = "/remote.ETHBACKEND/MinimumBlockAvailable"
+	ETHBACKEND_SetHead_FullMethodName                 = "/remote.ETHBACKEND/SetHead"
 )
 
-// SILBACKENDClient is the client API for SILBACKEND service.
+// ETHBACKENDClient is the client API for ETHBACKEND service.
 //
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
-type SILBACKENDClient interface {
-	Silerbase(ctx context.Context, in *SilerbaseRequest, opts ...grpc.CallOption) (*SilerbaseReply, error)
+type ETHBACKENDClient interface {
+	Etherbase(ctx context.Context, in *EtherbaseRequest, opts ...grpc.CallOption) (*EtherbaseReply, error)
 	NetVersion(ctx context.Context, in *NetVersionRequest, opts ...grpc.CallOption) (*NetVersionReply, error)
 	NetPeerCount(ctx context.Context, in *NetPeerCountRequest, opts ...grpc.CallOption) (*NetPeerCountReply, error)
 	// Version returns the service version number
 	Version(ctx context.Context, in *emptypb.Empty, opts ...grpc.CallOption) (*typesproto.VersionReply, error)
 	// Syncing returns a data object detailing the status of the sync process
 	Syncing(ctx context.Context, in *emptypb.Empty, opts ...grpc.CallOption) (*SyncingReply, error)
-	// ProtocolVersion returns the Sila protocol version number (e.g. 66 for SIL66).
+	// ProtocolVersion returns the Sila protocol version number (e.g. 66 for ETH66).
 	ProtocolVersion(ctx context.Context, in *ProtocolVersionRequest, opts ...grpc.CallOption) (*ProtocolVersionReply, error)
 	// ClientVersion returns the Sila client version string using node name convention (e.g. TurboGeth/v2021.03.2-alpha/Linux).
 	ClientVersion(ctx context.Context, in *ClientVersionRequest, opts ...grpc.CallOption) (*ClientVersionReply, error)
@@ -106,14 +106,14 @@ type eTHBACKENDClient struct {
 	cc grpc.ClientConnInterface
 }
 
-func NewSILBACKENDClient(cc grpc.ClientConnInterface) SILBACKENDClient {
+func NewETHBACKENDClient(cc grpc.ClientConnInterface) ETHBACKENDClient {
 	return &eTHBACKENDClient{cc}
 }
 
-func (c *eTHBACKENDClient) Silerbase(ctx context.Context, in *SilerbaseRequest, opts ...grpc.CallOption) (*SilerbaseReply, error) {
+func (c *eTHBACKENDClient) Etherbase(ctx context.Context, in *EtherbaseRequest, opts ...grpc.CallOption) (*EtherbaseReply, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(SilerbaseReply)
-	err := c.cc.Invoke(ctx, SILBACKEND_Silerbase_FullMethodName, in, out, cOpts...)
+	out := new(EtherbaseReply)
+	err := c.cc.Invoke(ctx, ETHBACKEND_Etherbase_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -123,7 +123,7 @@ func (c *eTHBACKENDClient) Silerbase(ctx context.Context, in *SilerbaseRequest, 
 func (c *eTHBACKENDClient) NetVersion(ctx context.Context, in *NetVersionRequest, opts ...grpc.CallOption) (*NetVersionReply, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(NetVersionReply)
-	err := c.cc.Invoke(ctx, SILBACKEND_NetVersion_FullMethodName, in, out, cOpts...)
+	err := c.cc.Invoke(ctx, ETHBACKEND_NetVersion_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -133,7 +133,7 @@ func (c *eTHBACKENDClient) NetVersion(ctx context.Context, in *NetVersionRequest
 func (c *eTHBACKENDClient) NetPeerCount(ctx context.Context, in *NetPeerCountRequest, opts ...grpc.CallOption) (*NetPeerCountReply, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(NetPeerCountReply)
-	err := c.cc.Invoke(ctx, SILBACKEND_NetPeerCount_FullMethodName, in, out, cOpts...)
+	err := c.cc.Invoke(ctx, ETHBACKEND_NetPeerCount_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -143,7 +143,7 @@ func (c *eTHBACKENDClient) NetPeerCount(ctx context.Context, in *NetPeerCountReq
 func (c *eTHBACKENDClient) Version(ctx context.Context, in *emptypb.Empty, opts ...grpc.CallOption) (*typesproto.VersionReply, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(typesproto.VersionReply)
-	err := c.cc.Invoke(ctx, SILBACKEND_Version_FullMethodName, in, out, cOpts...)
+	err := c.cc.Invoke(ctx, ETHBACKEND_Version_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -153,7 +153,7 @@ func (c *eTHBACKENDClient) Version(ctx context.Context, in *emptypb.Empty, opts 
 func (c *eTHBACKENDClient) Syncing(ctx context.Context, in *emptypb.Empty, opts ...grpc.CallOption) (*SyncingReply, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(SyncingReply)
-	err := c.cc.Invoke(ctx, SILBACKEND_Syncing_FullMethodName, in, out, cOpts...)
+	err := c.cc.Invoke(ctx, ETHBACKEND_Syncing_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -163,7 +163,7 @@ func (c *eTHBACKENDClient) Syncing(ctx context.Context, in *emptypb.Empty, opts 
 func (c *eTHBACKENDClient) ProtocolVersion(ctx context.Context, in *ProtocolVersionRequest, opts ...grpc.CallOption) (*ProtocolVersionReply, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(ProtocolVersionReply)
-	err := c.cc.Invoke(ctx, SILBACKEND_ProtocolVersion_FullMethodName, in, out, cOpts...)
+	err := c.cc.Invoke(ctx, ETHBACKEND_ProtocolVersion_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -173,7 +173,7 @@ func (c *eTHBACKENDClient) ProtocolVersion(ctx context.Context, in *ProtocolVers
 func (c *eTHBACKENDClient) ClientVersion(ctx context.Context, in *ClientVersionRequest, opts ...grpc.CallOption) (*ClientVersionReply, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(ClientVersionReply)
-	err := c.cc.Invoke(ctx, SILBACKEND_ClientVersion_FullMethodName, in, out, cOpts...)
+	err := c.cc.Invoke(ctx, ETHBACKEND_ClientVersion_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -182,7 +182,7 @@ func (c *eTHBACKENDClient) ClientVersion(ctx context.Context, in *ClientVersionR
 
 func (c *eTHBACKENDClient) Subscribe(ctx context.Context, in *SubscribeRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[SubscribeReply], error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	stream, err := c.cc.NewStream(ctx, &SILBACKEND_ServiceDesc.Streams[0], SILBACKEND_Subscribe_FullMethodName, cOpts...)
+	stream, err := c.cc.NewStream(ctx, &ETHBACKEND_ServiceDesc.Streams[0], ETHBACKEND_Subscribe_FullMethodName, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -197,11 +197,11 @@ func (c *eTHBACKENDClient) Subscribe(ctx context.Context, in *SubscribeRequest, 
 }
 
 // This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
-type SILBACKEND_SubscribeClient = grpc.ServerStreamingClient[SubscribeReply]
+type ETHBACKEND_SubscribeClient = grpc.ServerStreamingClient[SubscribeReply]
 
 func (c *eTHBACKENDClient) SubscribeLogs(ctx context.Context, opts ...grpc.CallOption) (grpc.BidiStreamingClient[LogsFilterRequest, SubscribeLogsReply], error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	stream, err := c.cc.NewStream(ctx, &SILBACKEND_ServiceDesc.Streams[1], SILBACKEND_SubscribeLogs_FullMethodName, cOpts...)
+	stream, err := c.cc.NewStream(ctx, &ETHBACKEND_ServiceDesc.Streams[1], ETHBACKEND_SubscribeLogs_FullMethodName, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -210,11 +210,11 @@ func (c *eTHBACKENDClient) SubscribeLogs(ctx context.Context, opts ...grpc.CallO
 }
 
 // This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
-type SILBACKEND_SubscribeLogsClient = grpc.BidiStreamingClient[LogsFilterRequest, SubscribeLogsReply]
+type ETHBACKEND_SubscribeLogsClient = grpc.BidiStreamingClient[LogsFilterRequest, SubscribeLogsReply]
 
 func (c *eTHBACKENDClient) SubscribeReceipts(ctx context.Context, opts ...grpc.CallOption) (grpc.BidiStreamingClient[ReceiptsFilterRequest, SubscribeReceiptsReply], error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	stream, err := c.cc.NewStream(ctx, &SILBACKEND_ServiceDesc.Streams[2], SILBACKEND_SubscribeReceipts_FullMethodName, cOpts...)
+	stream, err := c.cc.NewStream(ctx, &ETHBACKEND_ServiceDesc.Streams[2], ETHBACKEND_SubscribeReceipts_FullMethodName, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -223,12 +223,12 @@ func (c *eTHBACKENDClient) SubscribeReceipts(ctx context.Context, opts ...grpc.C
 }
 
 // This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
-type SILBACKEND_SubscribeReceiptsClient = grpc.BidiStreamingClient[ReceiptsFilterRequest, SubscribeReceiptsReply]
+type ETHBACKEND_SubscribeReceiptsClient = grpc.BidiStreamingClient[ReceiptsFilterRequest, SubscribeReceiptsReply]
 
 func (c *eTHBACKENDClient) Block(ctx context.Context, in *BlockRequest, opts ...grpc.CallOption) (*BlockReply, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(BlockReply)
-	err := c.cc.Invoke(ctx, SILBACKEND_Block_FullMethodName, in, out, cOpts...)
+	err := c.cc.Invoke(ctx, ETHBACKEND_Block_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -238,7 +238,7 @@ func (c *eTHBACKENDClient) Block(ctx context.Context, in *BlockRequest, opts ...
 func (c *eTHBACKENDClient) CanonicalBodyForStorage(ctx context.Context, in *CanonicalBodyForStorageRequest, opts ...grpc.CallOption) (*CanonicalBodyForStorageReply, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(CanonicalBodyForStorageReply)
-	err := c.cc.Invoke(ctx, SILBACKEND_CanonicalBodyForStorage_FullMethodName, in, out, cOpts...)
+	err := c.cc.Invoke(ctx, ETHBACKEND_CanonicalBodyForStorage_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -248,7 +248,7 @@ func (c *eTHBACKENDClient) CanonicalBodyForStorage(ctx context.Context, in *Cano
 func (c *eTHBACKENDClient) CanonicalHash(ctx context.Context, in *CanonicalHashRequest, opts ...grpc.CallOption) (*CanonicalHashReply, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(CanonicalHashReply)
-	err := c.cc.Invoke(ctx, SILBACKEND_CanonicalHash_FullMethodName, in, out, cOpts...)
+	err := c.cc.Invoke(ctx, ETHBACKEND_CanonicalHash_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -258,7 +258,7 @@ func (c *eTHBACKENDClient) CanonicalHash(ctx context.Context, in *CanonicalHashR
 func (c *eTHBACKENDClient) HeaderNumber(ctx context.Context, in *HeaderNumberRequest, opts ...grpc.CallOption) (*HeaderNumberReply, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(HeaderNumberReply)
-	err := c.cc.Invoke(ctx, SILBACKEND_HeaderNumber_FullMethodName, in, out, cOpts...)
+	err := c.cc.Invoke(ctx, ETHBACKEND_HeaderNumber_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -268,7 +268,7 @@ func (c *eTHBACKENDClient) HeaderNumber(ctx context.Context, in *HeaderNumberReq
 func (c *eTHBACKENDClient) TxnLookup(ctx context.Context, in *TxnLookupRequest, opts ...grpc.CallOption) (*TxnLookupReply, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(TxnLookupReply)
-	err := c.cc.Invoke(ctx, SILBACKEND_TxnLookup_FullMethodName, in, out, cOpts...)
+	err := c.cc.Invoke(ctx, ETHBACKEND_TxnLookup_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -278,7 +278,7 @@ func (c *eTHBACKENDClient) TxnLookup(ctx context.Context, in *TxnLookupRequest, 
 func (c *eTHBACKENDClient) NodeInfo(ctx context.Context, in *NodesInfoRequest, opts ...grpc.CallOption) (*NodesInfoReply, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(NodesInfoReply)
-	err := c.cc.Invoke(ctx, SILBACKEND_NodeInfo_FullMethodName, in, out, cOpts...)
+	err := c.cc.Invoke(ctx, ETHBACKEND_NodeInfo_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -288,7 +288,7 @@ func (c *eTHBACKENDClient) NodeInfo(ctx context.Context, in *NodesInfoRequest, o
 func (c *eTHBACKENDClient) Peers(ctx context.Context, in *emptypb.Empty, opts ...grpc.CallOption) (*PeersReply, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(PeersReply)
-	err := c.cc.Invoke(ctx, SILBACKEND_Peers_FullMethodName, in, out, cOpts...)
+	err := c.cc.Invoke(ctx, ETHBACKEND_Peers_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -298,7 +298,7 @@ func (c *eTHBACKENDClient) Peers(ctx context.Context, in *emptypb.Empty, opts ..
 func (c *eTHBACKENDClient) AddPeer(ctx context.Context, in *AddPeerRequest, opts ...grpc.CallOption) (*AddPeerReply, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(AddPeerReply)
-	err := c.cc.Invoke(ctx, SILBACKEND_AddPeer_FullMethodName, in, out, cOpts...)
+	err := c.cc.Invoke(ctx, ETHBACKEND_AddPeer_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -308,7 +308,7 @@ func (c *eTHBACKENDClient) AddPeer(ctx context.Context, in *AddPeerRequest, opts
 func (c *eTHBACKENDClient) RemovePeer(ctx context.Context, in *RemovePeerRequest, opts ...grpc.CallOption) (*RemovePeerReply, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(RemovePeerReply)
-	err := c.cc.Invoke(ctx, SILBACKEND_RemovePeer_FullMethodName, in, out, cOpts...)
+	err := c.cc.Invoke(ctx, ETHBACKEND_RemovePeer_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -318,7 +318,7 @@ func (c *eTHBACKENDClient) RemovePeer(ctx context.Context, in *RemovePeerRequest
 func (c *eTHBACKENDClient) AddTrustedPeer(ctx context.Context, in *AddPeerRequest, opts ...grpc.CallOption) (*AddPeerReply, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(AddPeerReply)
-	err := c.cc.Invoke(ctx, SILBACKEND_AddTrustedPeer_FullMethodName, in, out, cOpts...)
+	err := c.cc.Invoke(ctx, ETHBACKEND_AddTrustedPeer_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -328,7 +328,7 @@ func (c *eTHBACKENDClient) AddTrustedPeer(ctx context.Context, in *AddPeerReques
 func (c *eTHBACKENDClient) RemoveTrustedPeer(ctx context.Context, in *RemovePeerRequest, opts ...grpc.CallOption) (*RemovePeerReply, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(RemovePeerReply)
-	err := c.cc.Invoke(ctx, SILBACKEND_RemoveTrustedPeer_FullMethodName, in, out, cOpts...)
+	err := c.cc.Invoke(ctx, ETHBACKEND_RemoveTrustedPeer_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -338,7 +338,7 @@ func (c *eTHBACKENDClient) RemoveTrustedPeer(ctx context.Context, in *RemovePeer
 func (c *eTHBACKENDClient) PendingBlock(ctx context.Context, in *emptypb.Empty, opts ...grpc.CallOption) (*PendingBlockReply, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(PendingBlockReply)
-	err := c.cc.Invoke(ctx, SILBACKEND_PendingBlock_FullMethodName, in, out, cOpts...)
+	err := c.cc.Invoke(ctx, ETHBACKEND_PendingBlock_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -348,7 +348,7 @@ func (c *eTHBACKENDClient) PendingBlock(ctx context.Context, in *emptypb.Empty, 
 func (c *eTHBACKENDClient) BorTxnLookup(ctx context.Context, in *BorTxnLookupRequest, opts ...grpc.CallOption) (*BorTxnLookupReply, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(BorTxnLookupReply)
-	err := c.cc.Invoke(ctx, SILBACKEND_BorTxnLookup_FullMethodName, in, out, cOpts...)
+	err := c.cc.Invoke(ctx, ETHBACKEND_BorTxnLookup_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -358,7 +358,7 @@ func (c *eTHBACKENDClient) BorTxnLookup(ctx context.Context, in *BorTxnLookupReq
 func (c *eTHBACKENDClient) BorEvents(ctx context.Context, in *BorEventsRequest, opts ...grpc.CallOption) (*BorEventsReply, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(BorEventsReply)
-	err := c.cc.Invoke(ctx, SILBACKEND_BorEvents_FullMethodName, in, out, cOpts...)
+	err := c.cc.Invoke(ctx, ETHBACKEND_BorEvents_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -368,7 +368,7 @@ func (c *eTHBACKENDClient) BorEvents(ctx context.Context, in *BorEventsRequest, 
 func (c *eTHBACKENDClient) AAValidation(ctx context.Context, in *AAValidationRequest, opts ...grpc.CallOption) (*AAValidationReply, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(AAValidationReply)
-	err := c.cc.Invoke(ctx, SILBACKEND_AAValidation_FullMethodName, in, out, cOpts...)
+	err := c.cc.Invoke(ctx, ETHBACKEND_AAValidation_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -378,7 +378,7 @@ func (c *eTHBACKENDClient) AAValidation(ctx context.Context, in *AAValidationReq
 func (c *eTHBACKENDClient) BlockForTxNum(ctx context.Context, in *BlockForTxNumRequest, opts ...grpc.CallOption) (*BlockForTxNumResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(BlockForTxNumResponse)
-	err := c.cc.Invoke(ctx, SILBACKEND_BlockForTxNum_FullMethodName, in, out, cOpts...)
+	err := c.cc.Invoke(ctx, ETHBACKEND_BlockForTxNum_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -388,7 +388,7 @@ func (c *eTHBACKENDClient) BlockForTxNum(ctx context.Context, in *BlockForTxNumR
 func (c *eTHBACKENDClient) MinimumBlockAvailable(ctx context.Context, in *emptypb.Empty, opts ...grpc.CallOption) (*MinimumBlockAvailableReply, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(MinimumBlockAvailableReply)
-	err := c.cc.Invoke(ctx, SILBACKEND_MinimumBlockAvailable_FullMethodName, in, out, cOpts...)
+	err := c.cc.Invoke(ctx, ETHBACKEND_MinimumBlockAvailable_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -398,25 +398,25 @@ func (c *eTHBACKENDClient) MinimumBlockAvailable(ctx context.Context, in *emptyp
 func (c *eTHBACKENDClient) SetHead(ctx context.Context, in *SetHeadRequest, opts ...grpc.CallOption) (*SetHeadReply, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(SetHeadReply)
-	err := c.cc.Invoke(ctx, SILBACKEND_SetHead_FullMethodName, in, out, cOpts...)
+	err := c.cc.Invoke(ctx, ETHBACKEND_SetHead_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
 	return out, nil
 }
 
-// SILBACKENDServer is the server API for SILBACKEND service.
-// All implementations must embed UnimplementedSILBACKENDServer
+// ETHBACKENDServer is the server API for ETHBACKEND service.
+// All implementations must embed UnimplementedETHBACKENDServer
 // for forward compatibility.
-type SILBACKENDServer interface {
-	Silerbase(context.Context, *SilerbaseRequest) (*SilerbaseReply, error)
+type ETHBACKENDServer interface {
+	Etherbase(context.Context, *EtherbaseRequest) (*EtherbaseReply, error)
 	NetVersion(context.Context, *NetVersionRequest) (*NetVersionReply, error)
 	NetPeerCount(context.Context, *NetPeerCountRequest) (*NetPeerCountReply, error)
 	// Version returns the service version number
 	Version(context.Context, *emptypb.Empty) (*typesproto.VersionReply, error)
 	// Syncing returns a data object detailing the status of the sync process
 	Syncing(context.Context, *emptypb.Empty) (*SyncingReply, error)
-	// ProtocolVersion returns the Sila protocol version number (e.g. 66 for SIL66).
+	// ProtocolVersion returns the Sila protocol version number (e.g. 66 for ETH66).
 	ProtocolVersion(context.Context, *ProtocolVersionRequest) (*ProtocolVersionReply, error)
 	// ClientVersion returns the Sila client version string using node name convention (e.g. TurboGeth/v2021.03.2-alpha/Linux).
 	ClientVersion(context.Context, *ClientVersionRequest) (*ClientVersionReply, error)
@@ -454,719 +454,719 @@ type SILBACKENDServer interface {
 	BlockForTxNum(context.Context, *BlockForTxNumRequest) (*BlockForTxNumResponse, error)
 	MinimumBlockAvailable(context.Context, *emptypb.Empty) (*MinimumBlockAvailableReply, error)
 	SetHead(context.Context, *SetHeadRequest) (*SetHeadReply, error)
-	mustEmbedUnimplementedSILBACKENDServer()
+	mustEmbedUnimplementedETHBACKENDServer()
 }
 
-// UnimplementedSILBACKENDServer must be embedded to have
+// UnimplementedETHBACKENDServer must be embedded to have
 // forward compatible implementations.
 //
 // NOTE: this should be embedded by value instead of pointer to avoid a nil
 // pointer dereference when methods are called.
-type UnimplementedSILBACKENDServer struct{}
+type UnimplementedETHBACKENDServer struct{}
 
-func (UnimplementedSILBACKENDServer) Silerbase(context.Context, *SilerbaseRequest) (*SilerbaseReply, error) {
-	return nil, status.Error(codes.Unimplemented, "method Silerbase not implemented")
+func (UnimplementedETHBACKENDServer) Etherbase(context.Context, *EtherbaseRequest) (*EtherbaseReply, error) {
+	return nil, status.Error(codes.Unimplemented, "method Etherbase not implemented")
 }
-func (UnimplementedSILBACKENDServer) NetVersion(context.Context, *NetVersionRequest) (*NetVersionReply, error) {
+func (UnimplementedETHBACKENDServer) NetVersion(context.Context, *NetVersionRequest) (*NetVersionReply, error) {
 	return nil, status.Error(codes.Unimplemented, "method NetVersion not implemented")
 }
-func (UnimplementedSILBACKENDServer) NetPeerCount(context.Context, *NetPeerCountRequest) (*NetPeerCountReply, error) {
+func (UnimplementedETHBACKENDServer) NetPeerCount(context.Context, *NetPeerCountRequest) (*NetPeerCountReply, error) {
 	return nil, status.Error(codes.Unimplemented, "method NetPeerCount not implemented")
 }
-func (UnimplementedSILBACKENDServer) Version(context.Context, *emptypb.Empty) (*typesproto.VersionReply, error) {
+func (UnimplementedETHBACKENDServer) Version(context.Context, *emptypb.Empty) (*typesproto.VersionReply, error) {
 	return nil, status.Error(codes.Unimplemented, "method Version not implemented")
 }
-func (UnimplementedSILBACKENDServer) Syncing(context.Context, *emptypb.Empty) (*SyncingReply, error) {
+func (UnimplementedETHBACKENDServer) Syncing(context.Context, *emptypb.Empty) (*SyncingReply, error) {
 	return nil, status.Error(codes.Unimplemented, "method Syncing not implemented")
 }
-func (UnimplementedSILBACKENDServer) ProtocolVersion(context.Context, *ProtocolVersionRequest) (*ProtocolVersionReply, error) {
+func (UnimplementedETHBACKENDServer) ProtocolVersion(context.Context, *ProtocolVersionRequest) (*ProtocolVersionReply, error) {
 	return nil, status.Error(codes.Unimplemented, "method ProtocolVersion not implemented")
 }
-func (UnimplementedSILBACKENDServer) ClientVersion(context.Context, *ClientVersionRequest) (*ClientVersionReply, error) {
+func (UnimplementedETHBACKENDServer) ClientVersion(context.Context, *ClientVersionRequest) (*ClientVersionReply, error) {
 	return nil, status.Error(codes.Unimplemented, "method ClientVersion not implemented")
 }
-func (UnimplementedSILBACKENDServer) Subscribe(*SubscribeRequest, grpc.ServerStreamingServer[SubscribeReply]) error {
+func (UnimplementedETHBACKENDServer) Subscribe(*SubscribeRequest, grpc.ServerStreamingServer[SubscribeReply]) error {
 	return status.Error(codes.Unimplemented, "method Subscribe not implemented")
 }
-func (UnimplementedSILBACKENDServer) SubscribeLogs(grpc.BidiStreamingServer[LogsFilterRequest, SubscribeLogsReply]) error {
+func (UnimplementedETHBACKENDServer) SubscribeLogs(grpc.BidiStreamingServer[LogsFilterRequest, SubscribeLogsReply]) error {
 	return status.Error(codes.Unimplemented, "method SubscribeLogs not implemented")
 }
-func (UnimplementedSILBACKENDServer) SubscribeReceipts(grpc.BidiStreamingServer[ReceiptsFilterRequest, SubscribeReceiptsReply]) error {
+func (UnimplementedETHBACKENDServer) SubscribeReceipts(grpc.BidiStreamingServer[ReceiptsFilterRequest, SubscribeReceiptsReply]) error {
 	return status.Error(codes.Unimplemented, "method SubscribeReceipts not implemented")
 }
-func (UnimplementedSILBACKENDServer) Block(context.Context, *BlockRequest) (*BlockReply, error) {
+func (UnimplementedETHBACKENDServer) Block(context.Context, *BlockRequest) (*BlockReply, error) {
 	return nil, status.Error(codes.Unimplemented, "method Block not implemented")
 }
-func (UnimplementedSILBACKENDServer) CanonicalBodyForStorage(context.Context, *CanonicalBodyForStorageRequest) (*CanonicalBodyForStorageReply, error) {
+func (UnimplementedETHBACKENDServer) CanonicalBodyForStorage(context.Context, *CanonicalBodyForStorageRequest) (*CanonicalBodyForStorageReply, error) {
 	return nil, status.Error(codes.Unimplemented, "method CanonicalBodyForStorage not implemented")
 }
-func (UnimplementedSILBACKENDServer) CanonicalHash(context.Context, *CanonicalHashRequest) (*CanonicalHashReply, error) {
+func (UnimplementedETHBACKENDServer) CanonicalHash(context.Context, *CanonicalHashRequest) (*CanonicalHashReply, error) {
 	return nil, status.Error(codes.Unimplemented, "method CanonicalHash not implemented")
 }
-func (UnimplementedSILBACKENDServer) HeaderNumber(context.Context, *HeaderNumberRequest) (*HeaderNumberReply, error) {
+func (UnimplementedETHBACKENDServer) HeaderNumber(context.Context, *HeaderNumberRequest) (*HeaderNumberReply, error) {
 	return nil, status.Error(codes.Unimplemented, "method HeaderNumber not implemented")
 }
-func (UnimplementedSILBACKENDServer) TxnLookup(context.Context, *TxnLookupRequest) (*TxnLookupReply, error) {
+func (UnimplementedETHBACKENDServer) TxnLookup(context.Context, *TxnLookupRequest) (*TxnLookupReply, error) {
 	return nil, status.Error(codes.Unimplemented, "method TxnLookup not implemented")
 }
-func (UnimplementedSILBACKENDServer) NodeInfo(context.Context, *NodesInfoRequest) (*NodesInfoReply, error) {
+func (UnimplementedETHBACKENDServer) NodeInfo(context.Context, *NodesInfoRequest) (*NodesInfoReply, error) {
 	return nil, status.Error(codes.Unimplemented, "method NodeInfo not implemented")
 }
-func (UnimplementedSILBACKENDServer) Peers(context.Context, *emptypb.Empty) (*PeersReply, error) {
+func (UnimplementedETHBACKENDServer) Peers(context.Context, *emptypb.Empty) (*PeersReply, error) {
 	return nil, status.Error(codes.Unimplemented, "method Peers not implemented")
 }
-func (UnimplementedSILBACKENDServer) AddPeer(context.Context, *AddPeerRequest) (*AddPeerReply, error) {
+func (UnimplementedETHBACKENDServer) AddPeer(context.Context, *AddPeerRequest) (*AddPeerReply, error) {
 	return nil, status.Error(codes.Unimplemented, "method AddPeer not implemented")
 }
-func (UnimplementedSILBACKENDServer) RemovePeer(context.Context, *RemovePeerRequest) (*RemovePeerReply, error) {
+func (UnimplementedETHBACKENDServer) RemovePeer(context.Context, *RemovePeerRequest) (*RemovePeerReply, error) {
 	return nil, status.Error(codes.Unimplemented, "method RemovePeer not implemented")
 }
-func (UnimplementedSILBACKENDServer) AddTrustedPeer(context.Context, *AddPeerRequest) (*AddPeerReply, error) {
+func (UnimplementedETHBACKENDServer) AddTrustedPeer(context.Context, *AddPeerRequest) (*AddPeerReply, error) {
 	return nil, status.Error(codes.Unimplemented, "method AddTrustedPeer not implemented")
 }
-func (UnimplementedSILBACKENDServer) RemoveTrustedPeer(context.Context, *RemovePeerRequest) (*RemovePeerReply, error) {
+func (UnimplementedETHBACKENDServer) RemoveTrustedPeer(context.Context, *RemovePeerRequest) (*RemovePeerReply, error) {
 	return nil, status.Error(codes.Unimplemented, "method RemoveTrustedPeer not implemented")
 }
-func (UnimplementedSILBACKENDServer) PendingBlock(context.Context, *emptypb.Empty) (*PendingBlockReply, error) {
+func (UnimplementedETHBACKENDServer) PendingBlock(context.Context, *emptypb.Empty) (*PendingBlockReply, error) {
 	return nil, status.Error(codes.Unimplemented, "method PendingBlock not implemented")
 }
-func (UnimplementedSILBACKENDServer) BorTxnLookup(context.Context, *BorTxnLookupRequest) (*BorTxnLookupReply, error) {
+func (UnimplementedETHBACKENDServer) BorTxnLookup(context.Context, *BorTxnLookupRequest) (*BorTxnLookupReply, error) {
 	return nil, status.Error(codes.Unimplemented, "method BorTxnLookup not implemented")
 }
-func (UnimplementedSILBACKENDServer) BorEvents(context.Context, *BorEventsRequest) (*BorEventsReply, error) {
+func (UnimplementedETHBACKENDServer) BorEvents(context.Context, *BorEventsRequest) (*BorEventsReply, error) {
 	return nil, status.Error(codes.Unimplemented, "method BorEvents not implemented")
 }
-func (UnimplementedSILBACKENDServer) AAValidation(context.Context, *AAValidationRequest) (*AAValidationReply, error) {
+func (UnimplementedETHBACKENDServer) AAValidation(context.Context, *AAValidationRequest) (*AAValidationReply, error) {
 	return nil, status.Error(codes.Unimplemented, "method AAValidation not implemented")
 }
-func (UnimplementedSILBACKENDServer) BlockForTxNum(context.Context, *BlockForTxNumRequest) (*BlockForTxNumResponse, error) {
+func (UnimplementedETHBACKENDServer) BlockForTxNum(context.Context, *BlockForTxNumRequest) (*BlockForTxNumResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method BlockForTxNum not implemented")
 }
-func (UnimplementedSILBACKENDServer) MinimumBlockAvailable(context.Context, *emptypb.Empty) (*MinimumBlockAvailableReply, error) {
+func (UnimplementedETHBACKENDServer) MinimumBlockAvailable(context.Context, *emptypb.Empty) (*MinimumBlockAvailableReply, error) {
 	return nil, status.Error(codes.Unimplemented, "method MinimumBlockAvailable not implemented")
 }
-func (UnimplementedSILBACKENDServer) SetHead(context.Context, *SetHeadRequest) (*SetHeadReply, error) {
+func (UnimplementedETHBACKENDServer) SetHead(context.Context, *SetHeadRequest) (*SetHeadReply, error) {
 	return nil, status.Error(codes.Unimplemented, "method SetHead not implemented")
 }
-func (UnimplementedSILBACKENDServer) mustEmbedUnimplementedSILBACKENDServer() {}
-func (UnimplementedSILBACKENDServer) testEmbeddedByValue()                    {}
+func (UnimplementedETHBACKENDServer) mustEmbedUnimplementedETHBACKENDServer() {}
+func (UnimplementedETHBACKENDServer) testEmbeddedByValue()                    {}
 
-// UnsafeSILBACKENDServer may be embedded to opt out of forward compatibility for this service.
-// Use of this interface is not recommended, as added methods to SILBACKENDServer will
+// UnsafeETHBACKENDServer may be embedded to opt out of forward compatibility for this service.
+// Use of this interface is not recommended, as added methods to ETHBACKENDServer will
 // result in compilation errors.
-type UnsafeSILBACKENDServer interface {
-	mustEmbedUnimplementedSILBACKENDServer()
+type UnsafeETHBACKENDServer interface {
+	mustEmbedUnimplementedETHBACKENDServer()
 }
 
-func RegisterSILBACKENDServer(s grpc.ServiceRegistrar, srv SILBACKENDServer) {
-	// If the following call panics, it indicates UnimplementedSILBACKENDServer was
+func RegisterETHBACKENDServer(s grpc.ServiceRegistrar, srv ETHBACKENDServer) {
+	// If the following call panics, it indicates UnimplementedETHBACKENDServer was
 	// embedded by pointer and is nil.  This will cause panics if an
 	// unimplemented method is ever invoked, so we test this at initialization
 	// time to prevent it from happening at runtime later due to I/O.
 	if t, ok := srv.(interface{ testEmbeddedByValue() }); ok {
 		t.testEmbeddedByValue()
 	}
-	s.RegisterService(&SILBACKEND_ServiceDesc, srv)
+	s.RegisterService(&ETHBACKEND_ServiceDesc, srv)
 }
 
-func _SILBACKEND_Silerbase_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(SilerbaseRequest)
+func _ETHBACKEND_Etherbase_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(EtherbaseRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
 	if interceptor == nil {
-		return srv.(SILBACKENDServer).Silerbase(ctx, in)
+		return srv.(ETHBACKENDServer).Etherbase(ctx, in)
 	}
 	info := &grpc.UnaryServerInfo{
 		Server:     srv,
-		FullMethod: SILBACKEND_Silerbase_FullMethodName,
+		FullMethod: ETHBACKEND_Etherbase_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(SILBACKENDServer).Silerbase(ctx, req.(*SilerbaseRequest))
+		return srv.(ETHBACKENDServer).Etherbase(ctx, req.(*EtherbaseRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
 
-func _SILBACKEND_NetVersion_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+func _ETHBACKEND_NetVersion_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(NetVersionRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
 	if interceptor == nil {
-		return srv.(SILBACKENDServer).NetVersion(ctx, in)
+		return srv.(ETHBACKENDServer).NetVersion(ctx, in)
 	}
 	info := &grpc.UnaryServerInfo{
 		Server:     srv,
-		FullMethod: SILBACKEND_NetVersion_FullMethodName,
+		FullMethod: ETHBACKEND_NetVersion_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(SILBACKENDServer).NetVersion(ctx, req.(*NetVersionRequest))
+		return srv.(ETHBACKENDServer).NetVersion(ctx, req.(*NetVersionRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
 
-func _SILBACKEND_NetPeerCount_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+func _ETHBACKEND_NetPeerCount_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(NetPeerCountRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
 	if interceptor == nil {
-		return srv.(SILBACKENDServer).NetPeerCount(ctx, in)
+		return srv.(ETHBACKENDServer).NetPeerCount(ctx, in)
 	}
 	info := &grpc.UnaryServerInfo{
 		Server:     srv,
-		FullMethod: SILBACKEND_NetPeerCount_FullMethodName,
+		FullMethod: ETHBACKEND_NetPeerCount_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(SILBACKENDServer).NetPeerCount(ctx, req.(*NetPeerCountRequest))
+		return srv.(ETHBACKENDServer).NetPeerCount(ctx, req.(*NetPeerCountRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
 
-func _SILBACKEND_Version_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+func _ETHBACKEND_Version_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(emptypb.Empty)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
 	if interceptor == nil {
-		return srv.(SILBACKENDServer).Version(ctx, in)
+		return srv.(ETHBACKENDServer).Version(ctx, in)
 	}
 	info := &grpc.UnaryServerInfo{
 		Server:     srv,
-		FullMethod: SILBACKEND_Version_FullMethodName,
+		FullMethod: ETHBACKEND_Version_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(SILBACKENDServer).Version(ctx, req.(*emptypb.Empty))
+		return srv.(ETHBACKENDServer).Version(ctx, req.(*emptypb.Empty))
 	}
 	return interceptor(ctx, in, info, handler)
 }
 
-func _SILBACKEND_Syncing_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+func _ETHBACKEND_Syncing_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(emptypb.Empty)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
 	if interceptor == nil {
-		return srv.(SILBACKENDServer).Syncing(ctx, in)
+		return srv.(ETHBACKENDServer).Syncing(ctx, in)
 	}
 	info := &grpc.UnaryServerInfo{
 		Server:     srv,
-		FullMethod: SILBACKEND_Syncing_FullMethodName,
+		FullMethod: ETHBACKEND_Syncing_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(SILBACKENDServer).Syncing(ctx, req.(*emptypb.Empty))
+		return srv.(ETHBACKENDServer).Syncing(ctx, req.(*emptypb.Empty))
 	}
 	return interceptor(ctx, in, info, handler)
 }
 
-func _SILBACKEND_ProtocolVersion_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+func _ETHBACKEND_ProtocolVersion_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(ProtocolVersionRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
 	if interceptor == nil {
-		return srv.(SILBACKENDServer).ProtocolVersion(ctx, in)
+		return srv.(ETHBACKENDServer).ProtocolVersion(ctx, in)
 	}
 	info := &grpc.UnaryServerInfo{
 		Server:     srv,
-		FullMethod: SILBACKEND_ProtocolVersion_FullMethodName,
+		FullMethod: ETHBACKEND_ProtocolVersion_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(SILBACKENDServer).ProtocolVersion(ctx, req.(*ProtocolVersionRequest))
+		return srv.(ETHBACKENDServer).ProtocolVersion(ctx, req.(*ProtocolVersionRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
 
-func _SILBACKEND_ClientVersion_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+func _ETHBACKEND_ClientVersion_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(ClientVersionRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
 	if interceptor == nil {
-		return srv.(SILBACKENDServer).ClientVersion(ctx, in)
+		return srv.(ETHBACKENDServer).ClientVersion(ctx, in)
 	}
 	info := &grpc.UnaryServerInfo{
 		Server:     srv,
-		FullMethod: SILBACKEND_ClientVersion_FullMethodName,
+		FullMethod: ETHBACKEND_ClientVersion_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(SILBACKENDServer).ClientVersion(ctx, req.(*ClientVersionRequest))
+		return srv.(ETHBACKENDServer).ClientVersion(ctx, req.(*ClientVersionRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
 
-func _SILBACKEND_Subscribe_Handler(srv interface{}, stream grpc.ServerStream) error {
+func _ETHBACKEND_Subscribe_Handler(srv interface{}, stream grpc.ServerStream) error {
 	m := new(SubscribeRequest)
 	if err := stream.RecvMsg(m); err != nil {
 		return err
 	}
-	return srv.(SILBACKENDServer).Subscribe(m, &grpc.GenericServerStream[SubscribeRequest, SubscribeReply]{ServerStream: stream})
+	return srv.(ETHBACKENDServer).Subscribe(m, &grpc.GenericServerStream[SubscribeRequest, SubscribeReply]{ServerStream: stream})
 }
 
 // This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
-type SILBACKEND_SubscribeServer = grpc.ServerStreamingServer[SubscribeReply]
+type ETHBACKEND_SubscribeServer = grpc.ServerStreamingServer[SubscribeReply]
 
-func _SILBACKEND_SubscribeLogs_Handler(srv interface{}, stream grpc.ServerStream) error {
-	return srv.(SILBACKENDServer).SubscribeLogs(&grpc.GenericServerStream[LogsFilterRequest, SubscribeLogsReply]{ServerStream: stream})
+func _ETHBACKEND_SubscribeLogs_Handler(srv interface{}, stream grpc.ServerStream) error {
+	return srv.(ETHBACKENDServer).SubscribeLogs(&grpc.GenericServerStream[LogsFilterRequest, SubscribeLogsReply]{ServerStream: stream})
 }
 
 // This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
-type SILBACKEND_SubscribeLogsServer = grpc.BidiStreamingServer[LogsFilterRequest, SubscribeLogsReply]
+type ETHBACKEND_SubscribeLogsServer = grpc.BidiStreamingServer[LogsFilterRequest, SubscribeLogsReply]
 
-func _SILBACKEND_SubscribeReceipts_Handler(srv interface{}, stream grpc.ServerStream) error {
-	return srv.(SILBACKENDServer).SubscribeReceipts(&grpc.GenericServerStream[ReceiptsFilterRequest, SubscribeReceiptsReply]{ServerStream: stream})
+func _ETHBACKEND_SubscribeReceipts_Handler(srv interface{}, stream grpc.ServerStream) error {
+	return srv.(ETHBACKENDServer).SubscribeReceipts(&grpc.GenericServerStream[ReceiptsFilterRequest, SubscribeReceiptsReply]{ServerStream: stream})
 }
 
 // This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
-type SILBACKEND_SubscribeReceiptsServer = grpc.BidiStreamingServer[ReceiptsFilterRequest, SubscribeReceiptsReply]
+type ETHBACKEND_SubscribeReceiptsServer = grpc.BidiStreamingServer[ReceiptsFilterRequest, SubscribeReceiptsReply]
 
-func _SILBACKEND_Block_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+func _ETHBACKEND_Block_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(BlockRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
 	if interceptor == nil {
-		return srv.(SILBACKENDServer).Block(ctx, in)
+		return srv.(ETHBACKENDServer).Block(ctx, in)
 	}
 	info := &grpc.UnaryServerInfo{
 		Server:     srv,
-		FullMethod: SILBACKEND_Block_FullMethodName,
+		FullMethod: ETHBACKEND_Block_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(SILBACKENDServer).Block(ctx, req.(*BlockRequest))
+		return srv.(ETHBACKENDServer).Block(ctx, req.(*BlockRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
 
-func _SILBACKEND_CanonicalBodyForStorage_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+func _ETHBACKEND_CanonicalBodyForStorage_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(CanonicalBodyForStorageRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
 	if interceptor == nil {
-		return srv.(SILBACKENDServer).CanonicalBodyForStorage(ctx, in)
+		return srv.(ETHBACKENDServer).CanonicalBodyForStorage(ctx, in)
 	}
 	info := &grpc.UnaryServerInfo{
 		Server:     srv,
-		FullMethod: SILBACKEND_CanonicalBodyForStorage_FullMethodName,
+		FullMethod: ETHBACKEND_CanonicalBodyForStorage_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(SILBACKENDServer).CanonicalBodyForStorage(ctx, req.(*CanonicalBodyForStorageRequest))
+		return srv.(ETHBACKENDServer).CanonicalBodyForStorage(ctx, req.(*CanonicalBodyForStorageRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
 
-func _SILBACKEND_CanonicalHash_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+func _ETHBACKEND_CanonicalHash_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(CanonicalHashRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
 	if interceptor == nil {
-		return srv.(SILBACKENDServer).CanonicalHash(ctx, in)
+		return srv.(ETHBACKENDServer).CanonicalHash(ctx, in)
 	}
 	info := &grpc.UnaryServerInfo{
 		Server:     srv,
-		FullMethod: SILBACKEND_CanonicalHash_FullMethodName,
+		FullMethod: ETHBACKEND_CanonicalHash_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(SILBACKENDServer).CanonicalHash(ctx, req.(*CanonicalHashRequest))
+		return srv.(ETHBACKENDServer).CanonicalHash(ctx, req.(*CanonicalHashRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
 
-func _SILBACKEND_HeaderNumber_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+func _ETHBACKEND_HeaderNumber_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(HeaderNumberRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
 	if interceptor == nil {
-		return srv.(SILBACKENDServer).HeaderNumber(ctx, in)
+		return srv.(ETHBACKENDServer).HeaderNumber(ctx, in)
 	}
 	info := &grpc.UnaryServerInfo{
 		Server:     srv,
-		FullMethod: SILBACKEND_HeaderNumber_FullMethodName,
+		FullMethod: ETHBACKEND_HeaderNumber_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(SILBACKENDServer).HeaderNumber(ctx, req.(*HeaderNumberRequest))
+		return srv.(ETHBACKENDServer).HeaderNumber(ctx, req.(*HeaderNumberRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
 
-func _SILBACKEND_TxnLookup_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+func _ETHBACKEND_TxnLookup_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(TxnLookupRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
 	if interceptor == nil {
-		return srv.(SILBACKENDServer).TxnLookup(ctx, in)
+		return srv.(ETHBACKENDServer).TxnLookup(ctx, in)
 	}
 	info := &grpc.UnaryServerInfo{
 		Server:     srv,
-		FullMethod: SILBACKEND_TxnLookup_FullMethodName,
+		FullMethod: ETHBACKEND_TxnLookup_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(SILBACKENDServer).TxnLookup(ctx, req.(*TxnLookupRequest))
+		return srv.(ETHBACKENDServer).TxnLookup(ctx, req.(*TxnLookupRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
 
-func _SILBACKEND_NodeInfo_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+func _ETHBACKEND_NodeInfo_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(NodesInfoRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
 	if interceptor == nil {
-		return srv.(SILBACKENDServer).NodeInfo(ctx, in)
+		return srv.(ETHBACKENDServer).NodeInfo(ctx, in)
 	}
 	info := &grpc.UnaryServerInfo{
 		Server:     srv,
-		FullMethod: SILBACKEND_NodeInfo_FullMethodName,
+		FullMethod: ETHBACKEND_NodeInfo_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(SILBACKENDServer).NodeInfo(ctx, req.(*NodesInfoRequest))
+		return srv.(ETHBACKENDServer).NodeInfo(ctx, req.(*NodesInfoRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
 
-func _SILBACKEND_Peers_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+func _ETHBACKEND_Peers_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(emptypb.Empty)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
 	if interceptor == nil {
-		return srv.(SILBACKENDServer).Peers(ctx, in)
+		return srv.(ETHBACKENDServer).Peers(ctx, in)
 	}
 	info := &grpc.UnaryServerInfo{
 		Server:     srv,
-		FullMethod: SILBACKEND_Peers_FullMethodName,
+		FullMethod: ETHBACKEND_Peers_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(SILBACKENDServer).Peers(ctx, req.(*emptypb.Empty))
+		return srv.(ETHBACKENDServer).Peers(ctx, req.(*emptypb.Empty))
 	}
 	return interceptor(ctx, in, info, handler)
 }
 
-func _SILBACKEND_AddPeer_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+func _ETHBACKEND_AddPeer_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(AddPeerRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
 	if interceptor == nil {
-		return srv.(SILBACKENDServer).AddPeer(ctx, in)
+		return srv.(ETHBACKENDServer).AddPeer(ctx, in)
 	}
 	info := &grpc.UnaryServerInfo{
 		Server:     srv,
-		FullMethod: SILBACKEND_AddPeer_FullMethodName,
+		FullMethod: ETHBACKEND_AddPeer_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(SILBACKENDServer).AddPeer(ctx, req.(*AddPeerRequest))
+		return srv.(ETHBACKENDServer).AddPeer(ctx, req.(*AddPeerRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
 
-func _SILBACKEND_RemovePeer_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+func _ETHBACKEND_RemovePeer_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(RemovePeerRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
 	if interceptor == nil {
-		return srv.(SILBACKENDServer).RemovePeer(ctx, in)
+		return srv.(ETHBACKENDServer).RemovePeer(ctx, in)
 	}
 	info := &grpc.UnaryServerInfo{
 		Server:     srv,
-		FullMethod: SILBACKEND_RemovePeer_FullMethodName,
+		FullMethod: ETHBACKEND_RemovePeer_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(SILBACKENDServer).RemovePeer(ctx, req.(*RemovePeerRequest))
+		return srv.(ETHBACKENDServer).RemovePeer(ctx, req.(*RemovePeerRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
 
-func _SILBACKEND_AddTrustedPeer_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+func _ETHBACKEND_AddTrustedPeer_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(AddPeerRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
 	if interceptor == nil {
-		return srv.(SILBACKENDServer).AddTrustedPeer(ctx, in)
+		return srv.(ETHBACKENDServer).AddTrustedPeer(ctx, in)
 	}
 	info := &grpc.UnaryServerInfo{
 		Server:     srv,
-		FullMethod: SILBACKEND_AddTrustedPeer_FullMethodName,
+		FullMethod: ETHBACKEND_AddTrustedPeer_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(SILBACKENDServer).AddTrustedPeer(ctx, req.(*AddPeerRequest))
+		return srv.(ETHBACKENDServer).AddTrustedPeer(ctx, req.(*AddPeerRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
 
-func _SILBACKEND_RemoveTrustedPeer_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+func _ETHBACKEND_RemoveTrustedPeer_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(RemovePeerRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
 	if interceptor == nil {
-		return srv.(SILBACKENDServer).RemoveTrustedPeer(ctx, in)
+		return srv.(ETHBACKENDServer).RemoveTrustedPeer(ctx, in)
 	}
 	info := &grpc.UnaryServerInfo{
 		Server:     srv,
-		FullMethod: SILBACKEND_RemoveTrustedPeer_FullMethodName,
+		FullMethod: ETHBACKEND_RemoveTrustedPeer_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(SILBACKENDServer).RemoveTrustedPeer(ctx, req.(*RemovePeerRequest))
+		return srv.(ETHBACKENDServer).RemoveTrustedPeer(ctx, req.(*RemovePeerRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
 
-func _SILBACKEND_PendingBlock_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+func _ETHBACKEND_PendingBlock_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(emptypb.Empty)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
 	if interceptor == nil {
-		return srv.(SILBACKENDServer).PendingBlock(ctx, in)
+		return srv.(ETHBACKENDServer).PendingBlock(ctx, in)
 	}
 	info := &grpc.UnaryServerInfo{
 		Server:     srv,
-		FullMethod: SILBACKEND_PendingBlock_FullMethodName,
+		FullMethod: ETHBACKEND_PendingBlock_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(SILBACKENDServer).PendingBlock(ctx, req.(*emptypb.Empty))
+		return srv.(ETHBACKENDServer).PendingBlock(ctx, req.(*emptypb.Empty))
 	}
 	return interceptor(ctx, in, info, handler)
 }
 
-func _SILBACKEND_BorTxnLookup_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+func _ETHBACKEND_BorTxnLookup_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(BorTxnLookupRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
 	if interceptor == nil {
-		return srv.(SILBACKENDServer).BorTxnLookup(ctx, in)
+		return srv.(ETHBACKENDServer).BorTxnLookup(ctx, in)
 	}
 	info := &grpc.UnaryServerInfo{
 		Server:     srv,
-		FullMethod: SILBACKEND_BorTxnLookup_FullMethodName,
+		FullMethod: ETHBACKEND_BorTxnLookup_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(SILBACKENDServer).BorTxnLookup(ctx, req.(*BorTxnLookupRequest))
+		return srv.(ETHBACKENDServer).BorTxnLookup(ctx, req.(*BorTxnLookupRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
 
-func _SILBACKEND_BorEvents_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+func _ETHBACKEND_BorEvents_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(BorEventsRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
 	if interceptor == nil {
-		return srv.(SILBACKENDServer).BorEvents(ctx, in)
+		return srv.(ETHBACKENDServer).BorEvents(ctx, in)
 	}
 	info := &grpc.UnaryServerInfo{
 		Server:     srv,
-		FullMethod: SILBACKEND_BorEvents_FullMethodName,
+		FullMethod: ETHBACKEND_BorEvents_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(SILBACKENDServer).BorEvents(ctx, req.(*BorEventsRequest))
+		return srv.(ETHBACKENDServer).BorEvents(ctx, req.(*BorEventsRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
 
-func _SILBACKEND_AAValidation_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+func _ETHBACKEND_AAValidation_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(AAValidationRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
 	if interceptor == nil {
-		return srv.(SILBACKENDServer).AAValidation(ctx, in)
+		return srv.(ETHBACKENDServer).AAValidation(ctx, in)
 	}
 	info := &grpc.UnaryServerInfo{
 		Server:     srv,
-		FullMethod: SILBACKEND_AAValidation_FullMethodName,
+		FullMethod: ETHBACKEND_AAValidation_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(SILBACKENDServer).AAValidation(ctx, req.(*AAValidationRequest))
+		return srv.(ETHBACKENDServer).AAValidation(ctx, req.(*AAValidationRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
 
-func _SILBACKEND_BlockForTxNum_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+func _ETHBACKEND_BlockForTxNum_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(BlockForTxNumRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
 	if interceptor == nil {
-		return srv.(SILBACKENDServer).BlockForTxNum(ctx, in)
+		return srv.(ETHBACKENDServer).BlockForTxNum(ctx, in)
 	}
 	info := &grpc.UnaryServerInfo{
 		Server:     srv,
-		FullMethod: SILBACKEND_BlockForTxNum_FullMethodName,
+		FullMethod: ETHBACKEND_BlockForTxNum_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(SILBACKENDServer).BlockForTxNum(ctx, req.(*BlockForTxNumRequest))
+		return srv.(ETHBACKENDServer).BlockForTxNum(ctx, req.(*BlockForTxNumRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
 
-func _SILBACKEND_MinimumBlockAvailable_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+func _ETHBACKEND_MinimumBlockAvailable_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(emptypb.Empty)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
 	if interceptor == nil {
-		return srv.(SILBACKENDServer).MinimumBlockAvailable(ctx, in)
+		return srv.(ETHBACKENDServer).MinimumBlockAvailable(ctx, in)
 	}
 	info := &grpc.UnaryServerInfo{
 		Server:     srv,
-		FullMethod: SILBACKEND_MinimumBlockAvailable_FullMethodName,
+		FullMethod: ETHBACKEND_MinimumBlockAvailable_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(SILBACKENDServer).MinimumBlockAvailable(ctx, req.(*emptypb.Empty))
+		return srv.(ETHBACKENDServer).MinimumBlockAvailable(ctx, req.(*emptypb.Empty))
 	}
 	return interceptor(ctx, in, info, handler)
 }
 
-func _SILBACKEND_SetHead_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+func _ETHBACKEND_SetHead_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(SetHeadRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
 	if interceptor == nil {
-		return srv.(SILBACKENDServer).SetHead(ctx, in)
+		return srv.(ETHBACKENDServer).SetHead(ctx, in)
 	}
 	info := &grpc.UnaryServerInfo{
 		Server:     srv,
-		FullMethod: SILBACKEND_SetHead_FullMethodName,
+		FullMethod: ETHBACKEND_SetHead_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(SILBACKENDServer).SetHead(ctx, req.(*SetHeadRequest))
+		return srv.(ETHBACKENDServer).SetHead(ctx, req.(*SetHeadRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
 
-// SILBACKEND_ServiceDesc is the grpc.ServiceDesc for SILBACKEND service.
+// ETHBACKEND_ServiceDesc is the grpc.ServiceDesc for ETHBACKEND service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
-var SILBACKEND_ServiceDesc = grpc.ServiceDesc{
-	ServiceName: "remote.SILBACKEND",
-	HandlerType: (*SILBACKENDServer)(nil),
+var ETHBACKEND_ServiceDesc = grpc.ServiceDesc{
+	ServiceName: "remote.ETHBACKEND",
+	HandlerType: (*ETHBACKENDServer)(nil),
 	Methods: []grpc.MethodDesc{
 		{
-			MethodName: "Silerbase",
-			Handler:    _SILBACKEND_Silerbase_Handler,
+			MethodName: "Etherbase",
+			Handler:    _ETHBACKEND_Etherbase_Handler,
 		},
 		{
 			MethodName: "NetVersion",
-			Handler:    _SILBACKEND_NetVersion_Handler,
+			Handler:    _ETHBACKEND_NetVersion_Handler,
 		},
 		{
 			MethodName: "NetPeerCount",
-			Handler:    _SILBACKEND_NetPeerCount_Handler,
+			Handler:    _ETHBACKEND_NetPeerCount_Handler,
 		},
 		{
 			MethodName: "Version",
-			Handler:    _SILBACKEND_Version_Handler,
+			Handler:    _ETHBACKEND_Version_Handler,
 		},
 		{
 			MethodName: "Syncing",
-			Handler:    _SILBACKEND_Syncing_Handler,
+			Handler:    _ETHBACKEND_Syncing_Handler,
 		},
 		{
 			MethodName: "ProtocolVersion",
-			Handler:    _SILBACKEND_ProtocolVersion_Handler,
+			Handler:    _ETHBACKEND_ProtocolVersion_Handler,
 		},
 		{
 			MethodName: "ClientVersion",
-			Handler:    _SILBACKEND_ClientVersion_Handler,
+			Handler:    _ETHBACKEND_ClientVersion_Handler,
 		},
 		{
 			MethodName: "Block",
-			Handler:    _SILBACKEND_Block_Handler,
+			Handler:    _ETHBACKEND_Block_Handler,
 		},
 		{
 			MethodName: "CanonicalBodyForStorage",
-			Handler:    _SILBACKEND_CanonicalBodyForStorage_Handler,
+			Handler:    _ETHBACKEND_CanonicalBodyForStorage_Handler,
 		},
 		{
 			MethodName: "CanonicalHash",
-			Handler:    _SILBACKEND_CanonicalHash_Handler,
+			Handler:    _ETHBACKEND_CanonicalHash_Handler,
 		},
 		{
 			MethodName: "HeaderNumber",
-			Handler:    _SILBACKEND_HeaderNumber_Handler,
+			Handler:    _ETHBACKEND_HeaderNumber_Handler,
 		},
 		{
 			MethodName: "TxnLookup",
-			Handler:    _SILBACKEND_TxnLookup_Handler,
+			Handler:    _ETHBACKEND_TxnLookup_Handler,
 		},
 		{
 			MethodName: "NodeInfo",
-			Handler:    _SILBACKEND_NodeInfo_Handler,
+			Handler:    _ETHBACKEND_NodeInfo_Handler,
 		},
 		{
 			MethodName: "Peers",
-			Handler:    _SILBACKEND_Peers_Handler,
+			Handler:    _ETHBACKEND_Peers_Handler,
 		},
 		{
 			MethodName: "AddPeer",
-			Handler:    _SILBACKEND_AddPeer_Handler,
+			Handler:    _ETHBACKEND_AddPeer_Handler,
 		},
 		{
 			MethodName: "RemovePeer",
-			Handler:    _SILBACKEND_RemovePeer_Handler,
+			Handler:    _ETHBACKEND_RemovePeer_Handler,
 		},
 		{
 			MethodName: "AddTrustedPeer",
-			Handler:    _SILBACKEND_AddTrustedPeer_Handler,
+			Handler:    _ETHBACKEND_AddTrustedPeer_Handler,
 		},
 		{
 			MethodName: "RemoveTrustedPeer",
-			Handler:    _SILBACKEND_RemoveTrustedPeer_Handler,
+			Handler:    _ETHBACKEND_RemoveTrustedPeer_Handler,
 		},
 		{
 			MethodName: "PendingBlock",
-			Handler:    _SILBACKEND_PendingBlock_Handler,
+			Handler:    _ETHBACKEND_PendingBlock_Handler,
 		},
 		{
 			MethodName: "BorTxnLookup",
-			Handler:    _SILBACKEND_BorTxnLookup_Handler,
+			Handler:    _ETHBACKEND_BorTxnLookup_Handler,
 		},
 		{
 			MethodName: "BorEvents",
-			Handler:    _SILBACKEND_BorEvents_Handler,
+			Handler:    _ETHBACKEND_BorEvents_Handler,
 		},
 		{
 			MethodName: "AAValidation",
-			Handler:    _SILBACKEND_AAValidation_Handler,
+			Handler:    _ETHBACKEND_AAValidation_Handler,
 		},
 		{
 			MethodName: "BlockForTxNum",
-			Handler:    _SILBACKEND_BlockForTxNum_Handler,
+			Handler:    _ETHBACKEND_BlockForTxNum_Handler,
 		},
 		{
 			MethodName: "MinimumBlockAvailable",
-			Handler:    _SILBACKEND_MinimumBlockAvailable_Handler,
+			Handler:    _ETHBACKEND_MinimumBlockAvailable_Handler,
 		},
 		{
 			MethodName: "SetHead",
-			Handler:    _SILBACKEND_SetHead_Handler,
+			Handler:    _ETHBACKEND_SetHead_Handler,
 		},
 	},
 	Streams: []grpc.StreamDesc{
 		{
 			StreamName:    "Subscribe",
-			Handler:       _SILBACKEND_Subscribe_Handler,
+			Handler:       _ETHBACKEND_Subscribe_Handler,
 			ServerStreams: true,
 		},
 		{
 			StreamName:    "SubscribeLogs",
-			Handler:       _SILBACKEND_SubscribeLogs_Handler,
+			Handler:       _ETHBACKEND_SubscribeLogs_Handler,
 			ServerStreams: true,
 			ClientStreams: true,
 		},
 		{
 			StreamName:    "SubscribeReceipts",
-			Handler:       _SILBACKEND_SubscribeReceipts_Handler,
+			Handler:       _ETHBACKEND_SubscribeReceipts_Handler,
 			ServerStreams: true,
 			ClientStreams: true,
 		},

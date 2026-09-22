@@ -39,7 +39,7 @@ type caplinBlobSnapshotReader interface {
 	ReadBlobSidecars(slot uint64) ([]*cltypes.BlobSidecar, error)
 }
 
-func (a *ApiHandler) GetSilV1BeaconBlobSidecars(w http.ResponseWriter, r *http.Request) (*beaconhttp.BeaconResponse, error) {
+func (a *ApiHandler) GetEthV1BeaconBlobSidecars(w http.ResponseWriter, r *http.Request) (*beaconhttp.BeaconResponse, error) {
 	ctx := r.Context()
 	tx, err := a.indiciesDB.BeginRo(ctx)
 	if err != nil {
@@ -76,9 +76,17 @@ func (a *ApiHandler) GetSilV1BeaconBlobSidecars(w http.ResponseWriter, r *http.R
 	if err != nil {
 		return nil, err
 	}
+
+	version := a.silClock.StateVersionByEpoch(*slot / a.beaconChainCfg.SlotsPerEpoch)
+	isOptimistic := a.forkchoiceStore.IsRootOptimistic(blockRoot)
+	isFinalized := canonicalRoot == blockRoot && *slot <= a.forkchoiceStore.FinalizedSlot()
+
 	resp := solid.NewStaticListSSZ[*cltypes.BlobSidecar](696969, blobSidecarSSZLenght)
 	if !found {
-		return beaconhttp.NewBeaconResponse(resp), nil
+		return beaconhttp.NewBeaconResponse(resp).
+			WithFinalized(isFinalized).
+			WithVersion(version).
+			WithOptimistic(isOptimistic), nil
 	}
 	if len(strIdxs) == 0 {
 		for _, v := range out {
@@ -100,7 +108,10 @@ func (a *ApiHandler) GetSilV1BeaconBlobSidecars(w http.ResponseWriter, r *http.R
 		}
 	}
 
-	return beaconhttp.NewBeaconResponse(resp), nil
+	return beaconhttp.NewBeaconResponse(resp).
+		WithFinalized(isFinalized).
+		WithVersion(version).
+		WithOptimistic(isOptimistic), nil
 }
 
 func (a *ApiHandler) readBlobSidecars(ctx context.Context, slot uint64, blockRoot, canonicalRoot common.Hash) ([]*cltypes.BlobSidecar, bool, error) {
@@ -114,7 +125,7 @@ func (a *ApiHandler) readBlobSidecars(ctx context.Context, slot uint64, blockRoo
 	return a.blobStoage.ReadBlobSidecars(ctx, slot, blockRoot)
 }
 
-func (a *ApiHandler) GetSilV1DebugBeaconDataColumnSidecars(w http.ResponseWriter, r *http.Request) (*beaconhttp.BeaconResponse, error) {
+func (a *ApiHandler) GetEthV1DebugBeaconDataColumnSidecars(w http.ResponseWriter, r *http.Request) (*beaconhttp.BeaconResponse, error) {
 	ctx := r.Context()
 	tx, err := a.indiciesDB.BeginRo(ctx)
 	if err != nil {
@@ -182,12 +193,12 @@ func (a *ApiHandler) GetSilV1DebugBeaconDataColumnSidecars(w http.ResponseWriter
 	version := a.silClock.StateVersionByEpoch(*slot / a.beaconChainCfg.SlotsPerEpoch)
 	return beaconhttp.NewBeaconResponse(dataColumnSidecars).
 		WithHeader("Sil-Consensus-Version", version.String()).
+		WithFinalized(canonicalRoot == blockRoot && *slot <= a.forkchoiceStore.FinalizedSlot()).
 		WithVersion(version).
-		WithOptimistic(a.forkchoiceStore.IsRootOptimistic(blockRoot)).
-		WithFinalized(canonicalRoot == blockRoot && *slot <= a.forkchoiceStore.FinalizedSlot()), nil
+		WithOptimistic(a.forkchoiceStore.IsRootOptimistic(blockRoot)), nil
 }
 
-func (a *ApiHandler) GetSilV1BeaconBlobs(w http.ResponseWriter, r *http.Request) (*beaconhttp.BeaconResponse, error) {
+func (a *ApiHandler) GetEthV1BeaconBlobs(w http.ResponseWriter, r *http.Request) (*beaconhttp.BeaconResponse, error) {
 	ctx := r.Context()
 	tx, err := a.indiciesDB.BeginRo(ctx)
 	if err != nil {
@@ -277,8 +288,8 @@ func (a *ApiHandler) GetSilV1BeaconBlobs(w http.ResponseWriter, r *http.Request)
 	}
 	if !found {
 		return beaconhttp.NewBeaconResponse(blobs).
-			WithOptimistic(a.forkchoiceStore.IsRootOptimistic(blockRoot)).
-			WithFinalized(canonicalRoot == blockRoot && *slot <= a.forkchoiceStore.FinalizedSlot()), nil
+			WithFinalized(canonicalRoot == blockRoot && *slot <= a.forkchoiceStore.FinalizedSlot()).
+			WithOptimistic(a.forkchoiceStore.IsRootOptimistic(blockRoot)), nil
 	}
 	for _, index := range indicies {
 		if index >= uint64(len(blobSidecars)) {
@@ -289,6 +300,6 @@ func (a *ApiHandler) GetSilV1BeaconBlobs(w http.ResponseWriter, r *http.Request)
 	}
 
 	return beaconhttp.NewBeaconResponse(blobs).
-		WithOptimistic(a.forkchoiceStore.IsRootOptimistic(blockRoot)).
-		WithFinalized(canonicalRoot == blockRoot && *slot <= a.forkchoiceStore.FinalizedSlot()), nil
+		WithFinalized(canonicalRoot == blockRoot && *slot <= a.forkchoiceStore.FinalizedSlot()).
+		WithOptimistic(a.forkchoiceStore.IsRootOptimistic(blockRoot)), nil
 }

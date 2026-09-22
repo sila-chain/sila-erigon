@@ -82,14 +82,14 @@ type newPubsubValidatorTestSuite struct {
 	gm        *GossipManager
 	ctrl      *gomock.Controller
 	mockP2P   *mock_services.MockP2PManager
-	mockClock *sil_clock.MockSilaClock
+	mockClock *sil_clock.MockEthereumClock
 }
 
 // SetupTest is called before each test method
 func (s *newPubsubValidatorTestSuite) SetupTest() {
 	s.ctrl = gomock.NewController(s.T())
 	s.mockP2P = mock_services.NewMockP2PManager(s.ctrl)
-	s.mockClock = sil_clock.NewMockSilaClock(s.ctrl)
+	s.mockClock = sil_clock.NewMockEthereumClock(s.ctrl)
 
 	beaconConfig := &clparams.BeaconChainConfig{
 		SlotsPerEpoch:  32,
@@ -151,7 +151,7 @@ func (s *newPubsubValidatorTestSuite) TestNewPubsubValidator_InvalidTopicName() 
 	ctx := context.Background()
 	pid := peer.ID("test-peer")
 	// Invalid topic format (not 5 parts)
-	msg := createMockMessage("/sil2/abcd", nil)
+	msg := createMockMessage("/sila/abcd", nil)
 
 	result := validator(ctx, pid, msg)
 	s.Equal(pubsub.ValidationReject, result)
@@ -163,8 +163,8 @@ func (s *newPubsubValidatorTestSuite) TestNewPubsubValidator_ValidTopicFormat() 
 
 	ctx := context.Background()
 	pid := peer.ID("test-peer")
-	// Valid topic format: /sil2/[fork_digest]/[topic]/ssz_snappy
-	topic := "/sil2/abcd1234/beacon_block/ssz_snappy"
+	// Valid topic format: /sila/[fork_digest]/[topic]/ssz_snappy
+	topic := "/sila/abcd1234/beacon_block/ssz_snappy"
 	testData := []byte("test data")
 	compressedData := utils.CompressSnappy(testData)
 	msg := createMockMessage(topic, compressedData)
@@ -182,7 +182,7 @@ func (s *newPubsubValidatorTestSuite) TestNewPubsubValidator_ConditionFails() {
 
 	ctx := context.Background()
 	pid := peer.ID("test-peer")
-	topic := "/sil2/abcd1234/beacon_block/ssz_snappy"
+	topic := "/sila/abcd1234/beacon_block/ssz_snappy"
 	testData := []byte("test data")
 	compressedData := utils.CompressSnappy(testData)
 	msg := createMockMessage(topic, compressedData)
@@ -200,7 +200,7 @@ func (s *newPubsubValidatorTestSuite) TestNewPubsubValidator_ConditionPasses() {
 
 	ctx := context.Background()
 	pid := peer.ID("test-peer")
-	topic := "/sil2/abcd1234/beacon_block/ssz_snappy"
+	topic := "/sila/abcd1234/beacon_block/ssz_snappy"
 	testData := []byte("test data")
 	compressedData := utils.CompressSnappy(testData)
 	msg := createMockMessage(topic, compressedData)
@@ -215,7 +215,7 @@ func (s *newPubsubValidatorTestSuite) TestNewPubsubValidator_NilMessageData() {
 
 	ctx := context.Background()
 	pid := peer.ID("test-peer")
-	topic := "/sil2/abcd1234/beacon_block/ssz_snappy"
+	topic := "/sila/abcd1234/beacon_block/ssz_snappy"
 	msg := createMockMessage(topic, nil)
 
 	result := validator(ctx, pid, msg)
@@ -228,7 +228,7 @@ func (s *newPubsubValidatorTestSuite) TestNewPubsubValidator_DecompressionError(
 
 	ctx := context.Background()
 	pid := peer.ID("test-peer")
-	topic := "/sil2/abcd1234/beacon_block/ssz_snappy"
+	topic := "/sila/abcd1234/beacon_block/ssz_snappy"
 	// Invalid compressed data
 	invalidData := []byte("not valid snappy compressed data")
 	msg := createMockMessage(topic, invalidData)
@@ -247,7 +247,7 @@ func (s *newPubsubValidatorTestSuite) TestNewPubsubValidator_DecodeError() {
 
 	ctx := context.Background()
 	pid := peer.ID("test-peer")
-	topic := "/sil2/abcd1234/beacon_block/ssz_snappy"
+	topic := "/sila/abcd1234/beacon_block/ssz_snappy"
 	testData := []byte("test data")
 	compressedData := utils.CompressSnappy(testData)
 	msg := createMockMessage(topic, compressedData)
@@ -266,7 +266,7 @@ func (s *newPubsubValidatorTestSuite) TestNewPubsubValidator_ProcessMessageError
 
 	ctx := context.Background()
 	pid := peer.ID("test-peer")
-	topic := "/sil2/abcd1234/beacon_block/ssz_snappy"
+	topic := "/sila/abcd1234/beacon_block/ssz_snappy"
 	testData := []byte("test data")
 	compressedData := utils.CompressSnappy(testData)
 	msg := createMockMessage(topic, compressedData)
@@ -285,7 +285,7 @@ func (s *newPubsubValidatorTestSuite) TestNewPubsubValidator_ProcessMessageErrNo
 
 	ctx := context.Background()
 	pid := peer.ID("test-peer")
-	topic := "/sil2/abcd1234/beacon_block/ssz_snappy"
+	topic := "/sila/abcd1234/beacon_block/ssz_snappy"
 	testData := []byte("test data")
 	compressedData := utils.CompressSnappy(testData)
 	msg := createMockMessage(topic, compressedData)
@@ -304,7 +304,7 @@ func (s *newPubsubValidatorTestSuite) TestNewPubsubValidator_ProcessMessageErrIg
 
 	ctx := context.Background()
 	pid := peer.ID("test-peer")
-	topic := "/sil2/abcd1234/beacon_block/ssz_snappy"
+	topic := "/sila/abcd1234/beacon_block/ssz_snappy"
 	testData := []byte("test data")
 	compressedData := utils.CompressSnappy(testData)
 	msg := createMockMessage(topic, compressedData)
@@ -320,7 +320,7 @@ func (s *newPubsubValidatorTestSuite) TestNewPubsubValidator_WithSubnet() {
 	ctx := context.Background()
 	pid := peer.ID("test-peer")
 	// Topic with subnet: beacon_attestation_3
-	topic := "/sil2/abcd1234/beacon_attestation_3/ssz_snappy"
+	topic := "/sila/abcd1234/beacon_attestation_3/ssz_snappy"
 	testData := []byte("test data")
 	compressedData := utils.CompressSnappy(testData)
 	msg := createMockMessage(topic, compressedData)
@@ -336,7 +336,7 @@ func (s *newPubsubValidatorTestSuite) TestNewPubsubValidator_WithInvalidSubnet()
 	ctx := context.Background()
 	pid := peer.ID("test-peer")
 	// Topic with invalid subnet (no number at the end)
-	topic := "/sil2/abcd1234/beacon_attestation_invalid/ssz_snappy"
+	topic := "/sila/abcd1234/beacon_attestation_invalid/ssz_snappy"
 	testData := []byte("test data")
 	compressedData := utils.CompressSnappy(testData)
 	msg := createMockMessage(topic, compressedData)
@@ -358,7 +358,7 @@ func (s *newPubsubValidatorTestSuite) TestNewPubsubValidator_Success() {
 
 	ctx := context.Background()
 	pid := peer.ID("test-peer")
-	topic := "/sil2/abcd1234/beacon_block/ssz_snappy"
+	topic := "/sila/abcd1234/beacon_block/ssz_snappy"
 	testData := []byte("test data")
 	compressedData := utils.CompressSnappy(testData)
 	msg := createMockMessage(topic, compressedData)
@@ -371,7 +371,7 @@ type subscribeUpcomingTopicsTestSuite struct {
 	suite.Suite
 	gm        *GossipManager
 	ctrl      *gomock.Controller
-	mockClock *sil_clock.MockSilaClock
+	mockClock *sil_clock.MockEthereumClock
 	host      host.Host
 }
 
@@ -379,7 +379,7 @@ type subscribeUpcomingTopicsTestSuite struct {
 func (s *subscribeUpcomingTopicsTestSuite) SetupTest() {
 	ctx := context.Background()
 	s.ctrl = gomock.NewController(s.T())
-	s.mockClock = sil_clock.NewMockSilaClock(s.ctrl)
+	s.mockClock = sil_clock.NewMockEthereumClock(s.ctrl)
 
 	beaconConfig := &clparams.BeaconChainConfig{
 		SlotsPerEpoch:  32,

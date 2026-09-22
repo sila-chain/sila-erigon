@@ -33,7 +33,7 @@ import (
 	"github.com/sila-chain/sila-erigon/common/log/v3"
 	"github.com/sila-chain/sila-erigon/execution/abi/bind"
 	"github.com/sila-chain/sila-erigon/rpc/contracts"
-	shuttsrcontracts "github.com/sila-chain/sila-erigon/txnprovider/shutter/internal/contracts"
+	shuttercontracts "github.com/sila-chain/sila-erigon/txnprovider/shutter/internal/contracts"
 )
 
 func NewValidatorRegistryChecker(
@@ -42,7 +42,7 @@ func NewValidatorRegistryChecker(
 	registryAddr common.Address,
 	chainId *uint256.Int,
 ) ValidatorRegistryChecker {
-	registry, err := shuttsrcontracts.NewValidatorRegistry(registryAddr, cb)
+	registry, err := shuttercontracts.NewValidatorRegistry(registryAddr, cb)
 	if err != nil {
 		panic(fmt.Errorf("could not create validator registry: %w", err))
 	}
@@ -57,7 +57,7 @@ func NewValidatorRegistryChecker(
 type ValidatorRegistryChecker struct {
 	logger       log.Logger
 	chainId      uint64
-	registry     *shuttsrcontracts.ValidatorRegistry
+	registry     *shuttercontracts.ValidatorRegistry
 	registryAddr common.Address
 }
 
@@ -78,7 +78,7 @@ func (c ValidatorRegistryChecker) FilterRegistered(ctx context.Context, validato
 	nonces := make(map[int64]uint32, len(validators))
 	totalUpdatesU64 := totalUpdates.Uint64()
 	bigI := new(big.Int)
-	for i := uint64(0); i < totalUpdatesU64; i++ {
+	for i := range totalUpdatesU64 {
 		select {
 		case <-ctx.Done():
 			return nil, ctx.Err()

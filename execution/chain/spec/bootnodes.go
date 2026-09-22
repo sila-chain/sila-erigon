@@ -21,9 +21,9 @@ package chainspec
 
 import "github.com/sila-chain/sila-erigon/execution/chain/networkname"
 
-// sila-mainnetBootnodes are the enode URLs of the P2P bootstrap nodes running on
+// mainnetBootnodes are the enode URLs of the P2P bootstrap nodes running on
 // the main Sila network.
-var sila-mainnetBootnodes = []string{
+var mainnetBootnodes = []string{
 	// Sila Foundation Go Bootnodes
 	"enode://d860a01f9722d78051619d1e2351aba3f43f943f6f00718d1b9baa4101932a1f5011f16bb2b1bb35db20d6fe28fa0bf09636d26a87d31de9ec6203eeedb1f666@18.138.108.67:30303", // bootnode-aws-ap-southeast-1-001
 	"enode://22a8232c3abc76a16ae9d6c3b164f98775fe226f0917b0ca871128a74a8e9630b458460865bab457221f1d448dd9791d24c4e5d88786180ac185df813a68d4de@3.209.45.79:30303",   // bootnode-aws-us-east-1-001
@@ -34,7 +34,7 @@ var sila-mainnetBootnodes = []string{
 // bloatnetBootnodes are the enode URLs of the P2P bootstrap nodes running on
 // the bloatnet (perfdevnet-3) network.
 var bloatnetBootnodes = []string{
-	// silpandaops bootnodes
+	// ethpandaops bootnodes
 	"enode://22c1dd13d7738ae461740bbe1340733bdabe88c0682b5788bb308bb80f0d6281085196600416f187dc0f1d5d9613b1c2590e6e5b4003329a464910f613bd096a@157.180.14.229:30303",
 	"enode://392ad17daab7575c42ba7229ff9f37def104e140b1a030cd33414897f76d8fbf43755d0a9834a30210460d9b69cc318958986782a60915497a9d337dda753d0c@206.189.58.47:30303",
 	"enode://2f4562db56e403972f4ba3b0cd0bd1fd51b42a0bd5005ec9ae4819344fbda5573f164f0a1bec845dcb8139eb2bfe098e39469fe15d5a1d717c1808e26d990e50@157.180.14.230:30303",

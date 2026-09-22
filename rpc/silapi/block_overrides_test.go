@@ -13,7 +13,7 @@ import (
 	"github.com/sila-chain/sila-erigon/common/hexutil"
 	"github.com/sila-chain/sila-erigon/execution/types"
 	"github.com/sila-chain/sila-erigon/execution/types/accounts"
-	"github.com/sila-chain/sila-erigon/execution/vm/savmtypes"
+	"github.com/sila-chain/sila-erigon/execution/vm/evmtypes"
 )
 
 // helpers
@@ -23,12 +23,12 @@ func u64Hex(n uint64) *hexutil.Uint64 { u := hexutil.Uint64(n); return &u }
 func hash(b byte) *common.Hash        { h := common.Hash{b}; return &h }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Override — SAVM block context (sil_call / sil_estimateGas)
+// Override — EVM block context (sil_call / sil_estimateGas)
 // ─────────────────────────────────────────────────────────────────────────────
 
 func TestOverride_NilReceiver(t *testing.T) {
 	var o *BlockOverrides
-	ctx := savmtypes.BlockContext{GasLimit: 1}
+	ctx := evmtypes.BlockContext{GasLimit: 1}
 	require.NoError(t, o.Override(&ctx))
 	assert.Equal(t, uint64(1), ctx.GasLimit, "nil receiver must be a no-op")
 }
@@ -48,7 +48,7 @@ func TestOverride_AllFields(t *testing.T) {
 		BlobBaseFee:   bigHex(600),
 	}
 
-	ctx := savmtypes.BlockContext{}
+	ctx := evmtypes.BlockContext{}
 	require.NoError(t, o.Override(&ctx))
 
 	assert.Equal(t, uint64(100), ctx.BlockNumber)
@@ -62,7 +62,7 @@ func TestOverride_AllFields(t *testing.T) {
 }
 
 func TestOverride_NilFieldsAreNoOp(t *testing.T) {
-	ctx := savmtypes.BlockContext{
+	ctx := evmtypes.BlockContext{
 		BlockNumber: 99,
 		Time:        42,
 		GasLimit:    1_000_000,
@@ -75,7 +75,7 @@ func TestOverride_NilFieldsAreNoOp(t *testing.T) {
 
 func TestOverride_RejectsBeaconRoot(t *testing.T) {
 	o := BlockOverrides{BeaconRoot: hash(0x01)}
-	err := o.Override(&savmtypes.BlockContext{})
+	err := o.Override(&evmtypes.BlockContext{})
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "beaconRoot")
 }
@@ -83,7 +83,7 @@ func TestOverride_RejectsBeaconRoot(t *testing.T) {
 func TestOverride_RejectsWithdrawals(t *testing.T) {
 	ws := types.Withdrawals{}
 	o := BlockOverrides{Withdrawals: &ws}
-	err := o.Override(&savmtypes.BlockContext{})
+	err := o.Override(&evmtypes.BlockContext{})
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "withdrawals")
 }
@@ -92,7 +92,7 @@ func TestOverride_BaseFeeOverflow(t *testing.T) {
 	// value larger than 2^256-1 → overflow
 	tooBig := new(big.Int).Lsh(big.NewInt(1), 256) // 2^256
 	o := BlockOverrides{BaseFeePerGas: (*hexutil.Big)(tooBig)}
-	err := o.Override(&savmtypes.BlockContext{})
+	err := o.Override(&evmtypes.BlockContext{})
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "BaseFee")
 }
@@ -100,13 +100,13 @@ func TestOverride_BaseFeeOverflow(t *testing.T) {
 func TestOverride_BlobBaseFeeOverflow(t *testing.T) {
 	tooBig := new(big.Int).Lsh(big.NewInt(1), 256)
 	o := BlockOverrides{BlobBaseFee: (*hexutil.Big)(tooBig)}
-	err := o.Override(&savmtypes.BlockContext{})
+	err := o.Override(&evmtypes.BlockContext{})
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "BlobBaseFee")
 }
 
 func TestOverride_PartialOverrideDoesNotTouchOtherFields(t *testing.T) {
-	ctx := savmtypes.BlockContext{
+	ctx := evmtypes.BlockContext{
 		BlockNumber: 10,
 		Time:        99,
 		GasLimit:    5_000,
@@ -141,12 +141,53 @@ func TestOverride_GasLimitAndMaxGasLimit(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			ctx := savmtypes.BlockContext{GasLimit: math.MaxUint64, MaxGasLimit: true}
+			ctx := evmtypes.BlockContext{GasLimit: math.MaxUint64, MaxGasLimit: true}
 			require.NoError(t, tt.overrides.Override(&ctx))
 			assert.Equal(t, tt.wantGasLimit, ctx.GasLimit)
 			assert.Equal(t, tt.wantMaxGasLimit, ctx.MaxGasLimit)
 		})
 	}
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// OverrideBaseFee — message base fee (debug_traceCall / trace_callMany)
+// ─────────────────────────────────────────────────────────────────────────────
+
+func TestOverrideBaseFee_NilReceiver(t *testing.T) {
+	var o *BlockOverrides
+	baseFee := uint256.NewInt(7)
+	got, err := o.OverrideBaseFee(baseFee)
+	require.NoError(t, err)
+	assert.Same(t, baseFee, got, "nil receiver must return the input unchanged")
+}
+
+func TestOverrideBaseFee_NoOverride(t *testing.T) {
+	baseFee := uint256.NewInt(7)
+	got, err := (&BlockOverrides{}).OverrideBaseFee(baseFee)
+	require.NoError(t, err)
+	assert.Same(t, baseFee, got, "no BaseFeePerGas must return the input unchanged")
+}
+
+func TestOverrideBaseFee_AppliesOverride(t *testing.T) {
+	o := BlockOverrides{BaseFeePerGas: bigHex(500)}
+	got, err := o.OverrideBaseFee(uint256.NewInt(7))
+	require.NoError(t, err)
+	assert.Equal(t, uint256.NewInt(500), got)
+}
+
+func TestOverrideBaseFee_AppliesOverrideOnPreLondonBlock(t *testing.T) {
+	o := BlockOverrides{BaseFeePerGas: bigHex(500)}
+	got, err := o.OverrideBaseFee(nil)
+	require.NoError(t, err)
+	assert.Equal(t, uint256.NewInt(500), got, "explicit BaseFeePerGas must apply even when the target block has no base fee")
+}
+
+func TestOverrideBaseFee_Overflow(t *testing.T) {
+	tooBig := new(big.Int).Lsh(big.NewInt(1), 256)
+	o := BlockOverrides{BaseFeePerGas: (*hexutil.Big)(tooBig)}
+	_, err := o.OverrideBaseFee(uint256.NewInt(1))
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "BaseFeePerGas")
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -228,12 +269,12 @@ func TestOverrideHeader_BeaconRootAndWithdrawalsIgnored(t *testing.T) {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// OverrideBlockContext — SAVM context for simulation (sil_simulateV1 / sil_callMany)
+// OverrideBlockContext — EVM context for simulation (sil_simulateV1 / sil_callMany)
 // ─────────────────────────────────────────────────────────────────────────────
 
 func TestOverrideBlockContext_NilReceiver(t *testing.T) {
 	var o *BlockOverrides
-	ctx := savmtypes.BlockContext{GasLimit: 1}
+	ctx := evmtypes.BlockContext{GasLimit: 1}
 	overrides := BlockHashOverrides{}
 	require.NotPanics(t, func() { o.OverrideBlockContext(&ctx, overrides) })
 	assert.Equal(t, uint64(1), ctx.GasLimit, "nil receiver must be a no-op")
@@ -254,7 +295,7 @@ func TestOverrideBlockContext_AllFields(t *testing.T) {
 		BlobBaseFee:   bigHex(60),
 	}
 
-	ctx := savmtypes.BlockContext{}
+	ctx := evmtypes.BlockContext{}
 	o.OverrideBlockContext(&ctx, BlockHashOverrides{})
 
 	assert.Equal(t, uint64(10), ctx.BlockNumber)
@@ -268,7 +309,7 @@ func TestOverrideBlockContext_AllFields(t *testing.T) {
 }
 
 func TestOverrideBlockContext_NilFieldsAreNoOp(t *testing.T) {
-	ctx := savmtypes.BlockContext{
+	ctx := evmtypes.BlockContext{
 		BlockNumber: 77,
 		Time:        88,
 		GasLimit:    99,
@@ -285,7 +326,7 @@ func TestOverrideBlockContext_BlockHash(t *testing.T) {
 	blockHashes := map[uint64]common.Hash{100: h1}
 	o := BlockOverrides{BlockHash: &map[uint64]common.Hash{101: h2}}
 
-	o.OverrideBlockContext(&savmtypes.BlockContext{}, BlockHashOverrides(blockHashes))
+	o.OverrideBlockContext(&evmtypes.BlockContext{}, BlockHashOverrides(blockHashes))
 
 	assert.Equal(t, h1, blockHashes[100], "existing entry must be preserved")
 	assert.Equal(t, h2, blockHashes[101], "new entry from override must be present")
@@ -297,7 +338,7 @@ func TestOverrideBlockContext_BlockHashOverwritesExisting(t *testing.T) {
 	blockHashes := map[uint64]common.Hash{200: orig}
 	o := BlockOverrides{BlockHash: &map[uint64]common.Hash{200: replacement}}
 
-	o.OverrideBlockContext(&savmtypes.BlockContext{}, BlockHashOverrides(blockHashes))
+	o.OverrideBlockContext(&evmtypes.BlockContext{}, BlockHashOverrides(blockHashes))
 
 	assert.Equal(t, replacement, blockHashes[200], "override must replace existing entry")
 }
@@ -311,12 +352,12 @@ func TestOverrideBlockContext_BeaconRootAndWithdrawalsDoNotPanic(t *testing.T) {
 		Withdrawals: &ws,
 	}
 	require.NotPanics(t, func() {
-		o.OverrideBlockContext(&savmtypes.BlockContext{}, BlockHashOverrides{})
+		o.OverrideBlockContext(&evmtypes.BlockContext{}, BlockHashOverrides{})
 	})
 }
 
 func TestOverrideBlockContext_PartialOverrideDoesNotTouchOtherFields(t *testing.T) {
-	ctx := savmtypes.BlockContext{
+	ctx := evmtypes.BlockContext{
 		BlockNumber: 5,
 		Time:        55,
 		GasLimit:    555,

@@ -109,83 +109,83 @@ func main() {
 		}
 	}
 
-	var benchSilCallCmd = &cobra.Command{
-		Use:   "benchSilCall",
+	var benchEthCallCmd = &cobra.Command{
+		Use:   "benchEthCall",
 		Short: "",
 		Long:  ``,
 		Run: func(cmd *cobra.Command, args []string) {
-			err := rpctest.BenchSilCall(erigonURL, gethURL, needCompare, latest, blockFrom, blockTo, recordFile, errorFile)
+			err := rpctest.BenchEthCall(erigonURL, gethURL, needCompare, latest, blockFrom, blockTo, recordFile, errorFile)
 			if err != nil {
 				logger.Error(err.Error())
 			}
 		},
 	}
-	with(benchSilCallCmd, withErigonUrl, withGethUrl, withNeedCompare, withBlockNum, withRecord, withErrorFile, withLatest)
+	with(benchEthCallCmd, withErigonUrl, withGethUrl, withNeedCompare, withBlockNum, withRecord, withErrorFile, withLatest)
 
-	var benchSilEstimateGasCmd = &cobra.Command{
-		Use:   "benchSilEstimateGas",
+	var benchEthEstimateGasCmd = &cobra.Command{
+		Use:   "benchEthEstimateGas",
 		Short: "",
 		Long:  ``,
 		Run: func(cmd *cobra.Command, args []string) {
-			err := rpctest.BenchSilEstimateGas(erigonURL, gethURL, needCompare, blockFrom, blockTo, recordFile, errorFile)
+			err := rpctest.BenchEthEstimateGas(erigonURL, gethURL, needCompare, blockFrom, blockTo, recordFile, errorFile)
 			if err != nil {
 				logger.Error(err.Error())
 			}
 		},
 	}
-	with(benchSilEstimateGasCmd, withErigonUrl, withGethUrl, withNeedCompare, withBlockNum, withRecord, withErrorFile)
+	with(benchEthEstimateGasCmd, withErigonUrl, withGethUrl, withNeedCompare, withBlockNum, withRecord, withErrorFile)
 
-	var benchSilCreateAccessListCmd = &cobra.Command{
-		Use:   "benchSilCreateAccessList",
+	var benchEthCreateAccessListCmd = &cobra.Command{
+		Use:   "benchEthCreateAccessList",
 		Short: "",
 		Long:  ``,
 		Run: func(cmd *cobra.Command, args []string) {
-			err := rpctest.BenchSilCreateAccessList(erigonURL, gethURL, needCompare, latest, blockFrom, blockTo, recordFile, errorFile)
+			err := rpctest.BenchEthCreateAccessList(erigonURL, gethURL, needCompare, latest, blockFrom, blockTo, recordFile, errorFile)
 			if err != nil {
 				logger.Error(err.Error())
 			}
 		},
 	}
-	with(benchSilCreateAccessListCmd, withErigonUrl, withGethUrl, withNeedCompare, withBlockNum, withRecord, withErrorFile, withLatest)
+	with(benchEthCreateAccessListCmd, withErigonUrl, withGethUrl, withNeedCompare, withBlockNum, withRecord, withErrorFile, withLatest)
 
-	var benchSilGetBlockByHash = &cobra.Command{
-		Use:   "benchSilGetBlockByHash",
+	var benchEthGetBlockByHash = &cobra.Command{
+		Use:   "benchEthGetBlockByHash",
 		Short: "",
 		Long:  ``,
 		Run: func(cmd *cobra.Command, args []string) {
-			err := rpctest.BenchSilGetBlockByHash(erigonURL, gethURL, needCompare, latest, blockFrom, blockTo, recordFile, errorFile)
+			err := rpctest.BenchEthGetBlockByHash(erigonURL, gethURL, needCompare, latest, blockFrom, blockTo, recordFile, errorFile)
 			if err != nil {
 				logger.Error(err.Error())
 			}
 		},
 	}
-	with(benchSilGetBlockByHash, withErigonUrl, withGethUrl, withNeedCompare, withBlockNum, withRecord, withErrorFile, withLatest)
+	with(benchEthGetBlockByHash, withErigonUrl, withGethUrl, withNeedCompare, withBlockNum, withRecord, withErrorFile, withLatest)
 
-	var benchSilGetBlockByNumber2Cmd = &cobra.Command{
-		Use:   "benchSilGetBlockByNumber2",
+	var benchEthGetBlockByNumber2Cmd = &cobra.Command{
+		Use:   "benchEthGetBlockByNumber2",
 		Short: "",
 		Long:  ``,
 		Run: func(cmd *cobra.Command, args []string) {
-			err := rpctest.BenchSilGetBlockByNumber2(erigonURL, gethURL, needCompare, latest, blockFrom, blockTo, recordFile, errorFile)
+			err := rpctest.BenchEthGetBlockByNumber2(erigonURL, gethURL, needCompare, latest, blockFrom, blockTo, recordFile, errorFile)
 			if err != nil {
 				logger.Error(err.Error())
 			}
 		},
 	}
-	with(benchSilGetBlockByNumber2Cmd, withErigonUrl, withGethUrl, withNeedCompare, withBlockNum, withRecord, withErrorFile, withLatest)
+	with(benchEthGetBlockByNumber2Cmd, withErigonUrl, withGethUrl, withNeedCompare, withBlockNum, withRecord, withErrorFile, withLatest)
 
-	var benchSilGetTransactionByHashCmd = &cobra.Command{
-		Use:   "benchSilGetTransactionByHash",
+	var benchEthGetTransactionByHashCmd = &cobra.Command{
+		Use:   "benchEthGetTransactionByHash",
 		Short: "",
 		Long:  ``,
 		Run: func(cmd *cobra.Command, args []string) {
-			err := rpctest.BenchSilGetTransactionByHash(cmd.Context(), erigonURL, gethURL, needCompare, blockFrom, blockTo, recordFile, errorFile)
+			err := rpctest.BenchEthGetTransactionByHash(cmd.Context(), erigonURL, gethURL, needCompare, blockFrom, blockTo, recordFile, errorFile)
 			if err != nil {
 				logger.Error(err.Error())
 			}
 		},
 	}
-	with(benchSilGetTransactionByHashCmd, withErigonUrl, withGethUrl, withNeedCompare, withBlockNum, withRecord, withErrorFile, withLatest)
+	with(benchEthGetTransactionByHashCmd, withErigonUrl, withGethUrl, withNeedCompare, withBlockNum, withRecord, withErrorFile, withLatest)
 
 	var benchOtsGetBlockTransactions = &cobra.Command{
 		Use:   "benchOtsGetBlockTransactions",
@@ -289,21 +289,21 @@ func main() {
 	}
 	with(bench7Cmd, withErigonUrl, withGethUrl)
 
-	var benchSilGetLogsCmd = &cobra.Command{
-		Use:   "benchSilGetLogs",
+	var benchEthGetLogsCmd = &cobra.Command{
+		Use:   "benchEthGetLogs",
 		Short: "",
 		Long:  ``,
 		Run: func(cmd *cobra.Command, args []string) {
-			err := rpctest.BenchSilGetLogs(erigonURL, gethURL, needCompare, blockFrom, blockTo, recordFile, errorFile)
+			err := rpctest.BenchEthGetLogs(erigonURL, gethURL, needCompare, blockFrom, blockTo, recordFile, errorFile)
 			if err != nil {
 				logger.Error(err.Error())
 			}
 		},
 	}
-	with(benchSilGetLogsCmd, withErigonUrl, withGethUrl, withNeedCompare, withBlockNum, withRecord, withErrorFile)
+	with(benchEthGetLogsCmd, withErigonUrl, withGethUrl, withNeedCompare, withBlockNum, withRecord, withErrorFile)
 
 	var silGetLogsInvariantsCmd = &cobra.Command{
-		Use:   "invariantsSilGetLogs",
+		Use:   "invariantsEthGetLogs",
 		Short: "",
 		Long:  ``,
 		Run: func(cmd *cobra.Command, args []string) {
@@ -500,51 +500,51 @@ func main() {
 	}
 	with(benchTraceTransactionCmd, withGethUrl, withErigonUrl, withNeedCompare, withBlockNum, withRecord, withErrorFile)
 
-	var benchSilBlockByNumberCmd = &cobra.Command{
+	var benchEthBlockByNumberCmd = &cobra.Command{
 		Use:   "benchBlockByNumber",
 		Short: "",
 		Long:  ``,
 		Run: func(cmd *cobra.Command, args []string) {
-			err := rpctest.BenchSilGetBlockByNumber(erigonURL)
+			err := rpctest.BenchEthGetBlockByNumber(erigonURL)
 			if err != nil {
 				logger.Error(err.Error())
 			}
 		},
 	}
-	with(benchSilBlockByNumberCmd, withErigonUrl)
+	with(benchEthBlockByNumberCmd, withErigonUrl)
 
-	var benchSilGetBalanceCmd = &cobra.Command{
-		Use:   "benchSilGetBalance",
+	var benchEthGetBalanceCmd = &cobra.Command{
+		Use:   "benchEthGetBalance",
 		Short: "",
 		Long:  ``,
 		Run: func(cmd *cobra.Command, args []string) {
-			err := rpctest.BenchSilGetBalance(erigonURL, gethURL, needCompare, blockFrom, blockTo)
+			err := rpctest.BenchEthGetBalance(erigonURL, gethURL, needCompare, blockFrom, blockTo)
 			if err != nil {
 				logger.Error(err.Error())
 			}
 		},
 	}
-	with(benchSilGetBalanceCmd, withErigonUrl, withGethUrl, withNeedCompare, withBlockNum)
+	with(benchEthGetBalanceCmd, withErigonUrl, withGethUrl, withNeedCompare, withBlockNum)
 
-	var BenchSilGetLogsRandomBlockCmd = &cobra.Command{
-		Use:   "benchSilGetLogsRandomBlock",
+	var BenchEthGetLogsRandomBlockCmd = &cobra.Command{
+		Use:   "benchEthGetLogsRandomBlock",
 		Short: "",
 		Long:  ``,
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return rpctest.BenchSilGetLogsRandomBlock(erigonURL, int(concurentRequests))
+			return rpctest.BenchEthGetLogsRandomBlock(erigonURL, int(concurentRequests))
 		},
 	}
-	with(BenchSilGetLogsRandomBlockCmd, withErigonUrl, withRandBlockNum, withConcurentRequestNum)
+	with(BenchEthGetLogsRandomBlockCmd, withErigonUrl, withRandBlockNum, withConcurentRequestNum)
 
-	var BenchSilGetBalanceRandomAccountCmd = &cobra.Command{
-		Use:   "benchSilGetBalanceRandomAccount",
+	var BenchEthGetBalanceRandomAccountCmd = &cobra.Command{
+		Use:   "benchEthGetBalanceRandomAccount",
 		Short: "",
 		Long:  ``,
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return rpctest.BenchSilGetBalanceRandomAccount(erigonURL, int(concurentRequests))
+			return rpctest.BenchEthGetBalanceRandomAccount(erigonURL, int(concurentRequests))
 		},
 	}
-	with(BenchSilGetBalanceRandomAccountCmd, withErigonUrl, withRandBlockNum, withConcurentRequestNum)
+	with(BenchEthGetBalanceRandomAccountCmd, withErigonUrl, withRandBlockNum, withConcurentRequestNum)
 
 	var replayCmd = &cobra.Command{
 		Use:   "replay",
@@ -577,12 +577,12 @@ func main() {
 	rootCmd.Flags().Uint64Var(&blockTo, "blockTo", 2101000, "Block number to end test generation at")
 
 	rootCmd.AddCommand(
-		benchSilGetBlockByNumber2Cmd,
-		benchSilGetBlockByHash,
-		benchSilCallCmd,
-		benchSilEstimateGasCmd,
-		benchSilCreateAccessListCmd,
-		benchSilGetTransactionByHashCmd,
+		benchEthGetBlockByNumber2Cmd,
+		benchEthGetBlockByHash,
+		benchEthCallCmd,
+		benchEthEstimateGasCmd,
+		benchEthCreateAccessListCmd,
+		benchEthGetTransactionByHashCmd,
 		bench1Cmd,
 		bench2Cmd,
 		bench3Cmd,
@@ -590,7 +590,7 @@ func main() {
 		bench5Cmd,
 		bench6Cmd,
 		bench7Cmd,
-		benchSilGetLogsCmd,
+		benchEthGetLogsCmd,
 		silGetLogsInvariantsCmd,
 		benchOverlayGetLogsCmd,
 		bench9Cmd,
@@ -607,10 +607,10 @@ func main() {
 		compareAccountRange,
 		benchTraceReplayTransactionCmd,
 		benchTraceTransactionCmd,
-		benchSilBlockByNumberCmd,
-		benchSilGetBalanceCmd,
-		BenchSilGetBalanceRandomAccountCmd,
-		BenchSilGetLogsRandomBlockCmd,
+		benchEthBlockByNumberCmd,
+		benchEthGetBalanceCmd,
+		BenchEthGetBalanceRandomAccountCmd,
+		BenchEthGetLogsRandomBlockCmd,
 		benchOtsGetBlockTransactions,
 		replayCmd,
 	)

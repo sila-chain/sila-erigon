@@ -34,11 +34,11 @@ import (
 	"github.com/sila-chain/sila-erigon/db/kv/memdb"
 )
 
-func setupBlockService(t *testing.T, ctrl *gomock.Controller) (BlockService, *synced_data.SyncedDataManager, *sil_clock.MockSilaClock, *mock_services.ForkChoiceStorageMock) {
+func setupBlockService(t *testing.T, ctrl *gomock.Controller) (BlockService, *synced_data.SyncedDataManager, *sil_clock.MockEthereumClock, *mock_services.ForkChoiceStorageMock) {
 	db := memdb.NewTestDB(t, dbcfg.ChainDB)
 	cfg := &clparams.SilaMainnetBeaconConfig
 	syncedDataManager := synced_data.NewSyncedDataManager(cfg, true)
-	silClock := sil_clock.NewMockSilaClock(ctrl)
+	silClock := sil_clock.NewMockEthereumClock(ctrl)
 	forkchoiceMock := mock_services.NewForkChoiceStorageMock(t)
 	blockService := NewBlockService(t.Context(), db, forkchoiceMock, syncedDataManager, silClock, cfg, nil)
 	return blockService, syncedDataManager, silClock, forkchoiceMock
@@ -130,7 +130,7 @@ func TestBlockServiceInvalidCommitmentsPerBlock(t *testing.T) {
 	fcu.Headers[blocks[1].Block.ParentRoot] = blocks[0].SignedBeaconBlockHeader().Header.Copy()
 	blocks[1].Block.Body.BlobKzgCommitments = solid.NewStaticListSSZ[*cltypes.KZGCommitment](100, 48)
 	// Append lots of commitments
-	for i := 0; i < 100; i++ {
+	for range 100 {
 		blocks[1].Block.Body.BlobKzgCommitments.Append(&cltypes.KZGCommitment{})
 	}
 	require.Error(t, blockService.ProcessMessage(context.Background(), nil, blocks[1]))

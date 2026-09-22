@@ -30,7 +30,7 @@ import (
 	"github.com/sila-chain/sila-erigon/common/crypto"
 	"github.com/sila-chain/sila-erigon/common/hexutil"
 	"github.com/sila-chain/sila-erigon/execution/builder"
-	"github.com/sila-chain/sila-erigon/execution/engineapi/engine_types"
+	"github.com/sila-chain/sila-erigon/execution/engineapi/silaEngine_types"
 	"github.com/sila-chain/sila-erigon/execution/execmodule"
 	"github.com/sila-chain/sila-erigon/execution/types"
 	"github.com/sila-chain/sila-erigon/rpc"
@@ -373,8 +373,8 @@ func TestCommitBlockV1(t *testing.T) {
 		t.Parallel()
 		rec := successRecorder()
 		stub := newCommitStub(parentHdr, nil, rec)
-		api := newTestingAPI(preSilaCancunChainConfig(), stub)
-		attrs := &engine_types.PayloadAttributes{
+		api := newTestingAPI(preCancunChainConfig(), stub)
+		attrs := &silaEngine_types.PayloadAttributes{
 			Timestamp:             hexutil.Uint64(parentTimestamp + 1),
 			PrevRandao:            common.Hash{0xaa},
 			SuggestedFeeRecipient: common.HexToAddress("0x1111111111111111111111111111111111111111"),

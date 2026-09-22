@@ -36,12 +36,12 @@ func (b *BeaconState) HashSSZ() (out [32]byte, err error) {
 	// 	fmt.Println(i/32, common.BytesToHash(b.leaves[i:i+32]))
 	// }
 	// Pad to 32 of length
-	endIndex := StateLeafSizeSilaDeneb * 32
+	endIndex := StateLeafSizeDeneb * 32
 	if b.Version() >= clparams.ElectraVersion {
 		endIndex = StateLeafSizeElectra * 32
 	}
 	if b.Version() >= clparams.SilaFuluVersion {
-		endIndex = StateLeafSizeSilaFulu * 32
+		endIndex = StateLeafSizeFulu * 32
 	}
 	if b.Version() >= clparams.GloasVersion {
 		endIndex = StateLeafSizeGloas * 32
@@ -62,14 +62,14 @@ func (b *BeaconState) CurrentSyncCommitteeBranch() ([][32]byte, error) {
 		return nil, err
 	}
 	depth := 5
-	leafSize := StateLeafSizeSilaDeneb
+	leafSize := StateLeafSizeDeneb
 	if b.Version() >= clparams.ElectraVersion {
 		depth = 6
 		leafSize = StateLeafSizeElectra
 	}
 	if b.Version() >= clparams.SilaFuluVersion {
 		depth = 6
-		leafSize = StateLeafSizeSilaFulu
+		leafSize = StateLeafSizeFulu
 	}
 	if b.Version() >= clparams.GloasVersion {
 		leafSize = StateLeafSizeGloas
@@ -88,14 +88,14 @@ func (b *BeaconState) NextSyncCommitteeBranch() ([][32]byte, error) {
 		return nil, err
 	}
 	depth := 5
-	leafSize := StateLeafSizeSilaDeneb
+	leafSize := StateLeafSizeDeneb
 	if b.Version() >= clparams.ElectraVersion {
 		depth = 6
 		leafSize = StateLeafSizeElectra
 	}
 	if b.Version() >= clparams.SilaFuluVersion {
 		depth = 6
-		leafSize = StateLeafSizeSilaFulu
+		leafSize = StateLeafSizeFulu
 	}
 	if b.Version() >= clparams.GloasVersion {
 		leafSize = StateLeafSizeGloas
@@ -113,14 +113,14 @@ func (b *BeaconState) FinalityRootBranch() ([][32]byte, error) {
 		return nil, err
 	}
 	depth := 5
-	leafSize := StateLeafSizeSilaDeneb
+	leafSize := StateLeafSizeDeneb
 	if b.Version() >= clparams.ElectraVersion {
 		depth = 6
 		leafSize = StateLeafSizeElectra
 	}
 	if b.Version() >= clparams.SilaFuluVersion {
 		depth = 6
-		leafSize = StateLeafSizeSilaFulu
+		leafSize = StateLeafSizeFulu
 	}
 	if b.Version() >= clparams.GloasVersion {
 		leafSize = StateLeafSizeGloas
@@ -145,15 +145,13 @@ type beaconStateHasher struct {
 }
 
 func (p *beaconStateHasher) run() {
-	wg := sync.WaitGroup{}
+	var wg sync.WaitGroup
 	if p.jobs == nil {
 		p.jobs = make(map[StateLeafIndex]any)
 	}
 
 	for idx, job := range p.jobs {
-		wg.Add(1)
-		go func(idx StateLeafIndex, job any) {
-			defer wg.Done()
+		wg.Go(func() {
 			switch obj := job.(type) {
 			case ssz.HashableSSZ:
 				root, err := obj.HashSSZ()
@@ -167,7 +165,7 @@ func (p *beaconStateHasher) run() {
 				p.b.updateLeaf(idx, obj)
 			}
 
-		}(idx, job)
+		})
 	}
 	wg.Wait()
 }
@@ -194,9 +192,9 @@ func (b *BeaconState) computeDirtyLeaves() error {
 	beaconStateHasher.add(BlockRootsLeafIndex, b.blockRoots)
 	beaconStateHasher.add(StateRootsLeafIndex, b.stateRoots)
 	beaconStateHasher.add(HistoricalRootsLeafIndex, b.historicalRoots)
-	beaconStateHasher.add(Sil1DataLeafIndex, b.sil1Data)
-	beaconStateHasher.add(Sil1DataVotesLeafIndex, b.sil1DataVotes)
-	beaconStateHasher.add(Sil1DepositIndexLeafIndex, b.sil1DepositIndex)
+	beaconStateHasher.add(Eth1DataLeafIndex, b.eth1Data)
+	beaconStateHasher.add(Eth1DataVotesLeafIndex, b.eth1DataVotes)
+	beaconStateHasher.add(Eth1DepositIndexLeafIndex, b.eth1DepositIndex)
 	beaconStateHasher.add(ValidatorsLeafIndex, b.validators)
 	beaconStateHasher.add(BalancesLeafIndex, b.balances)
 	beaconStateHasher.add(RandaoMixesLeafIndex, b.randaoMixes)

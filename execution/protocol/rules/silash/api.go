@@ -27,11 +27,11 @@ import (
 	"github.com/sila-chain/sila-erigon/execution/types"
 )
 
-var errSilashStopped = errors.New("silash stopped")
+var errEthashStopped = errors.New("silash stopped")
 
 // API exposes silash related methods for the RPC interface.
 type API struct {
-	silash *Silash
+	silash *Ethash
 }
 
 // GetWork returns a work package for external miner.
@@ -54,7 +54,7 @@ func (api *API) GetWork() ([4]string, error) {
 	select {
 	case api.silash.remote.fetchWorkCh <- &sealWork{errc: errc, res: workCh}:
 	case <-api.silash.remote.exitCh:
-		return [4]string{}, errSilashStopped
+		return [4]string{}, errEthashStopped
 	}
 	select {
 	case work := <-workCh:

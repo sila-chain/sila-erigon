@@ -14,7 +14,7 @@
 #                                              engine-x benchmark fixtures per
 #                                              gas-target subdir; each value
 #                                              maps to one for_osaka_at_<NNNN>M/
-#                                              directory under the engine_x
+#                                              directory under the silaEngine_x
 #                                              benchmark fixtures
 #   blocktests-stable-race-{pre-cancun,cancun,prague,osaka}-sequential
 #                                              race-detector variant of
@@ -22,17 +22,17 @@
 #                                              fork via the manifest `run` regex so
 #                                              each sub-shard fits under ~30
 #                                              min. Caller (Makefile / CI) must
-#                                              export SAVM_BIN to the race-built
+#                                              export EVM_BIN to the race-built
 #                                              binary; otherwise -race
 #                                              detection doesn't fire.
 #   blocktests-devnet-race-amsterdam           race-detector variant filtered
 #                                              to the SilaAmsterdam fork only.
-#   zksavm-witness                              zksavm execution-witness conformance
-#                                              (eest_zksavm corpus) via the zksavmtest
+#   zkevm-witness                              zkevm execution-witness conformance
+#                                              (eest_zkevm corpus) via the zkevmtest
 #                                              runner; compares debug_executionWitness
 #                                              (canonical) per block.
-#   zksavm-witness-race                         race-detector variant of the above over
-#                                              the whole corpus (run via savm.race).
+#   zkevm-witness-race                         race-detector variant of the above over
+#                                              the whole corpus (run via evm.race).
 #   *-parallel                                  any of the above with "-parallel"
 #                                              appended runs with
 #                                              ERIGON_EXEC3_PARALLEL=true. Every
@@ -42,7 +42,7 @@
 #                                              dbg.Exec3Parallel can flip without
 #                                              redefining the shards.
 #
-# Each shard maps to one cmd/savm subcommand running with --jsonout. Pass/fail
+# Each shard maps to one cmd/evm subcommand running with --jsonout. Pass/fail
 # is decided here (not by the binary, which always exits 0): the shard fails
 # if no tests ran (unexpected — fixture path bug) or if observed failures
 # exceed EEST_SPEC_MAX_FAILURES.
@@ -50,7 +50,7 @@
 # Env overrides:
 #   EEST_SPEC_MAX_FAILURES   - failure budget; CI sets via matrix include:
 #   EEST_SPEC_WORKERS        - parallel worker count
-#   SAVM_BIN                  - path to savm binary (default build/bin/savm)
+#   EVM_BIN                  - path to evm binary (default build/bin/evm)
 #   ERIGON_EXECUTION_TESTS_TMPDIR - if set, used as TMPDIR; on Darwin we
 #                                   create a ramdisk if unset
 
@@ -69,7 +69,7 @@ done
 # Resolve the fixture set from the shard name. blocktests-{stable,devnet}-race-*
 # inherit from the parent shard (stable/devnet).
 case "$shard" in
-	*zksavm*)      fixtures=eest_zksavm ;;
+	*zkevm*)      fixtures=eest_zkevm ;;
 	*-stable*)    fixtures=eest_stable ;;
 	*-devnet*)    fixtures=eest_devnet ;;
 	*-benchmark*) fixtures=eest_benchmark ;;
@@ -113,7 +113,7 @@ case "$shard_route" in
 	blocktests-stable | blocktests-devnet | blocktests-stable-race-* | blocktests-devnet-race-*)
 		cmd=blocktest;   path="$base/blockchain_tests" ;;
 	enginextests-stable)
-		cmd=enginextest; path="$base/blockchain_tests_engine_x"
+		cmd=enginextest; path="$base/blockchain_tests_silaEngine_x"
 		extra=(--pre-alloc-dir "$path/pre_alloc") ;;
 	enginextests-benchmark-*)
 		# Per-gas-target shard: "...-1m" → for_osaka_at_0001M/, etc. Use
@@ -122,22 +122,22 @@ case "$shard_route" in
 		gas="${shard_route##*-}"; gas_num="${gas%m}"
 		printf -v gas_dir 'for_osaka_at_%04dM' "$gas_num"
 		cmd=enginextest
-		path="$base/blockchain_tests_engine_x/$gas_dir"
-		extra=(--pre-alloc-dir "$base/blockchain_tests_engine_x/pre_alloc" --time) ;;
-	zksavm-witness*)
-		# Whole eest_zksavm blockchain_tests corpus; the "-race" variant differs
-		# only in the binary (savm.race, picked by the Makefile), not the fixtures.
-		cmd=zksavmtest;   path="$base/blockchain_tests" ;;
+		path="$base/blockchain_tests_silaEngine_x/$gas_dir"
+		extra=(--pre-alloc-dir "$base/blockchain_tests_silaEngine_x/pre_alloc" --time) ;;
+	zkevm-witness*)
+		# Whole eest_zkevm blockchain_tests corpus; the "-race" variant differs
+		# only in the binary (evm.race, picked by the Makefile), not the fixtures.
+		cmd=zkevmtest;   path="$base/blockchain_tests" ;;
 	*) echo "unknown shard: $shard (route: $shard_route)" >&2; exit 2 ;;
 esac
 [[ -n "$run_regex" ]] && extra+=(--run "$run_regex")
 
 workers="${EEST_SPEC_WORKERS:-$default_workers}"
 max="${EEST_SPEC_MAX_FAILURES:-$default_max}"
-savm_bin="${SAVM_BIN:-build/bin/savm}"
+evm_bin="${EVM_BIN:-build/bin/evm}"
 
-if [[ ! -x "$savm_bin" ]]; then
-	echo "$savm_bin not found or not executable; run 'make savm' first" >&2
+if [[ ! -x "$evm_bin" ]]; then
+	echo "$evm_bin not found or not executable; run 'make evm' first" >&2
 	exit 2
 fi
 
@@ -179,7 +179,7 @@ if [[ "$shard_no_ramdisk" != "true" && -z "${ERIGON_EXECUTION_TESTS_TMPDIR:-}" &
 fi
 export TMPDIR="${ERIGON_EXECUTION_TESTS_TMPDIR:-${TMPDIR:-/tmp}}"
 
-echo "running: $savm_bin $cmd ${extra[*]:-} --workers $workers --jsonout $path"
+echo "running: $evm_bin $cmd ${extra[*]:-} --workers $workers --jsonout $path"
 echo "tmpdir:  $TMPDIR"
 echo "max-allowed-failures: $max"
 
@@ -189,12 +189,12 @@ echo "max-allowed-failures: $max"
 # code 66: the Go race runtime's "data race detected" signal, emitted even when
 # the run completes and the JSON parses clean, so it must be checked explicitly.
 # The grep filter strips any init-time log lines (e.g. dbg.envLookup's
-# "[WARN] [env]" message when ERIGON_EXEC3_PARALLEL is set fires before cmd/savm
+# "[WARN] [env]" message when ERIGON_EXEC3_PARALLEL is set fires before cmd/evm
 # sets the log handler, and the default log handler writes to stdout) so jq
 # sees only JSON.
 raw_file=$(mktemp)
 rc=0
-"$savm_bin" "$cmd" --workers "$workers" --jsonout "${extra[@]}" "$path" > "$raw_file" || rc=$?
+"$evm_bin" "$cmd" --workers "$workers" --jsonout "${extra[@]}" "$path" > "$raw_file" || rc=$?
 if (( rc == 66 )); then
 	echo "ERROR: data race detected (race runtime exit code 66); see WARNING: DATA RACE in the log above" >&2
 	exit 1
@@ -212,7 +212,7 @@ if (( total == 0 )); then
 fi
 if (( failed > max )); then
 	echo "ERROR: $failed failures exceed max-allowed $max" >&2
-	# Emit the cmd/savm `error` field per failing test, not just the name,
+	# Emit the cmd/evm `error` field per failing test, not just the name,
 	# so transient CI flakes are diagnosable from the job log alone (the
 	# raw JSON output is dropped after this script exits).
 	jq -r '.[] | select(.pass == false) | "  FAIL " + .name + "\n        error: " + (.error // "<no error message>")' "$result_file" >&2

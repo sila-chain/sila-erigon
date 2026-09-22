@@ -25,7 +25,7 @@ import (
 // DefaultFlags contains all flags that are used and supported by Erigon binary.
 var DefaultFlags = []cli.Flag{
 	&utils.DataDirFlag,
-	&utils.SilashDatasetDirFlag,
+	&utils.EthashDatasetDirFlag,
 	&utils.ExternalConsensusFlag,
 	&utils.TxPoolDisableFlag,
 	&utils.TxPoolPriceLimitFlag,
@@ -115,7 +115,7 @@ var DefaultFlags = []cli.Flag{
 	&AuthRpcReadTimeoutFlag,
 	&AuthRpcWriteTimeoutFlag,
 	&AuthRpcIdleTimeoutFlag,
-	&SavmCallTimeoutFlag,
+	&EvmCallTimeoutFlag,
 	&OverlayGetLogsFlag,
 	&OverlayReplayBlockFlag,
 
@@ -176,7 +176,7 @@ var DefaultFlags = []cli.Flag{
 	&utils.IdentityFlag,
 	&utils.ProposingDisableFlag,
 	&utils.MinerGasLimitFlag,
-	&utils.MinerSilerbaseFlag,
+	&utils.MinerEtherbaseFlag,
 	&utils.MinerExtraDataFlag,
 	&utils.BuilderMaxBlobsFlag,
 	&utils.SentryAddrFlag,
@@ -194,8 +194,8 @@ var DefaultFlags = []cli.Flag{
 	&utils.BorBlockSizeFlag,
 	&utils.AAFlag,
 	&utils.SilStatsURLFlag,
-	&utils.OverrideSilaOsakaFlag,
-	&utils.OverrideSilaAmsterdamFlag,
+	&utils.OverrideOsakaFlag,
+	&utils.OverrideAmsterdamFlag,
 	&utils.KeepStoredChainConfigFlag,
 
 	&utils.CaplinDiscoveryAddrFlag,

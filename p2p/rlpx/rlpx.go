@@ -430,7 +430,7 @@ func (h *handshakeState) runRecipient(conn io.ReadWriter, prv *ecdsa.PrivateKey)
 	if err != nil {
 		return s, err
 	}
-	authRespPacket, err := h.sealSIP8(authRespMsg)
+	authRespPacket, err := h.sealEIP8(authRespMsg)
 	if err != nil {
 		return s, err
 	}
@@ -524,7 +524,7 @@ func (h *handshakeState) runInitiator(conn io.ReadWriter, prv *ecdsa.PrivateKey,
 	if err != nil {
 		return s, err
 	}
-	authPacket, err := h.sealSIP8(authMsg)
+	authPacket, err := h.sealEIP8(authMsg)
 	if err != nil {
 		return s, err
 	}
@@ -626,8 +626,8 @@ func (h *handshakeState) readMsg(msg any, prv *ecdsa.PrivateKey, r io.Reader) ([
 	return h.rbuf.data[:len(prefix)+len(packet)], err
 }
 
-// sealSIP8 encrypts a handshake message.
-func (h *handshakeState) sealSIP8(msg any) ([]byte, error) {
+// sealEIP8 encrypts a handshake message.
+func (h *handshakeState) sealEIP8(msg any) ([]byte, error) {
 	h.wbuf.reset()
 
 	// Write the message plaintext.
@@ -675,7 +675,7 @@ func exportPubkey(pub *ecies.PublicKey) []byte {
 
 func xor(one, other []byte) (xor []byte) {
 	xor = make([]byte, len(one))
-	for i := 0; i < len(one); i++ {
+	for i := range one {
 		xor[i] = one[i] ^ other[i]
 	}
 	return xor

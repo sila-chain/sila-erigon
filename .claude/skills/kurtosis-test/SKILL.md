@@ -9,7 +9,7 @@ allowed-tools: Bash, Read, Write, Edit, Glob, Grep, WebFetch, Skill
 
 This skill mirrors the CI workflow at `.github/workflows/test-kurtosis-assertoor.yml`
 but runs **locally** via the raw `kurtosis` CLI. The CI uses the
-`silpandaops/kurtosis-assertoor-github-action@v1` wrapper, which is not portable outside
+`ethpandaops/kurtosis-assertoor-github-action@v1` wrapper, which is not portable outside
 GitHub Actions; this skill drives `kurtosis run`, `kurtosis enclave inspect`,
 `kurtosis service logs`, and `kurtosis enclave dump` directly.
 
@@ -59,7 +59,7 @@ to fetch:
 
 - **Step 2** — referenced/dependent SIPs.
 - **Step 3** — the meta SIP enumerating which SIPs the fork includes (CFI/SFI/PFI/DFI lists).
-- **Step 4** — the latest devnet specification at `https://notes.sila.org/@silpandaops/<devnet>`.
+- **Step 4** — the latest devnet specification at `https://notes.sila.org/@ethpandaops/<devnet>`.
 
 Use these as ground truth when triaging. For specific opcodes / state transitions,
 also pull the SIP body via Step 1. If anything in the spec is contradictory or
@@ -95,9 +95,9 @@ user to confirm.
 
 | Config file | `--package@branch` |
 |---|---|
-| `regular-assertoor.io` | `github.com/silpandaops/sila-package@5.0.1` |
-| `pectra.io` | `github.com/silpandaops/sila-package@5.0.1` |
-| `glamsterdam.io` | `github.com/silpandaops/sila-package@6.1.0` |
+| `regular-assertoor.io` | `github.com/ethpandaops/sila-package@5.0.1` |
+| `pectra.io` | `github.com/ethpandaops/sila-package@5.0.1` |
+| `glamsterdam.io` | `github.com/ethpandaops/sila-package@6.1.0` |
 | `caplin-assertoor.io` | `github.com/erigontech/sila-package@erigontech/fix-caplin-launcher` |
 | `caplin-minimal-assertoor.io` | `github.com/erigontech/sila-package@erigontech/fix-caplin-launcher` |
 | (other / user-supplied) | default `5.0.1`, prompt user if unsure |
@@ -116,13 +116,13 @@ CONFIG="$1"
 # Map config basename → sila-package branch (mirrors the table above).
 case "$(basename "$CONFIG")" in
   glamsterdam.io)
-    PACKAGE_REF="github.com/silpandaops/sila-package@6.1.0" ;;
+    PACKAGE_REF="github.com/ethpandaops/sila-package@6.1.0" ;;
   caplin-assertoor.io|caplin-minimal-assertoor.io)
     PACKAGE_REF="github.com/erigontech/sila-package@erigontech/fix-caplin-launcher" ;;
   regular-assertoor.io|pectra.io)
-    PACKAGE_REF="github.com/silpandaops/sila-package@5.0.1" ;;
+    PACKAGE_REF="github.com/ethpandaops/sila-package@5.0.1" ;;
   *)
-    PACKAGE_REF="github.com/silpandaops/sila-package@5.0.1" ;;
+    PACKAGE_REF="github.com/ethpandaops/sila-package@5.0.1" ;;
 esac
 
 kurtosis run \

@@ -201,6 +201,15 @@ func newCommitmentCalculator(
 	blockRequests chan *blockRequest,
 	out chan commitmentResult,
 ) (*commitmentCalculator, error) {
+	// This calculator folds block N while the exec loop already writes N+1 into
+	// sd.mem; both settings below are what keep that read-safe.
+	if !doms.InMemHistoryReads() {
+		return nil, errors.New("commitmentCalculator: in-mem history reads must be enabled")
+	}
+	if !doms.InlineTouchKeyDisabled() {
+		return nil, errors.New("commitmentCalculator: inline TouchKey must be disabled")
+	}
+
 	// ModeUpdate carries values in its btree for the trie to read; the parallel
 	// trie reads leaf values from the as-of reader, so keep its ModeParallel buffer.
 	sdCtxUpdates := doms.GetCommitmentContext().GetUpdates()
@@ -253,8 +262,9 @@ func newCommitmentCalculator(
 }
 
 func (cc *commitmentCalculator) Start(ctx context.Context) {
-	cc.wg.Add(1)
-	go cc.loop(ctx)
+	cc.wg.Go(func() {
+		cc.loop(ctx)
+	})
 }
 
 func (cc *commitmentCalculator) Stop() {
@@ -267,7 +277,6 @@ func (cc *commitmentCalculator) Stop() {
 
 func (cc *commitmentCalculator) loop(ctx context.Context) {
 	pprof.SetGoroutineLabels(pprof.WithLabels(ctx, pprof.Labels("sub", "calculator")))
-	defer cc.wg.Done()
 	defer close(cc.out) // Signal apply loop that no more results will come.
 
 	// The calculator exits ONLY when cc.in is closed (by the exec loop).
@@ -336,7 +345,7 @@ func (cc *commitmentCalculator) handleMessage(ctx context.Context, msg applyResu
 		// the lazy-load path and never leaks into the trie fold path.
 		if !r.writes.IsEmpty() {
 			cc.asOfReader.txNum = r.txNum
-			cc.state.ApplyWrites(r.writes)
+			cc.state.ApplyWrites(r.writes, r.rules.IsAmsterdam)
 		}
 
 		// A folded-ahead block already emitted its interior step checkpoints from
@@ -533,18 +542,19 @@ func (cc *commitmentCalculator) foldBlockFromBAL(ctx context.Context, pb *pendin
 		lastTxNum: req.lastTxNum,
 	}
 	// SIP-161 empty-removal inputs, matching normalizeWriteSet on the exec path.
-	// IsSIP161Enabled (not IsSpuriousDragon) so a chain with SIP-161 in disabledSIPs
+	// IsEIP161Enabled (not IsSpuriousDragon) so a chain with SIP-161 in disabledEIPs
 	// keeps empty leaves in the fold exactly as exec does.
-	emptyRemoval := req.blockNum != 0 && cc.chainConfig.IsSIP161Enabled(req.blockNum)
+	emptyRemoval := req.blockNum != 0 && cc.chainConfig.IsEIP161Enabled(req.blockNum)
+	sip8246 := cc.chainConfig.IsAmsterdam(req.blockTime)
 	// A block straddling an unfrozen step edge must leave a commitment checkpoint
 	// at that edge (else the step's commitment .kv lags its account/storage .kv).
 	// The per-tx BAL lets the fold checkpoint mid-block, so a straddling block
 	// stays on the fold path instead of dropping to the incremental one.
-	if err := cc.foldStepCheckpoints(ctx, req, emptyRemoval); err != nil {
+	if err := cc.foldStepCheckpoints(ctx, req, emptyRemoval, sip8246); err != nil {
 		cc.fail(ctx, br, err)
 		return
 	}
-	rh, err := cc.foldBALToRoot(ctx, req, math.MaxUint32, emptyRemoval, targetOf(br))
+	rh, err := cc.foldBALToRoot(ctx, req, math.MaxUint32, emptyRemoval, sip8246, targetOf(br))
 	if err != nil {
 		cc.fail(ctx, br, fmt.Errorf("BAL-driven fold block %d: %w", req.blockNum, err))
 		return
@@ -577,7 +587,7 @@ func (cc *commitmentCalculator) foldBlockFromBAL(ctx context.Context, pb *pendin
 // the edge. computeRootFromUpdates saves the checkpoint (ComputeCommitmentLocked
 // with saveStateAfter); the returned root is discarded — there is no header to
 // verify mid-block. Runs before the block-end fold so that builds on it.
-func (cc *commitmentCalculator) foldStepCheckpoints(ctx context.Context, req *blockRequest, emptyRemoval bool) error {
+func (cc *commitmentCalculator) foldStepCheckpoints(ctx context.Context, req *blockRequest, emptyRemoval bool, sip8246 bool) error {
 	ss := cc.doms.StepSize()
 	if ss == 0 {
 		return nil
@@ -587,7 +597,7 @@ func (cc *commitmentCalculator) foldStepCheckpoints(ctx context.Context, req *bl
 			continue
 		}
 		stepBr := &blockResult{BlockNum: req.blockNum, BlockHash: req.blockHash, lastTxNum: edge}
-		if _, err := cc.foldBALToRoot(ctx, req, uint32(edge-req.firstTxNum), emptyRemoval, targetOf(stepBr)); err != nil {
+		if _, err := cc.foldBALToRoot(ctx, req, uint32(edge-req.firstTxNum), emptyRemoval, sip8246, targetOf(stepBr)); err != nil {
 			return fmt.Errorf("BAL-driven step-checkpoint at txNum %d: %w", edge, err)
 		}
 	}
@@ -597,10 +607,10 @@ func (cc *commitmentCalculator) foldStepCheckpoints(ctx context.Context, req *bl
 // foldBALToRoot builds a calcState from the BAL restricted to maxTxIndex,
 // flushes it to a fresh updates buffer, and computes the root at t. Shared by
 // the block-end fold and the mid-block step checkpoints so the two can't drift.
-func (cc *commitmentCalculator) foldBALToRoot(ctx context.Context, req *blockRequest, maxTxIndex uint32, emptyRemoval bool, t commitTarget) ([]byte, error) {
+func (cc *commitmentCalculator) foldBALToRoot(ctx context.Context, req *blockRequest, maxTxIndex uint32, emptyRemoval bool, sip8246 bool, t commitTarget) ([]byte, error) {
 	reader := &asOfStateReader{sd: cc.doms, roTx: cc.roTx, txNum: t.lastTxNum + 1}
 	balState := newCalcState(reader, cc.logger, cc.logPrefix)
-	balState.LoadFromBALUpTo(req.bal, maxTxIndex, emptyRemoval, cc.chainConfig.Aura != nil)
+	balState.LoadFromBALUpTo(req.bal, maxTxIndex, emptyRemoval, cc.chainConfig.Aura != nil, sip8246)
 	if err := balState.LazyLoadErr(); err != nil {
 		return nil, fmt.Errorf("lazy-load: %w", err)
 	}
@@ -867,7 +877,7 @@ func (cc *commitmentCalculator) publish(ctx context.Context, r commitmentResult)
 // number-only GetChangesetByBlockNum returns the first match in
 // non-deterministic map iteration order. That non-determinism caused the
 // calculator's [state] write for canonical block 1 to land in the fork's
-// block 1 CS during the TestBlockchainHeadsrchainReorgConsistency
+// block 1 CS during the TestBlockchainHeaderchainReorgConsistency
 // reproducer, leaving canonical block 1's CS without [state] and producing
 // off-by-one wrong-trie-root chains on the next iteration's re-execution.
 //
@@ -910,7 +920,7 @@ func (cc *commitmentCalculator) computeWithBlockAccumulator(ctx context.Context,
 	//
 	// Inside the lock we must use the *Locked variants — the public
 	// counterparts re-acquire the same Mutex and would self-deadlock.
-	defer cc.doms.SwapChangesetAccumulatorLocked(cs)()
+	defer cc.doms.SwapCommitmentDiffLocked(cs)()
 	return cc.doms.ComputeCommitmentLocked(ctx, cc.roTx, true, t.blockNum, t.lastTxNum, cc.logPrefix, nil)
 }
 

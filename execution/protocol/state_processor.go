@@ -29,7 +29,7 @@ import (
 	"github.com/sila-chain/sila-erigon/execution/types"
 	"github.com/sila-chain/sila-erigon/execution/types/accounts"
 	"github.com/sila-chain/sila-erigon/execution/vm"
-	"github.com/sila-chain/sila-erigon/execution/vm/savmtypes"
+	"github.com/sila-chain/sila-erigon/execution/vm/evmtypes"
 )
 
 type GasUsed struct {
@@ -56,13 +56,13 @@ func SetGasUsed(h *types.Header, gu *GasUsed) {
 // indicating the block was invalid.
 func applyTransaction(config *chain.Config, engine rules.EngineReader, gp *GasPool, ibs *state.IntraBlockState,
 	stateWriter state.StateWriter, header *types.Header, txn types.Transaction, gasUsed *GasUsed,
-	savm *vm.SAVM, cfg vm.Config) (*types.Receipt, error) {
+	evm *vm.EVM, cfg vm.Config) (*types.Receipt, error) {
 	var (
 		receipt *types.Receipt
 		err     error
 	)
 
-	rules := savm.ChainRules()
+	rules := evm.ChainRules()
 	blockNum := header.Number.Uint64()
 	msg, err := txn.AsMessage(*types.MakeSigner(config, blockNum, header.Time), header.BaseFee, rules)
 	if err != nil {
@@ -72,7 +72,7 @@ func applyTransaction(config *chain.Config, engine rules.EngineReader, gp *GasPo
 
 	if cfg.Tracer != nil {
 		if cfg.Tracer.OnTxStart != nil {
-			cfg.Tracer.OnTxStart(savm.GetVMContext(), txn, msg.From())
+			cfg.Tracer.OnTxStart(evm.GetVMContext(), txn, msg.From())
 		}
 		if cfg.Tracer.OnTxEnd != nil {
 			defer func() {
@@ -81,14 +81,14 @@ func applyTransaction(config *chain.Config, engine rules.EngineReader, gp *GasPo
 		}
 	}
 
-	txContext := NewSAVMTxContext(msg)
+	txContext := NewEVMTxContext(msg)
 	if cfg.TraceJumpDest {
 		txContext.TxHash = txn.Hash()
 	}
 
-	// Update the savm with the new transaction context.
-	savm.Reset(txContext, ibs)
-	result, err := ApplyMessage(savm, msg, gp, true /* refunds */, false /* gasBailout */, engine)
+	// Update the evm with the new transaction context.
+	evm.Reset(txContext, ibs)
+	result, err := ApplyMessage(evm, msg, gp, true /* refunds */, false /* gasBailout */, engine)
 	if err != nil {
 		return nil, err
 	}
@@ -104,7 +104,7 @@ func applyTransaction(config *chain.Config, engine rules.EngineReader, gp *GasPo
 	// based on the sip phase, we're passing whether the root touch-delete accounts.
 	if !cfg.NoReceipts {
 		// by the txn
-		receipt = MakeReceipt(&header.Number, header.Hash(), msg, txn, gasUsed.Receipt, result, ibs, savm)
+		receipt = MakeReceipt(&header.Number, header.Hash(), msg, txn, gasUsed.Receipt, result, ibs, evm)
 	}
 
 	return receipt, err
@@ -118,23 +118,23 @@ func ApplyTransaction(config *chain.Config, blockHashFunc func(n uint64) (common
 	author accounts.Address, gp *GasPool, ibs *state.IntraBlockState, stateWriter state.StateWriter,
 	header *types.Header, txn types.Transaction, gasUsed *GasUsed, cfg vm.Config,
 ) (*types.Receipt, error) {
-	// Create a new context to be used in the SAVM environment
-	blockContext := NewSAVMBlockContext(header, blockHashFunc, engine, author, config)
-	vmenv := vm.NewSAVM(blockContext, savmtypes.TxContext{}, ibs, config, cfg)
+	// Create a new context to be used in the EVM environment
+	blockContext := NewEVMBlockContext(header, blockHashFunc, engine, author, config)
+	vmenv := vm.NewEVM(blockContext, evmtypes.TxContext{}, ibs, config, cfg)
 
 	return applyTransaction(config, engine, gp, ibs, stateWriter, header, txn, gasUsed, vmenv, cfg)
 }
 
-func CreateSAVM(config *chain.Config, blockHashFunc func(n uint64) (common.Hash, error), engine rules.EngineReader, author accounts.Address, ibs *state.IntraBlockState, header *types.Header, cfg vm.Config) *vm.SAVM {
-	// Create a new context to be used in the SAVM environment
-	blockContext := NewSAVMBlockContext(header, blockHashFunc, engine, author, config)
-	return vm.NewSAVM(blockContext, savmtypes.TxContext{}, ibs, config, cfg)
+func CreateEVM(config *chain.Config, blockHashFunc func(n uint64) (common.Hash, error), engine rules.EngineReader, author accounts.Address, ibs *state.IntraBlockState, header *types.Header, cfg vm.Config) *vm.EVM {
+	// Create a new context to be used in the EVM environment
+	blockContext := NewEVMBlockContext(header, blockHashFunc, engine, author, config)
+	return vm.NewEVM(blockContext, evmtypes.TxContext{}, ibs, config, cfg)
 }
 
-func ApplyTransactionWithSAVM(config *chain.Config, engine rules.EngineReader, gp *GasPool,
+func ApplyTransactionWithEVM(config *chain.Config, engine rules.EngineReader, gp *GasPool,
 	ibs *state.IntraBlockState,
 	stateWriter state.StateWriter, header *types.Header, txn types.Transaction, gasUsed *GasUsed,
-	cfg vm.Config, vmenv *vm.SAVM,
+	cfg vm.Config, vmenv *vm.EVM,
 ) (*types.Receipt, error) {
 	return applyTransaction(config, engine, gp, ibs, stateWriter, header, txn, gasUsed, vmenv, cfg)
 }
@@ -145,9 +145,9 @@ func MakeReceipt(
 	msg *types.Message,
 	txn types.Transaction,
 	cumulativeGasUsed uint64,
-	result *savmtypes.ExecutionResult,
+	result *evmtypes.ExecutionResult,
 	ibs *state.IntraBlockState,
-	savm *vm.SAVM,
+	evm *vm.EVM,
 ) *types.Receipt {
 	receipt := &types.Receipt{Type: txn.Type(), CumulativeGasUsed: cumulativeGasUsed}
 	if result.Failed() {
@@ -166,7 +166,7 @@ func MakeReceipt(
 	}
 	// If the transaction created a contract, store the creation address in the receipt.
 	if msg.To().IsNil() {
-		receipt.ContractAddress = types.CreateAddress(savm.Origin.Value(), txn.GetNonce())
+		receipt.ContractAddress = types.CreateAddress(evm.Origin.Value(), txn.GetNonce())
 	}
 	// Set the receipt logs and create a bloom for filtering
 	receipt.Logs = ibs.GetLogs(ibs.TxnIndex(), txn.Hash(), blockNumber.Uint64(), blockHash)

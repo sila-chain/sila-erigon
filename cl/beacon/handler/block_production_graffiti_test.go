@@ -30,7 +30,7 @@ import (
 	"github.com/sila-chain/sila-erigon/cl/phase1/execution_client"
 	"github.com/sila-chain/sila-erigon/common"
 	"github.com/sila-chain/sila-erigon/db/version"
-	"github.com/sila-chain/sila-erigon/execution/engineapi/engine_types"
+	"github.com/sila-chain/sila-erigon/execution/engineapi/silaEngine_types"
 )
 
 func graffitiText(g common.Hash) string {
@@ -60,7 +60,7 @@ func TestFetchExecutionClientVersion(t *testing.T) {
 		ctrl := gomock.NewController(t)
 		engine := execution_client.NewMockExecutionEngine(ctrl)
 		engine.EXPECT().GetClientVersionV1(gomock.Any(), gomock.Any()).
-			Return([]engine_types.ClientVersionV1{{Code: "GE", Commit: "0xc3d4e5f6"}}, nil).
+			Return([]silaEngine_types.ClientVersionV1{{Code: "GE", Commit: "0xc3d4e5f6"}}, nil).
 			Times(1)
 
 		a := &ApiHandler{engine: engine, version: "1.2.3"}
@@ -86,7 +86,7 @@ func TestFetchExecutionClientVersion(t *testing.T) {
 		ctrl := gomock.NewController(t)
 		engine := execution_client.NewMockExecutionEngine(ctrl)
 		engine.EXPECT().GetClientVersionV1(gomock.Any(), gomock.Any()).
-			Return([]engine_types.ClientVersionV1{}, nil).
+			Return([]silaEngine_types.ClientVersionV1{}, nil).
 			Times(1)
 
 		a := &ApiHandler{engine: engine, version: "1.2.3"}
@@ -101,7 +101,7 @@ func TestFetchExecutionClientVersion(t *testing.T) {
 			engine.EXPECT().GetClientVersionV1(gomock.Any(), gomock.Any()).
 				Return(nil, errors.New("timeout")),
 			engine.EXPECT().GetClientVersionV1(gomock.Any(), gomock.Any()).
-				Return([]engine_types.ClientVersionV1{{Code: "GE", Commit: "0xc3d4e5f6"}}, nil),
+				Return([]silaEngine_types.ClientVersionV1{{Code: "GE", Commit: "0xc3d4e5f6"}}, nil),
 		)
 
 		a := &ApiHandler{engine: engine, version: "1.2.3"}
@@ -119,13 +119,13 @@ func TestDefaultGraffiti(t *testing.T) {
 
 	t.Run("cached execution client version yields full graffiti", func(t *testing.T) {
 		a := &ApiHandler{version: "1.2.3"}
-		a.elClientVersion.Store(&engine_types.ClientVersionV1{Code: "GE", Commit: "0xc3d4e5f6"})
+		a.elClientVersion.Store(&silaEngine_types.ClientVersionV1{Code: "GE", Commit: "0xc3d4e5f6"})
 		require.Equal(t, "GEc3d4"+caplinClientCode+clCommit, graffitiText(a.defaultGraffiti()))
 	})
 
 	t.Run("over-long execution client code is clamped to two bytes", func(t *testing.T) {
 		a := &ApiHandler{version: "1.2.3"}
-		a.elClientVersion.Store(&engine_types.ClientVersionV1{Code: "GETH", Commit: "0xc3d4e5f6"})
+		a.elClientVersion.Store(&silaEngine_types.ClientVersionV1{Code: "GETH", Commit: "0xc3d4e5f6"})
 		require.Equal(t, "GEc3d4"+caplinClientCode+clCommit, graffitiText(a.defaultGraffiti()))
 	})
 
@@ -145,9 +145,9 @@ func TestDefaultGraffiti(t *testing.T) {
 		engine := execution_client.NewMockExecutionEngine(ctrl)
 		release := make(chan struct{})
 		engine.EXPECT().GetClientVersionV1(gomock.Any(), gomock.Any()).
-			DoAndReturn(func(context.Context, *engine_types.ClientVersionV1) ([]engine_types.ClientVersionV1, error) {
+			DoAndReturn(func(context.Context, *silaEngine_types.ClientVersionV1) ([]silaEngine_types.ClientVersionV1, error) {
 				<-release
-				return []engine_types.ClientVersionV1{{Code: "GE", Commit: "0xc3d4e5f6"}}, nil
+				return []silaEngine_types.ClientVersionV1{{Code: "GE", Commit: "0xc3d4e5f6"}}, nil
 			}).
 			Times(1)
 
@@ -165,20 +165,18 @@ func TestDefaultGraffiti(t *testing.T) {
 		engine := execution_client.NewMockExecutionEngine(ctrl)
 		release := make(chan struct{})
 		engine.EXPECT().GetClientVersionV1(gomock.Any(), gomock.Any()).
-			DoAndReturn(func(context.Context, *engine_types.ClientVersionV1) ([]engine_types.ClientVersionV1, error) {
+			DoAndReturn(func(context.Context, *silaEngine_types.ClientVersionV1) ([]silaEngine_types.ClientVersionV1, error) {
 				<-release
-				return []engine_types.ClientVersionV1{{Code: "GE", Commit: "0xc3d4e5f6"}}, nil
+				return []silaEngine_types.ClientVersionV1{{Code: "GE", Commit: "0xc3d4e5f6"}}, nil
 			}).
 			Times(1)
 
 		a := &ApiHandler{engine: engine, version: "1.2.3"}
 		var wg sync.WaitGroup
-		for i := 0; i < 16; i++ {
-			wg.Add(1)
-			go func() {
-				defer wg.Done()
+		for range 16 {
+			wg.Go(func() {
 				_ = a.defaultGraffiti()
-			}()
+			})
 		}
 		wg.Wait() // returns while the engine call is still blocked, proving proposals never block on it
 		close(release)

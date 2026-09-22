@@ -102,8 +102,8 @@ func DataDirForNetwork(datadir string, network string) string {
 		return networkDataDirCheckingLegacy(datadir, "hoodi")
 	case networkname.Amoy:
 		return networkDataDirCheckingLegacy(datadir, "amoy")
-	case networkname.BorSilaMainnet:
-		return networkDataDirCheckingLegacy(datadir, "bor-sila-mainnet")
+	case networkname.BorMainnet:
+		return networkDataDirCheckingLegacy(datadir, "bor-mainnet")
 	case networkname.Mumbai:
 		return networkDataDirCheckingLegacy(datadir, "mumbai")
 	case networkname.BorDevnet:

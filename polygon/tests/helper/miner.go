@@ -14,9 +14,9 @@ import (
 	"github.com/sila-chain/sila-erigon/common/crypto"
 	"github.com/sila-chain/sila-erigon/common/log/v3"
 	"github.com/sila-chain/sila-erigon/db/datadir"
-	"github.com/sila-chain/sila-erigon/db/downloader/downloadsrcfg"
+	"github.com/sila-chain/sila-erigon/db/downloader/downloadercfg"
 	"github.com/sila-chain/sila-erigon/db/version"
-	"github.com/sila-chain/sila-erigon/execution/builder/buildsrcfg"
+	"github.com/sila-chain/sila-erigon/execution/builder/buildercfg"
 	"github.com/sila-chain/sila-erigon/execution/types"
 	"github.com/sila-chain/sila-erigon/node"
 	"github.com/sila-chain/sila-erigon/node/direct"
@@ -76,7 +76,7 @@ func InitMiner(
 		Dirs:    datadir.New(dirName),
 		P2P: p2p.Config{
 			ListenAddr:      ":0",
-			ProtocolVersion: []uint{direct.SIL68},
+			ProtocolVersion: []uint{direct.ETH68},
 			NoDiscovery:     true,
 			NoDial:          true,
 			MaxPeers:        1,
@@ -108,12 +108,12 @@ func InitMiner(
 		return
 	}
 
-	torrentLogLevel, err := downloadsrcfg.Int2LogLevel(3)
+	torrentLogLevel, err := downloadercfg.Int2LogLevel(3)
 	if err != nil {
 		return nil, nil, err
 	}
 
-	downloaderConfig, err := downloadsrcfg.New(
+	downloaderConfig, err := downloadercfg.New(
 		ctx,
 		datadir.New(dirName),
 		nodeCfg.Version,
@@ -123,7 +123,7 @@ func InitMiner(
 		[]string{},
 		"",
 		utils.DbWriteMapFlag.Value,
-		downloadsrcfg.NewCfgOpts{
+		downloadercfg.NewCfgOpts{
 			DownloadRateLimit: downloadRate.TorrentRateLimit(),
 			UploadRateLimit:   uploadRate.TorrentRateLimit(),
 		},
@@ -138,8 +138,8 @@ func InitMiner(
 		NetworkID: genesis.Config.ChainID.Uint64(),
 		TxPool:    txpoolcfg.DefaultConfig,
 		GPO:       silconfig.Defaults.GPO,
-		Builder: buildsrcfg.BuilderConfig{
-			Silerbase:  crypto.PubkeyToAddress(privKey.PublicKey),
+		Builder: buildercfg.BuilderConfig{
+			Etherbase:  crypto.PubkeyToAddress(privKey.PublicKey),
 			GasLimit:   &genesis.GasLimit,
 			EnabledPOS: true,
 		},
@@ -147,7 +147,7 @@ func InitMiner(
 		Downloader:      downloaderConfig,
 		WithoutHeimdall: withoutHeimdall,
 		RPCGasCap:       50000000,
-		RPCTxFeeCap:     1, // 1 siler
+		RPCTxFeeCap:     1, // 1 sila
 		Snapshot:        silconfig.BlocksFreezing{NoDownloader: true, ChainName: genesis.Config.ChainName},
 		StateStream:     true,
 	}

@@ -17,16 +17,17 @@
 package sil_clock
 
 import (
+	"cmp"
 	"encoding/binary"
 	"fmt"
 	"math"
 	"slices"
-	"sort"
 	"time"
 
 	"github.com/sila-chain/sila-erigon/cl/clparams"
 	"github.com/sila-chain/sila-erigon/cl/utils"
 	"github.com/sila-chain/sila-erigon/common"
+	"github.com/sila-chain/sila-erigon/common/crypto"
 )
 
 var maximumClockDisparity = 500 * time.Millisecond
@@ -63,11 +64,11 @@ func forkList(schedule map[common.Bytes4]clparams.VersionScheduleEntry) (f []for
 	for version, entry := range schedule {
 		f = append(f, forkNode{epoch: entry.Epoch, version: version, stateVersion: entry.StateVersion})
 	}
-	sort.Slice(f, func(i, j int) bool {
-		if f[i].epoch == f[j].epoch {
-			return f[i].stateVersion < f[j].stateVersion
+	slices.SortFunc(f, func(a, b forkNode) int {
+		if a.epoch == b.epoch {
+			return cmp.Compare(a.stateVersion, b.stateVersion)
 		}
-		return f[i].epoch < f[j].epoch
+		return cmp.Compare(a.epoch, b.epoch)
 	})
 	return
 }
@@ -79,7 +80,7 @@ type silaClockImpl struct {
 	forkDigestToVersion   map[common.Bytes4]clparams.StateVersion
 }
 
-func NewSilaClock(genesisTime uint64, genesisValidatorsRoot common.Hash, beaconCfg *clparams.BeaconChainConfig) SilaClock {
+func NewEthereumClock(genesisTime uint64, genesisValidatorsRoot common.Hash, beaconCfg *clparams.BeaconChainConfig) SilaClock {
 	impl := &silaClockImpl{
 		genesisTime:           genesisTime,
 		beaconCfg:             beaconCfg,
@@ -262,8 +263,8 @@ func (t *silaClockImpl) xorDigestWithBlobParams(digest *common.Bytes4, epoch uin
 	blobParamsBytes := make([]byte, 16)
 	binary.LittleEndian.PutUint64(blobParamsBytes[:8], blobParams.Epoch)
 	binary.LittleEndian.PutUint64(blobParamsBytes[8:], blobParams.MaxBlobsPerBlock)
-	blobParamsHash := utils.Sha256(blobParamsBytes)
-	for i := 0; i < 4; i++ {
+	blobParamsHash := crypto.Sha256(blobParamsBytes)
+	for i := range 4 {
 		digest[i] ^= blobParamsHash[i]
 	}
 }
@@ -299,5 +300,5 @@ func (t *silaClockImpl) GenesisTime() uint64 {
 func computeForkDataRoot(version [4]byte, genesisValidatorsRoot common.Hash) common.Hash {
 	var currentVersion32 common.Hash
 	copy(currentVersion32[:], version[:])
-	return utils.Sha256(currentVersion32[:], genesisValidatorsRoot[:])
+	return crypto.Sha256(currentVersion32[:], genesisValidatorsRoot[:])
 }

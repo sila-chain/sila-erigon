@@ -39,7 +39,7 @@ and Gloas helper extensions in `epbs.go`.
 | `accessors.go`: `GetNextSyncCommitteeIndices` | Altair `get_next_sync_committee_indices`; Gloas modified balance-weighted selection |
 | `util.go`: `GetIndexedAttestation` | Phase0 `get_indexed_attestation` |
 | `util.go`: `GetValidatorFromDeposit` | Phase0 deposit validator construction inside `process_deposit` |
-| `util.go`: `HasSil1WithdrawalCredential`, `HasCompoundingWithdrawalCredential`, `HasExecutionWithdrawalCredential` | Capella/Electra withdrawal credential helpers |
+| `util.go`: `HasEth1WithdrawalCredential`, `HasCompoundingWithdrawalCredential`, `HasExecutionWithdrawalCredential` | Capella/Electra withdrawal credential helpers |
 | `util.go`: `ComputeActivationExitEpoch` | Phase0 `compute_activation_exit_epoch` |
 | `util.go`: `GetActivationExitChurnLimit`, `GetBalanceChurnLimit`, `GetConsolidationChurnLimit`, `QueueExcessActiveBalance` | Electra activation/exit balance churn and consolidation helpers |
 | `util.go`: `GetValidatorsCustodyRequirement` | SilaFulu data-column custody helper |

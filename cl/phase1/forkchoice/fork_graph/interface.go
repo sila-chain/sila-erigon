@@ -20,7 +20,7 @@ import (
 	"github.com/sila-chain/sila-erigon/cl/cltypes"
 	"github.com/sila-chain/sila-erigon/cl/cltypes/solid"
 	"github.com/sila-chain/sila-erigon/cl/phase1/core/state"
-	"github.com/sila-chain/sila-erigon/cl/transition/impl/sil2"
+	"github.com/sila-chain/sila-erigon/cl/transition/impl/eth2"
 	"github.com/sila-chain/sila-erigon/common"
 )
 
@@ -47,7 +47,7 @@ type ForkGraph interface {
 	AnchorSlot() uint64
 	AnchorRoot() common.Hash
 	Prune(uint64) error
-	GetBlockRewards(blockRoot common.Hash) (*sil2.BlockRewardsCollector, bool)
+	GetBlockRewards(blockRoot common.Hash) (*eth2.BlockRewardsCollector, bool)
 	LowestAvailableSlot() uint64
 	GetLightClientBootstrap(blockRoot common.Hash) (*cltypes.LightClientBootstrap, bool)
 	NewestLightClientUpdate() *cltypes.LightClientUpdate

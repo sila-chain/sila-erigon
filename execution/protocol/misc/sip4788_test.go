@@ -29,10 +29,10 @@ import (
 // noopSyscall is a no-op system call that satisfies the rules.SystemCall signature.
 func noopSyscall(_ accounts.Address, _ []byte) ([]byte, error) { return nil, nil }
 
-// TestApplyBeaconRootSip4788_V2Preferred verifies that when both
+// TestApplyBeaconRootEip4788_V2Preferred verifies that when both
 // OnSystemCallStartV2 and OnSystemCallStart are set, the V2 hook is
 // called (with the provided VMContext) and the V1 hook is NOT called.
-func TestApplyBeaconRootSip4788_V2Preferred(t *testing.T) {
+func TestApplyBeaconRootEip4788_V2Preferred(t *testing.T) {
 	var receivedCtx *tracing.VMContext
 	v1Called := false
 
@@ -48,7 +48,7 @@ func TestApplyBeaconRootSip4788_V2Preferred(t *testing.T) {
 		},
 	}
 
-	ApplyBeaconRootSip4788(&root, noopSyscall, tracer, vmctx)
+	ApplyBeaconRootEip4788(&root, noopSyscall, tracer, vmctx)
 
 	require.Same(t, vmctx, receivedCtx,
 		"V2 hook must receive the exact VMContext pointer")
@@ -56,9 +56,9 @@ func TestApplyBeaconRootSip4788_V2Preferred(t *testing.T) {
 		"V1 hook must not be called when V2 is available and vmctx is non-nil")
 }
 
-// TestApplyBeaconRootSip4788_V1FallbackWhenNoV2 verifies that when
+// TestApplyBeaconRootEip4788_V1FallbackWhenNoV2 verifies that when
 // OnSystemCallStartV2 is nil, the legacy OnSystemCallStart hook is called.
-func TestApplyBeaconRootSip4788_V1FallbackWhenNoV2(t *testing.T) {
+func TestApplyBeaconRootEip4788_V1FallbackWhenNoV2(t *testing.T) {
 	v1Called := false
 	root := common.Hash{0x01}
 	vmctx := &tracing.VMContext{BlockNumber: 42}
@@ -69,17 +69,17 @@ func TestApplyBeaconRootSip4788_V1FallbackWhenNoV2(t *testing.T) {
 		},
 	}
 
-	ApplyBeaconRootSip4788(&root, noopSyscall, tracer, vmctx)
+	ApplyBeaconRootEip4788(&root, noopSyscall, tracer, vmctx)
 
 	require.True(t, v1Called,
 		"V1 hook must be called when V2 is nil")
 }
 
-// TestApplyBeaconRootSip4788_V1FallbackWhenVMContextNil verifies the
+// TestApplyBeaconRootEip4788_V1FallbackWhenVMContextNil verifies the
 // nil-VMContext guard: when vmctx is nil, the function must fall back to
 // the V1 hook even if V2 is set, to prevent nil-pointer panics in tracers
 // that dereference the context.
-func TestApplyBeaconRootSip4788_V1FallbackWhenVMContextNil(t *testing.T) {
+func TestApplyBeaconRootEip4788_V1FallbackWhenVMContextNil(t *testing.T) {
 	v2Called := false
 	v1Called := false
 	root := common.Hash{0x01}
@@ -93,7 +93,7 @@ func TestApplyBeaconRootSip4788_V1FallbackWhenVMContextNil(t *testing.T) {
 		},
 	}
 
-	ApplyBeaconRootSip4788(&root, noopSyscall, tracer, nil)
+	ApplyBeaconRootEip4788(&root, noopSyscall, tracer, nil)
 
 	require.False(t, v2Called,
 		"V2 hook must not be called when vmctx is nil")
@@ -101,10 +101,10 @@ func TestApplyBeaconRootSip4788_V1FallbackWhenVMContextNil(t *testing.T) {
 		"V1 hook must be called as fallback when vmctx is nil")
 }
 
-// TestApplyBeaconRootSip4788_OnSystemCallEndDeferred verifies that
+// TestApplyBeaconRootEip4788_OnSystemCallEndDeferred verifies that
 // OnSystemCallEnd is called after the syscall completes, regardless
 // of whether the start hook is V1 or V2.
-func TestApplyBeaconRootSip4788_OnSystemCallEndDeferred(t *testing.T) {
+func TestApplyBeaconRootEip4788_OnSystemCallEndDeferred(t *testing.T) {
 	var callOrder []string
 	root := common.Hash{0x01}
 
@@ -117,18 +117,18 @@ func TestApplyBeaconRootSip4788_OnSystemCallEndDeferred(t *testing.T) {
 		},
 	}
 
-	ApplyBeaconRootSip4788(&root, noopSyscall, tracer, nil)
+	ApplyBeaconRootEip4788(&root, noopSyscall, tracer, nil)
 
 	require.Equal(t, []string{"start", "end"}, callOrder,
 		"OnSystemCallEnd must be called after the syscall completes")
 }
 
-// TestApplyBeaconRootSip4788_NilTracerNoPanic verifies that passing a nil
+// TestApplyBeaconRootEip4788_NilTracerNoPanic verifies that passing a nil
 // tracer (the common un-traced import path) does not panic.
-func TestApplyBeaconRootSip4788_NilTracerNoPanic(t *testing.T) {
+func TestApplyBeaconRootEip4788_NilTracerNoPanic(t *testing.T) {
 	root := common.Hash{0x01}
 
 	require.NotPanics(t, func() {
-		ApplyBeaconRootSip4788(&root, noopSyscall, nil, nil)
+		ApplyBeaconRootEip4788(&root, noopSyscall, nil, nil)
 	})
 }

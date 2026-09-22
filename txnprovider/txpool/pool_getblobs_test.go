@@ -70,7 +70,7 @@ func TestGetBlobsRemovedAfterMined(t *testing.T) {
 
 	var addr [20]byte
 	addr[0] = 1
-	acc := accounts3.Account{Nonce: 1, Balance: *uint256.NewInt(1 * common.Siler), CodeHash: accounts3.EmptyCodeHash, Incarnation: 1}
+	acc := accounts3.Account{Nonce: 1, Balance: *uint256.NewInt(1 * common.Sila), CodeHash: accounts3.EmptyCodeHash, Incarnation: 1}
 	blockChange := &remoteproto.StateChangeBatch{
 		StateVersionId:       1,
 		PendingBlockBaseFee:  200_000,
@@ -139,10 +139,10 @@ func newGetBlobsTestPool(tb testing.TB, numAccounts int) (*TxPool, context.Conte
 		PendingBlobFeePerGas: 100_000,
 		ChangeBatch:          []*remoteproto.StateChange{{BlockHeight: 0, BlockHash: h1}},
 	}
-	acc := accounts3.Account{Nonce: 0, Balance: *uint256.NewInt(1 * common.Siler), CodeHash: accounts3.EmptyCodeHash, Incarnation: 1}
+	acc := accounts3.Account{Nonce: 0, Balance: *uint256.NewInt(1 * common.Sila), CodeHash: accounts3.EmptyCodeHash, Incarnation: 1}
 	v := accounts3.SerialiseV3(&acc)
 	var addr [20]byte
-	for i := 0; i < numAccounts; i++ {
+	for i := range numAccounts {
 		addr[0] = uint8(i + 1)
 		change.ChangeBatch[0].Changes = append(change.ChangeBatch[0].Changes, &remoteproto.AccountChange{
 			Action:  remoteproto.Action_UPSERT,

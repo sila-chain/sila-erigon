@@ -40,7 +40,7 @@ import (
 	"github.com/sila-chain/sila-erigon/execution/chain"
 	"github.com/sila-chain/sila-erigon/execution/types"
 	"github.com/sila-chain/sila-erigon/execution/vm"
-	"github.com/sila-chain/sila-erigon/execution/vm/savmtypes"
+	"github.com/sila-chain/sila-erigon/execution/vm/evmtypes"
 	"github.com/sila-chain/sila-erigon/rpc"
 	"github.com/sila-chain/sila-erigon/rpc/silapi"
 	"github.com/sila-chain/sila-erigon/rpc/jsonrpc/contracts"
@@ -48,26 +48,26 @@ import (
 	"github.com/sila-chain/sila-erigon/rpc/rpccfg"
 )
 
-// Pins that an SAVM stored after the deadline has already fired is still cancelled.
-func TestSetupSAVMTimeoutCancelsSAVMStoredAfterExpiry(t *testing.T) {
+// Pins that an EVM stored after the deadline has already fired is still cancelled.
+func TestSetupEVMTimeoutCancelsEVMStoredAfterExpiry(t *testing.T) {
 	parent, cancelParent := context.WithCancel(context.Background())
 	cancelParent()
 
-	_, storeSAVM, cleanup := setupSAVMTimeout(parent, time.Hour)
+	_, storeEVM, cleanup := setupEVMTimeout(parent, time.Hour)
 	defer cleanup()
 
-	// let the one-shot AfterFunc fire before any SAVM is registered
+	// let the one-shot AfterFunc fire before any EVM is registered
 	time.Sleep(50 * time.Millisecond)
 
-	savm := vm.NewSAVM(savmtypes.BlockContext{}, savmtypes.TxContext{}, nil, chain.AllProtocolChanges, vm.Config{})
-	storeSAVM(savm)
-	require.True(t, savm.Cancelled())
+	evm := vm.NewEVM(evmtypes.BlockContext{}, evmtypes.TxContext{}, nil, chain.AllProtocolChanges, vm.Config{})
+	storeEVM(evm)
+	require.True(t, evm.Cancelled())
 }
 
 func TestCallManyEmptyBundles(t *testing.T) {
 	m, _, _ := rpcdaemontest.CreateTestExecModule(t)
 	baseApi := newBaseApiForTest(m)
-	api := newSilApiForTest(baseApi, m.DB, nil, nil)
+	api := newEthApiForTest(baseApi, m.DB, nil, nil)
 	debugApi := NewPrivateDebugAPI(baseApi, m.DB, nil, 5000000, false)
 	ctx := context.Background()
 
@@ -148,7 +148,7 @@ func TestCallMany(t *testing.T) {
 
 	db := contractBackend.DB()
 	engine := contractBackend.Engine()
-	api := newSilApiForTest(NewBaseApi(nil, stateCache, contractBackend.BlockReader(), false, rpccfg.DefaultSavmCallTimeout, engine, datadir.New(t.TempDir()), nil, 0, 0, 0), db, nil, nil)
+	api := newEthApiForTest(NewBaseApi(nil, stateCache, contractBackend.BlockReader(), engine, nil, &rpccfg.BaseApiConfig{Dirs: datadir.New(t.TempDir())}), db, nil, nil)
 
 	callArgAddr1 := silapi.CallArgs{From: &address, To: &tokenAddr, Nonce: &nonce,
 		MaxPriorityFeePerGas: (*hexutil.Big)(big.NewInt(1e9)),

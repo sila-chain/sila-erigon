@@ -24,25 +24,27 @@ import (
 
 	"github.com/sila-chain/sila-erigon/common"
 	"github.com/sila-chain/sila-erigon/execution/chain"
+	"github.com/sila-chain/sila-erigon/execution/protocol/mdgas"
 	"github.com/sila-chain/sila-erigon/execution/protocol/misc"
 	"github.com/sila-chain/sila-erigon/execution/protocol/params"
 	"github.com/sila-chain/sila-erigon/execution/state"
+	"github.com/sila-chain/sila-erigon/execution/tracing"
 	"github.com/sila-chain/sila-erigon/execution/types"
 	"github.com/sila-chain/sila-erigon/execution/types/accounts"
 	"github.com/sila-chain/sila-erigon/execution/vm"
-	"github.com/sila-chain/sila-erigon/execution/vm/savmtypes"
+	"github.com/sila-chain/sila-erigon/execution/vm/evmtypes"
 )
 
-// newTestSAVM creates a minimal SAVM suitable for state transition tests.
+// newTestEVM creates a minimal EVM suitable for state transition tests.
 // Uses NoBaseFee + zero gas prices so no sender balance is required.
-func newTestSAVM(ibs *state.IntraBlockState, cfg *chain.Config, blockGasLimit uint64) *vm.SAVM {
-	blockCtx := savmtypes.BlockContext{
+func newTestEVM(ibs *state.IntraBlockState, cfg *chain.Config, blockGasLimit uint64) *vm.EVM {
+	blockCtx := evmtypes.BlockContext{
 		CanTransfer: CanTransfer,
 		Transfer:    misc.Transfer,
 		GasLimit:    blockGasLimit,
 	}
-	txCtx := savmtypes.TxContext{}
-	return vm.NewSAVM(blockCtx, txCtx, ibs, cfg, vm.Config{NoBaseFee: true})
+	txCtx := evmtypes.TxContext{}
+	return vm.NewEVM(blockCtx, txCtx, ibs, cfg, vm.Config{NoBaseFee: true})
 }
 
 // newSimpleTransferMsg creates a zero-value transfer message with the given gas limit.
@@ -59,29 +61,30 @@ func newSimpleTransferMsg(from, to accounts.Address, gas uint64, checkGas bool) 
 	)
 }
 
-// TestSIP7825_GasPoolPreservedOnReject verifies that when a transaction is
+// TestEIP7825_GasPoolPreservedOnReject verifies that when a transaction is
 // rejected by the SIP-7825 gas limit cap, the block gas pool is NOT depleted.
 //
 // Regression test for the bug where buyGas() debited the pool before the cap
 // check, and on rejection the debit was never reversed — exhausting the pool
 // mid-block and causing subsequent valid transactions to fail with "gas limit
 // reached".
-func TestSIP7825_GasPoolPreservedOnReject(t *testing.T) {
+func TestEIP7825_GasPoolPreservedOnReject(t *testing.T) {
 	t.Parallel()
 
 	const blockGasLimit = 30_000_000
 
 	sender := accounts.InternAddress(common.HexToAddress("0x1111111111111111111111111111111111111111"))
 	recipient := accounts.InternAddress(common.HexToAddress("0x2222222222222222222222222222222222222222"))
-	cfg := chain.TestChainSilaOsakaConfig
+	cfg := chain.TestChainOsakaConfig
 
 	t.Run("rejected tx preserves gas pool", func(t *testing.T) {
 		ibs := state.New(state.NewNoopReader())
-		savm := newTestSAVM(ibs, cfg, blockGasLimit)
+		defer ibs.Release(false)
+		evm := newTestEVM(ibs, cfg, blockGasLimit)
 		msg := newSimpleTransferMsg(sender, recipient, params.MaxTxnGasLimit+1, true)
 		gp := new(GasPool).AddGas(blockGasLimit)
 
-		st := NewTxnExecutor(savm, msg, gp)
+		st := NewTxnExecutor(evm, msg, gp)
 		_, err := st.Execute(true, false)
 
 		require.ErrorIs(t, err, ErrGasLimitTooHigh)
@@ -91,11 +94,12 @@ func TestSIP7825_GasPoolPreservedOnReject(t *testing.T) {
 
 	t.Run("valid tx debits gas pool normally", func(t *testing.T) {
 		ibs := state.New(state.NewNoopReader())
-		savm := newTestSAVM(ibs, cfg, blockGasLimit)
+		defer ibs.Release(false)
+		evm := newTestEVM(ibs, cfg, blockGasLimit)
 		msg := newSimpleTransferMsg(sender, recipient, params.MaxTxnGasLimit, true)
 		gp := new(GasPool).AddGas(blockGasLimit)
 
-		st := NewTxnExecutor(savm, msg, gp)
+		st := NewTxnExecutor(evm, msg, gp)
 		result, err := st.Execute(true, false)
 
 		require.NoError(t, err)
@@ -108,12 +112,13 @@ func TestSIP7825_GasPoolPreservedOnReject(t *testing.T) {
 		// Simulate the original bug scenario: a rejected tx should not prevent
 		// a subsequent valid tx from succeeding due to pool exhaustion.
 		ibs := state.New(state.NewNoopReader())
+		defer ibs.Release(false)
 		gp := new(GasPool).AddGas(blockGasLimit)
 
 		// First: a tx that exceeds the cap — must be rejected without touching pool.
-		savm1 := newTestSAVM(ibs, cfg, blockGasLimit)
+		evm1 := newTestEVM(ibs, cfg, blockGasLimit)
 		msg1 := newSimpleTransferMsg(sender, recipient, params.MaxTxnGasLimit+1, true)
-		st1 := NewTxnExecutor(savm1, msg1, gp)
+		st1 := NewTxnExecutor(evm1, msg1, gp)
 		_, err := st1.Execute(true, false)
 		require.ErrorIs(t, err, ErrGasLimitTooHigh)
 
@@ -122,9 +127,9 @@ func TestSIP7825_GasPoolPreservedOnReject(t *testing.T) {
 			"gas pool must be unchanged after rejected tx")
 
 		// Second: a valid tx that fits within the cap and remaining pool.
-		savm2 := newTestSAVM(ibs, cfg, blockGasLimit)
+		evm2 := newTestEVM(ibs, cfg, blockGasLimit)
 		msg2 := newSimpleTransferMsg(sender, recipient, 100_000, true)
-		st2 := NewTxnExecutor(savm2, msg2, gp)
+		st2 := NewTxnExecutor(evm2, msg2, gp)
 		result, err := st2.Execute(true, false)
 
 		require.NoError(t, err)
@@ -134,7 +139,7 @@ func TestSIP7825_GasPoolPreservedOnReject(t *testing.T) {
 	})
 }
 
-// TestSIP8037_GasPoolTracksRegularAndStateIndependently verifies that the
+// TestEIP8037_GasPoolTracksRegularAndStateIndependently verifies that the
 // SIP-8037 two-dimensional gas pool decrements regular and state budgets
 // independently — neither is conflated with max(regular, state).
 //
@@ -142,7 +147,7 @@ func TestSIP7825_GasPoolPreservedOnReject(t *testing.T) {
 // max(blockRegularGasUsed, blockStateGasUsed) against a single-dimension
 // pool, giving Σ max(r_i, s_i) ≥ max(Σ r_i, Σ s_i) and rejecting valid
 // blocks whose per-dimension sums fit (bal-devnet-3, block 193).
-func TestSIP8037_GasPoolTracksRegularAndStateIndependently(t *testing.T) {
+func TestEIP8037_GasPoolTracksRegularAndStateIndependently(t *testing.T) {
 	t.Parallel()
 
 	const blockGasLimit = 60_000_000
@@ -151,8 +156,9 @@ func TestSIP8037_GasPoolTracksRegularAndStateIndependently(t *testing.T) {
 	recipient := accounts.InternAddress(common.HexToAddress("0x2222222222222222222222222222222222222222"))
 
 	ibs := state.New(state.NewNoopReader())
+	defer ibs.Release(false)
 	gp := NewGasPool(blockGasLimit, 0)
-	blockCtx := savmtypes.BlockContext{
+	blockCtx := evmtypes.BlockContext{
 		CanTransfer: CanTransfer,
 		Transfer:    misc.Transfer,
 		GasLimit:    blockGasLimit,
@@ -160,7 +166,7 @@ func TestSIP8037_GasPoolTracksRegularAndStateIndependently(t *testing.T) {
 
 	// TX 1: Contract creation — state gas dominates (intrinsic NEW_ACCOUNT
 	// state >> regular). Initcode = STOP (0x00): creates account, deploys no code.
-	savm1 := vm.NewSAVM(blockCtx, savmtypes.TxContext{}, ibs, chain.AllProtocolChanges, vm.Config{NoBaseFee: true})
+	evm1 := vm.NewEVM(blockCtx, evmtypes.TxContext{}, ibs, chain.AllProtocolChanges, vm.Config{NoBaseFee: true})
 	msg1 := types.NewMessage(
 		sender, accounts.NilAddress, 0, uint256.NewInt(0), 300_000,
 		uint256.NewInt(0), uint256.NewInt(0), uint256.NewInt(0),
@@ -171,7 +177,7 @@ func TestSIP8037_GasPoolTracksRegularAndStateIndependently(t *testing.T) {
 		false, // isFree
 		nil,   // maxFeePerBlobGas
 	)
-	st1 := NewTxnExecutor(savm1, msg1, gp)
+	st1 := NewTxnExecutor(evm1, msg1, gp)
 	result1, err := st1.Execute(true, false)
 	require.NoError(t, err)
 	require.NotNil(t, result1)
@@ -188,9 +194,9 @@ func TestSIP8037_GasPoolTracksRegularAndStateIndependently(t *testing.T) {
 		"state pool must drop by blockStateGasUsed only")
 
 	// TX 2: 0-value transfer — regular gas only, no state gas.
-	savm2 := vm.NewSAVM(blockCtx, savmtypes.TxContext{}, ibs, chain.AllProtocolChanges, vm.Config{NoBaseFee: true})
+	evm2 := vm.NewEVM(blockCtx, evmtypes.TxContext{}, ibs, chain.AllProtocolChanges, vm.Config{NoBaseFee: true})
 	msg2 := newSimpleTransferMsg(sender, recipient, 100_000, true)
-	st2 := NewTxnExecutor(savm2, msg2, gp)
+	st2 := NewTxnExecutor(evm2, msg2, gp)
 	result2, err := st2.Execute(true, false)
 	require.NoError(t, err)
 	require.NotNil(t, result2)
@@ -239,13 +245,14 @@ func TestPreCheckErrorOrdering_GasBeforeFeeCap(t *testing.T) {
 
 	t.Run("tx-gas > block-gas-limit AND fee-cap < baseFee returns ErrGasLimitReached", func(t *testing.T) {
 		ibs := state.New(state.NewNoopReader())
-		blockCtx := savmtypes.BlockContext{
+		defer ibs.Release(false)
+		blockCtx := evmtypes.BlockContext{
 			CanTransfer: CanTransfer,
 			Transfer:    misc.Transfer,
 			GasLimit:    blockGasLimit,
 			BaseFee:     *uint256.NewInt(100), // non-zero baseFee
 		}
-		savm := vm.NewSAVM(blockCtx, savmtypes.TxContext{}, ibs, cfg, vm.Config{})
+		evm := vm.NewEVM(blockCtx, evmtypes.TxContext{}, ibs, cfg, vm.Config{})
 
 		// feeCap=1, baseFee=100 -> would fail ErrFeeCapTooLow
 		// gas=blockGasLimit+1 -> must fail ErrGasLimitReached first
@@ -257,7 +264,7 @@ func TestPreCheckErrorOrdering_GasBeforeFeeCap(t *testing.T) {
 		)
 		gp := new(GasPool).AddGas(blockGasLimit)
 
-		st := NewTxnExecutor(savm, msg, gp)
+		st := NewTxnExecutor(evm, msg, gp)
 		_, err := st.Execute(true, false)
 
 		require.ErrorIs(t, err, ErrGasLimitReached,
@@ -294,5 +301,102 @@ func TestPreCheckErrorOrdering_GasBeforeFeeCap(t *testing.T) {
 	t.Run("CheckBlockGasInclusion accepts when both contributions fit", func(t *testing.T) {
 		gp := NewGasPool(100_000, 0)
 		require.NoError(t, CheckBlockGasInclusion(gp, 50_000, 80_000))
+	})
+}
+
+// nilBlobFeeMsg is a Message whose MaxFeePerBlobGas is nil, as returned by
+// call-style messages (e.g. the simulated backend's callMsg).
+type nilBlobFeeMsg struct{ *types.Message }
+
+func (nilBlobFeeMsg) MaxFeePerBlobGas() *uint256.Int { return nil }
+
+// TestBuyGas_NilMaxFeePerBlobGas verifies buyGas does not dereference a nil
+// MaxFeePerBlobGas for a non-blob transaction on SilaCancun.
+func TestBuyGas_NilMaxFeePerBlobGas(t *testing.T) {
+	t.Parallel()
+
+	sender := accounts.InternAddress(common.HexToAddress("0x1111111111111111111111111111111111111111"))
+	recipient := accounts.InternAddress(common.HexToAddress("0x2222222222222222222222222222222222222222"))
+
+	ibs := state.New(state.NewNoopReader())
+	evm := newTestEVM(ibs, chain.TestChainOsakaConfig, 30_000_000)
+	msg := nilBlobFeeMsg{newSimpleTransferMsg(sender, recipient, 100_000, false)}
+	st := NewTxnExecutor(evm, msg, new(GasPool).AddGas(30_000_000))
+
+	var err error
+	require.NotPanics(t, func() { err = st.buyGas(false) })
+	require.NoError(t, err)
+}
+
+// TestBuyGas_NilMaxFeePerBlobGasWithBlobs covers the same nil max fee on a
+// message that does carry blobs, so the blob-fee branch is actually entered.
+func TestBuyGas_NilMaxFeePerBlobGasWithBlobs(t *testing.T) {
+	t.Parallel()
+
+	sender := accounts.InternAddress(common.HexToAddress("0x1111111111111111111111111111111111111111"))
+	recipient := accounts.InternAddress(common.HexToAddress("0x2222222222222222222222222222222222222222"))
+
+	inner := newSimpleTransferMsg(sender, recipient, 100_000, false)
+	inner.SetBlobVersionedHashes([]common.Hash{{0x01}})
+
+	ibs := state.New(state.NewNoopReader())
+	evm := newTestEVM(ibs, chain.TestChainOsakaConfig, 30_000_000)
+	gp := new(GasPool).AddGas(30_000_000).AddBlobGas(params.GasPerBlob)
+	st := NewTxnExecutor(evm, nilBlobFeeMsg{inner}, gp)
+
+	var err error
+	require.NotPanics(t, func() { err = st.buyGas(false) })
+	require.NoError(t, err)
+}
+
+// TestPreCheckNonceMismatchError pins the message text and the errors.Is
+// identity that block assembly and sil_simulate match on. The sender address
+// carries letters so the pinned text also covers SIP-55 casing.
+func TestPreCheckNonceMismatchError(t *testing.T) {
+	t.Parallel()
+
+	sender := accounts.InternAddress(common.HexToAddress("0xdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef"))
+	recipient := accounts.InternAddress(common.HexToAddress("0x2222222222222222222222222222222222222222"))
+
+	preCheckWithNonce := func(t *testing.T, stateNonce, msgNonce uint64) error {
+		t.Helper()
+		ibs := state.New(state.NewNoopReader())
+		require.NoError(t, ibs.SetNonce(sender, stateNonce, tracing.NonceChangeGenesis))
+
+		evm := newTestEVM(ibs, chain.TestChainOsakaConfig, 30_000_000)
+		msg := types.NewMessage(
+			sender, recipient, msgNonce, uint256.NewInt(0), 100_000,
+			uint256.NewInt(0), uint256.NewInt(0), uint256.NewInt(0),
+			nil, nil,
+			true,  // checkNonce
+			false, // checkTransaction
+			false, // checkGas
+			false, // isFree
+			nil,   // maxFeePerBlobGas
+		)
+		st := NewTxnExecutor(evm, msg, new(GasPool).AddGas(30_000_000))
+		return st.preCheck(false, mdgas.IntrinsicGasCalcResult{})
+	}
+
+	t.Run("nonce too high", func(t *testing.T) {
+		err := preCheckWithNonce(t, 3, 7)
+		require.ErrorIs(t, err, ErrNonceTooHigh)
+		require.NotErrorIs(t, err, ErrNonceTooLow)
+		require.Equal(t,
+			"nonce too high: address 0xDeaDbeefdEAdbeefdEadbEEFdeadbeEFdEaDbeeF, tx: 7 state: 3",
+			err.Error())
+	})
+
+	t.Run("nonce too low", func(t *testing.T) {
+		err := preCheckWithNonce(t, 7, 3)
+		require.ErrorIs(t, err, ErrNonceTooLow)
+		require.NotErrorIs(t, err, ErrNonceTooHigh)
+		require.Equal(t,
+			"nonce too low: address 0xDeaDbeefdEAdbeefdEadbEEFdeadbeEFdEaDbeeF, tx: 3 state: 7",
+			err.Error())
+	})
+
+	t.Run("matching nonce passes", func(t *testing.T) {
+		require.NoError(t, preCheckWithNonce(t, 5, 5))
 	})
 }

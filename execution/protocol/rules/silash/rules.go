@@ -46,7 +46,7 @@ import (
 	"github.com/sila-chain/sila-erigon/execution/types/accounts"
 )
 
-// Silash proof-of-work protocol constants.
+// Ethash proof-of-work protocol constants.
 var (
 	FrontierBlockReward           = uint256.NewInt(5e+18) // Block reward in wei for successfully mining a block
 	ByzantiumBlockReward          = uint256.NewInt(3e+18) // Block reward in wei for successfully mining a block upward from Byzantium
@@ -54,25 +54,25 @@ var (
 	maxUncles                     = 2                     // Maximum number of uncles allowed in a single block
 	allowedFutureBlockTimeSeconds = int64(15)             // Max seconds from current time allowed for blocks, before they're considered future blocks
 
-	// calcDifficultySip5133 is the difficulty adjustment algorithm as specified by SIP 5133.
+	// calcDifficultyEip5133 is the difficulty adjustment algorithm as specified by SIP 5133.
 	// It offsets the bomb a total of 11.4M blocks.
 	// Specification SIP-5133: https://sips.sila.org/SIPS/sip-5133
-	calcDifficultySip5133 = makeDifficultyCalculator(11400000)
+	calcDifficultyEip5133 = makeDifficultyCalculator(11400000)
 
-	// calcDifficultySip4345 is the difficulty adjustment algorithm as specified by SIP 4345.
+	// calcDifficultyEip4345 is the difficulty adjustment algorithm as specified by SIP 4345.
 	// It offsets the bomb a total of 10.7M blocks.
 	// Specification SIP-4345: https://sips.sila.org/SIPS/sip-4345
-	calcDifficultySip4345 = makeDifficultyCalculator(10700000)
+	calcDifficultyEip4345 = makeDifficultyCalculator(10700000)
 
-	// calcDifficultySip3554 is the difficulty adjustment algorithm as specified by SIP 3554.
+	// calcDifficultyEip3554 is the difficulty adjustment algorithm as specified by SIP 3554.
 	// It offsets the bomb a total of 9.7M blocks.
 	// Specification SIP-3554: https://sips.sila.org/SIPS/sip-3554
-	calcDifficultySip3554 = makeDifficultyCalculator(9700000)
+	calcDifficultyEip3554 = makeDifficultyCalculator(9700000)
 
-	// calcDifficultySip2384 is the difficulty adjustment algorithm as specified by SIP 2384.
+	// calcDifficultyEip2384 is the difficulty adjustment algorithm as specified by SIP 2384.
 	// It offsets the bomb 4M blocks from Constantinople, so in total 9M blocks.
 	// Specification SIP-2384: https://sips.sila.org/SIPS/sip-2384
-	calcDifficultySip2384 = makeDifficultyCalculator(9000000)
+	calcDifficultyEip2384 = makeDifficultyCalculator(9000000)
 
 	// calcDifficultyConstantinople is the difficulty adjustment algorithm for Constantinople.
 	// It returns the difficulty that a new block should have when created at time given the
@@ -104,20 +104,20 @@ var (
 )
 
 // Type returns underlying rules engine
-func (silash *Silash) Type() chain.RulesName {
+func (silash *Ethash) Type() chain.RulesName {
 	return chain.EtHashRules
 }
 
 // Author implements rules.Engine, returning the header's coinbase as the
 // proof-of-work verified author of the block.
 // This is thread-safe (only access the header.Coinbase)
-func (silash *Silash) Author(header *types.Header) (accounts.Address, error) {
+func (silash *Ethash) Author(header *types.Header) (accounts.Address, error) {
 	return accounts.InternAddress(header.Coinbase), nil
 }
 
 // VerifyHeader checks whether a header conforms to the consensus rules of the
 // stock Sila silash engine.
-func (silash *Silash) VerifyHeader(chain rules.ChainHeaderReader, header *types.Header, seal bool) error {
+func (silash *Ethash) VerifyHeader(chain rules.ChainHeaderReader, header *types.Header, seal bool) error {
 	number := header.Number.Uint64()
 	if number == 0 {
 		return nil
@@ -133,7 +133,7 @@ func (silash *Silash) VerifyHeader(chain rules.ChainHeaderReader, header *types.
 
 // VerifyUncles verifies that the given block's uncles conform to the consensus
 // rules of the stock Sila silash engine.
-func (silash *Silash) VerifyUncles(chain rules.ChainReader, header *types.Header, uncles []*types.Header) error {
+func (silash *Ethash) VerifyUncles(chain rules.ChainReader, header *types.Header, uncles []*types.Header) error {
 	// Verify that there are at most 2 uncles included in this block
 	if len(uncles) > maxUncles {
 		return errTooManyUncles
@@ -157,7 +157,7 @@ func getUncles(chain rules.ChainReader, header *types.Header) (mapset.Set[common
 	uncles, ancestors := mapset.NewSet[common.Hash](), make(map[common.Hash]*types.Header)
 
 	number, parent := header.Number.Uint64()-1, header.ParentHash
-	for i := 0; i < 7; i++ {
+	for range 7 {
 		ancestorHeader := chain.GetHeader(parent, number)
 		if ancestorHeader == nil {
 			break
@@ -181,7 +181,7 @@ func getUncles(chain rules.ChainReader, header *types.Header) (mapset.Set[common
 	return uncles, ancestors
 }
 
-func (silash *Silash) VerifyUncle(chain rules.ChainHeaderReader, header *types.Header, uncle *types.Header, uncles mapset.Set[common.Hash], ancestors map[common.Hash]*types.Header, seal bool) error {
+func (silash *Ethash) VerifyUncle(chain rules.ChainHeaderReader, header *types.Header, uncle *types.Header, uncles mapset.Set[common.Hash], ancestors map[common.Hash]*types.Header, seal bool) error {
 	// Make sure every uncle is rewarded only once
 	hash := uncle.Hash()
 	if uncles.Contains(hash) {
@@ -227,11 +227,11 @@ func VerifyHeaderBasics(chain rules.ChainHeaderReader, header, parent *types.Hea
 		if header.BaseFee != nil {
 			return fmt.Errorf("invalid baseFee before fork: have %d, expected 'nil'", header.BaseFee)
 		}
-	} else if err := misc.VerifySip1559Header(chain.Config(), parent, header); err != nil {
+	} else if err := misc.VerifyEip1559Header(chain.Config(), parent, header); err != nil {
 		return err
 	}
 
-	if err := misc.VerifyAbsenceOfSilaCancunHeaderFields(header); err != nil {
+	if err := misc.VerifyAbsenceOfCancunHeaderFields(header); err != nil {
 		return err
 	}
 
@@ -266,7 +266,7 @@ func VerifyHeaderBasics(chain rules.ChainHeaderReader, header, parent *types.Hea
 // verifyHeader checks whether a header conforms to the consensus rules of the
 // stock Sila silash engine.
 // See YP section 4.3.4. "Block Header Validity"
-func (silash *Silash) verifyHeader(chain rules.ChainHeaderReader, header, parent *types.Header, uncle bool, seal bool) error {
+func (silash *Ethash) verifyHeader(chain rules.ChainHeaderReader, header, parent *types.Header, uncle bool, seal bool) error {
 	if err := VerifyHeaderBasics(chain, header, parent, !uncle /*checkTimestamp*/); err != nil {
 		return err
 	}
@@ -299,7 +299,7 @@ func (silash *Silash) verifyHeader(chain rules.ChainHeaderReader, header, parent
 // CalcDifficulty is the difficulty adjustment algorithm. It returns
 // the difficulty that a new block should have when created at time
 // given the parent block's time and difficulty.
-func (silash *Silash) CalcDifficulty(chain rules.ChainHeaderReader, time, parentTime uint64, parentDifficulty uint256.Int, parentNumber uint64, _, parentUncleHash common.Hash, _ uint64) uint256.Int {
+func (silash *Ethash) CalcDifficulty(chain rules.ChainHeaderReader, time, parentTime uint64, parentDifficulty uint256.Int, parentNumber uint64, _, parentUncleHash common.Hash, _ uint64) uint256.Int {
 	return CalcDifficulty(chain.Config(), time, parentTime, parentDifficulty, parentNumber, parentUncleHash)
 }
 
@@ -310,13 +310,13 @@ func CalcDifficulty(config *chain.Config, time, parentTime uint64, parentDifficu
 	next := parentNumber + 1
 	switch {
 	case config.IsGrayGlacier(next):
-		return calcDifficultySip5133(time, parentTime, parentDifficulty, parentNumber, parentUncleHash)
+		return calcDifficultyEip5133(time, parentTime, parentDifficulty, parentNumber, parentUncleHash)
 	case config.IsArrowGlacier(next):
-		return calcDifficultySip4345(time, parentTime, parentDifficulty, parentNumber, parentUncleHash)
+		return calcDifficultyEip4345(time, parentTime, parentDifficulty, parentNumber, parentUncleHash)
 	case config.IsLondon(next):
-		return calcDifficultySip3554(time, parentTime, parentDifficulty, parentNumber, parentUncleHash)
+		return calcDifficultyEip3554(time, parentTime, parentDifficulty, parentNumber, parentUncleHash)
 	case config.IsMuirGlacier(next):
-		return calcDifficultySip2384(time, parentTime, parentDifficulty, parentNumber, parentUncleHash)
+		return calcDifficultyEip2384(time, parentTime, parentDifficulty, parentNumber, parentUncleHash)
 	case config.IsConstantinople(next):
 		return calcDifficultyConstantinople(time, parentTime, parentDifficulty, parentNumber, parentUncleHash)
 	case config.IsByzantium(next):
@@ -330,14 +330,14 @@ func CalcDifficulty(config *chain.Config, time, parentTime uint64, parentDifficu
 
 // VerifySeal implements rules.Engine, checking whether the given block satisfies
 // the PoW difficulty requirements.
-func (silash *Silash) VerifySeal(_ rules.ChainHeaderReader, header *types.Header) error {
+func (silash *Ethash) VerifySeal(_ rules.ChainHeaderReader, header *types.Header) error {
 	return silash.verifySeal(header, false)
 }
 
 // verifySeal checks whether a block satisfies the PoW difficulty requirements,
 // either using the usual silash cache for it, or alternatively using a full DAG
 // to make remote mining fast.
-func (silash *Silash) verifySeal(header *types.Header, fulldag bool) error { //nolint:unparam
+func (silash *Ethash) verifySeal(header *types.Header, fulldag bool) error { //nolint:unparam
 	// If we're running a shared PoW, delegate verification to it
 	if silash.shared != nil {
 		return silash.shared.verifySeal(header, fulldag)
@@ -396,7 +396,7 @@ func (silash *Silash) verifySeal(header *types.Header, fulldag bool) error { //n
 
 // Prepare implements rules.Engine, initializing the difficulty field of a
 // header to conform to the silash protocol. The changes are done inline.
-func (silash *Silash) Prepare(chain rules.ChainHeaderReader, header *types.Header, state *state.IntraBlockState) error {
+func (silash *Ethash) Prepare(chain rules.ChainHeaderReader, header *types.Header, state *state.IntraBlockState) error {
 	parent := chain.GetHeader(header.ParentHash, header.Number.Uint64()-1)
 	if parent == nil {
 		return rules.ErrUnknownAncestor
@@ -405,7 +405,7 @@ func (silash *Silash) Prepare(chain rules.ChainHeaderReader, header *types.Heade
 	return nil
 }
 
-func (silash *Silash) Initialize(config *chain.Config, chain rules.ChainHeaderReader, header *types.Header,
+func (silash *Ethash) Initialize(config *chain.Config, chain rules.ChainHeaderReader, header *types.Header,
 	state *state.IntraBlockState, syscall rules.SysCallCustom, logger log.Logger, tracer *tracing.Hooks) error {
 	if config.DAOForkBlock != nil && header.Number.Uint64() == *config.DAOForkBlock {
 		if err := misc.ApplyDAOHardFork(state); err != nil {
@@ -417,7 +417,7 @@ func (silash *Silash) Initialize(config *chain.Config, chain rules.ChainHeaderRe
 
 // Finalize implements rules.Engine, accumulating the block and uncle rewards,
 // setting the final state on the header
-func (silash *Silash) Finalize(config *chain.Config, header *types.Header, state *state.IntraBlockState,
+func (silash *Ethash) Finalize(config *chain.Config, header *types.Header, state *state.IntraBlockState,
 	uncles []*types.Header, r types.Receipts, withdrawals []*types.Withdrawal,
 	chain rules.ChainReader, syscall rules.SystemCall, skipReceiptsEval bool, logger log.Logger,
 ) (types.FlatRequests, error) {
@@ -428,7 +428,7 @@ func (silash *Silash) Finalize(config *chain.Config, header *types.Header, state
 
 // FinalizeAndAssemble implements rules.Engine, accumulating the block and
 // uncle rewards, setting the final state and assembling the block.
-func (silash *Silash) FinalizeAndAssemble(chainConfig *chain.Config, header *types.Header, state *state.IntraBlockState,
+func (silash *Ethash) FinalizeAndAssemble(chainConfig *chain.Config, header *types.Header, state *state.IntraBlockState,
 	txs types.Transactions, uncles []*types.Header, r types.Receipts, withdrawals []*types.Withdrawal,
 	chain rules.ChainReader, syscall rules.SystemCall, call rules.Call, logger log.Logger,
 ) (*types.Block, types.FlatRequests, error) {
@@ -442,14 +442,14 @@ func (silash *Silash) FinalizeAndAssemble(chainConfig *chain.Config, header *typ
 	return types.NewBlock(header, txs, uncles, r, withdrawals), nil, nil
 }
 
-func (silash *Silash) ValidateBlockPostExecution(chainConfig *chain.Config, header *types.Header,
+func (silash *Ethash) ValidateBlockPostExecution(chainConfig *chain.Config, header *types.Header,
 	gasUsed, blobGasUsed uint64, checkReceipts, checkBloom bool,
 	receipts types.Receipts, txns types.Transactions, logger log.Logger) error {
 	return rules.DefaultBlockPostValidation(chainConfig, header, gasUsed, blobGasUsed, checkReceipts, checkBloom, receipts, txns, logger)
 }
 
 // SealHash returns the hash of a block prior to it being sealed.
-func (silash *Silash) SealHash(header *types.Header) (hash common.Hash) {
+func (silash *Ethash) SealHash(header *types.Header) (hash common.Hash) {
 	hasher := keccak.NewFastKeccak()
 
 	enc := []any{
@@ -475,11 +475,11 @@ func (silash *Silash) SealHash(header *types.Header) (hash common.Hash) {
 	return hash
 }
 
-func (silash *Silash) IsServiceTransaction(sender accounts.Address, syscall rules.SystemCall) bool {
+func (silash *Ethash) IsServiceTransaction(sender accounts.Address, syscall rules.SystemCall) bool {
 	return false
 }
 
-func (silash *Silash) CalculateRewards(config *chain.Config, header *types.Header, uncles []*types.Header, _ rules.SystemCall,
+func (silash *Ethash) CalculateRewards(config *chain.Config, header *types.Header, uncles []*types.Header, _ rules.SystemCall,
 ) ([]rules.Reward, error) {
 	minerReward, uncleRewards := AccumulateRewards(config, header, uncles)
 	rewards := make([]rules.Reward, 1+len(uncles))

@@ -3,6 +3,7 @@ package stagedsync
 import (
 	"fmt"
 	"math"
+	"slices"
 
 	"github.com/holiman/uint256"
 
@@ -68,6 +69,11 @@ func (r *calcDomainReader) ReadAccountStorage(addr accounts.Address, key account
 	return val, true, nil
 }
 
+// accountBaselineReader supplies an address's pre-write account fields.
+type accountBaselineReader interface {
+	ReadAccountData(addr accounts.Address) (*accounts.Account, error)
+}
+
 // storageEnumerator lists every persisted storage slot under an address.
 type storageEnumerator interface {
 	EachStorageSlot(addr accounts.Address, fn func(key accounts.StorageKey) error) error
@@ -86,7 +92,7 @@ type calcState struct {
 	storageDirty map[accounts.Address]map[accounts.StorageKey]bool
 
 	// domainReader provides lazy-load from the domain via asOfStateReader.
-	domainReader *calcDomainReader
+	domainReader accountBaselineReader
 
 	// storageEnum enumerates an account's persisted storage subtree for
 	// self-destruct; nil disables the on-disk subtree wipe.
@@ -120,8 +126,17 @@ func newCalcState(reader *asOfStateReader, logger log.Logger, logPrefix string) 
 	}
 }
 
+// writesCoverBaseline reports whether writes set every field ensureAccount would
+// lazy-load, making the domain read dead. Normalize fills all three for every
+// address it does not drop, so this holds for all but self-destructed ones.
+func writesCoverBaseline(writes *state.WriteSet, addr accounts.Address) bool {
+	return writes.Has(state.WriteHeader{Address: addr, Path: state.BalancePath}) &&
+		writes.Has(state.WriteHeader{Address: addr, Path: state.NoncePath}) &&
+		writes.Has(state.WriteHeader{Address: addr, Path: state.CodeHashPath})
+}
+
 // ensureAccount returns the account state, lazy-loading from domain on first touch.
-func (cs *calcState) ensureAccount(addr accounts.Address) *calcAccountState {
+func (cs *calcState) ensureAccount(addr accounts.Address, writes *state.WriteSet) *calcAccountState {
 	if acc, ok := cs.accounts[addr]; ok {
 		return acc
 	}
@@ -129,7 +144,7 @@ func (cs *calcState) ensureAccount(addr accounts.Address) *calcAccountState {
 	acc := &calcAccountState{
 		CodeHash: empty.CodeHash,
 	}
-	if cs.domainReader != nil {
+	if cs.domainReader != nil && !writesCoverBaseline(writes, addr) {
 		dbAcc, err := cs.domainReader.ReadAccountData(addr)
 		if err != nil {
 			// Sticky — recorded so the next compute fails fast instead of
@@ -158,12 +173,12 @@ func (cs *calcState) ensureAccount(addr accounts.Address) *calcAccountState {
 // recreate) revives it by clearing Deleted. A zero field write does not revive
 // a self-destructed address; for a non-self-destructed address any field write
 // — even zero — means it is alive (clears Deleted).
-func (cs *calcState) ApplyWrites(writes *state.WriteSet) {
+func (cs *calcState) ApplyWrites(writes *state.WriteSet, sip8246 bool) {
 	sdThisCall := make(map[accounts.Address]bool)
 	for addr, vw := range writes.SelfDestructs() {
 		sdThisCall[addr] = vw.Val
 		if vw.Val {
-			acc := cs.ensureAccount(addr)
+			acc := cs.ensureAccount(addr, writes)
 			acc.Deleted = true
 			acc.dirty = true
 			cs.deleteStorageSubtree(addr)
@@ -173,7 +188,7 @@ func (cs *calcState) ApplyWrites(writes *state.WriteSet) {
 		return nonZero || !sdThisCall[addr]
 	}
 	for addr, vw := range writes.Balances() {
-		acc := cs.ensureAccount(addr)
+		acc := cs.ensureAccount(addr, writes)
 		acc.Balance = vw.Val
 		acc.dirty = true
 		if clearsDeleted(addr, !acc.Balance.IsZero()) {
@@ -181,7 +196,7 @@ func (cs *calcState) ApplyWrites(writes *state.WriteSet) {
 		}
 	}
 	for addr, vw := range writes.Nonces() {
-		acc := cs.ensureAccount(addr)
+		acc := cs.ensureAccount(addr, writes)
 		acc.Nonce = vw.Val
 		acc.dirty = true
 		if clearsDeleted(addr, acc.Nonce != 0) {
@@ -189,7 +204,7 @@ func (cs *calcState) ApplyWrites(writes *state.WriteSet) {
 		}
 	}
 	for addr, vw := range writes.CodeHashes() {
-		acc := cs.ensureAccount(addr)
+		acc := cs.ensureAccount(addr, writes)
 		acc.CodeHash = vw.Val.Value()
 		acc.dirty = true
 		if clearsDeleted(addr, vw.Val.Value() != empty.CodeHash) {
@@ -197,7 +212,7 @@ func (cs *calcState) ApplyWrites(writes *state.WriteSet) {
 		}
 	}
 	for addr, vw := range writes.Codes() {
-		acc := cs.ensureAccount(addr)
+		acc := cs.ensureAccount(addr, writes)
 		acc.CodeHash = vw.Val.Hash.Value()
 		acc.dirty = true
 		if clearsDeleted(addr, vw.Val.Len() > 0) {
@@ -205,7 +220,7 @@ func (cs *calcState) ApplyWrites(writes *state.WriteSet) {
 		}
 	}
 	for addr, vw := range writes.Incarnations() {
-		acc := cs.ensureAccount(addr)
+		acc := cs.ensureAccount(addr, writes)
 		acc.Incarnation = vw.Val
 		acc.dirty = true
 	}
@@ -233,7 +248,9 @@ func (cs *calcState) ApplyWrites(writes *state.WriteSet) {
 	// though IBS emits the pre-SD IncarnationPath/BalancePath values.
 	for addr := range sdThisCall {
 		if acc, ok := cs.accounts[addr]; ok && acc.Deleted {
-			acc.Balance = uint256.Int{}
+			if !sip8246 {
+				acc.Balance = uint256.Int{}
+			}
 			acc.Nonce = 0
 			acc.CodeHash = empty.CodeHash
 			acc.Incarnation = 0
@@ -291,9 +308,9 @@ type hasTxIndex interface{ GetIndex() uint32 }
 // a reverse scan stops at the first in-range element. maxTxIndex == MaxUint32
 // selects the block-end value (the whole block).
 func finalChangeUpTo[T hasTxIndex](changes []T, maxTxIndex uint32) (T, bool) {
-	for i := len(changes) - 1; i >= 0; i-- {
-		if changes[i].GetIndex() <= maxTxIndex {
-			return changes[i], true
+	for _, change := range slices.Backward(changes) {
+		if change.GetIndex() <= maxTxIndex {
+			return change, true
 		}
 	}
 	var zero T
@@ -307,8 +324,8 @@ func finalChangeUpTo[T hasTxIndex](changes []T, maxTxIndex uint32) (T, bool) {
 // delete here: after the field changes and lazy-loaded pre-block fields are
 // merged, a touched all-zero account is marked Deleted so FlushToUpdates removes
 // its leaf instead of writing a zero-valued one. Storage reads are ignored.
-func (cs *calcState) LoadFromBAL(bal types.BlockAccessList, emptyRemoval, isAura bool) {
-	cs.LoadFromBALUpTo(bal, math.MaxUint32, emptyRemoval, isAura)
+func (cs *calcState) LoadFromBAL(bal types.BlockAccessList, emptyRemoval bool, isAura bool, sip8246 bool) {
+	cs.LoadFromBALUpTo(bal, math.MaxUint32, emptyRemoval, isAura, sip8246)
 }
 
 // LoadFromBALUpTo is LoadFromBAL restricted to changes at tx index ≤ maxTxIndex,
@@ -316,7 +333,7 @@ func (cs *calcState) LoadFromBAL(bal types.BlockAccessList, emptyRemoval, isAura
 // mid-block step boundary (checkpoint) from the same per-tx BAL, then fold the
 // remainder — the BAL carries every change's tx index, so no re-execution is
 // needed. maxTxIndex == math.MaxUint32 is the whole block (== LoadFromBAL).
-func (cs *calcState) LoadFromBALUpTo(bal types.BlockAccessList, maxTxIndex uint32, emptyRemoval, isAura bool) {
+func (cs *calcState) LoadFromBALUpTo(bal types.BlockAccessList, maxTxIndex uint32, emptyRemoval bool, isAura bool, sip8246 bool) {
 	writes := &state.WriteSet{}
 	for _, ac := range bal {
 		addr := ac.Address
@@ -343,7 +360,7 @@ func (cs *calcState) LoadFromBALUpTo(bal types.BlockAccessList, maxTxIndex uint3
 			}
 		}
 	}
-	cs.ApplyWrites(writes)
+	cs.ApplyWrites(writes, sip8246)
 
 	// SIP-161: a touched account whose merged block-end state is empty is
 	// removed from the trie. The BAL carries no deletion marker, so reconstruct

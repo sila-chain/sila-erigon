@@ -113,51 +113,51 @@ func TestBeaconState_SetActivationEligibilityEpochForValidatorAtIndex(t *testing
 	assert.Equal(t, epoch, state.validators.Get(index).ActivationEligibilityEpoch())
 }
 
-func TestBeaconState_SetSil1Data(t *testing.T) {
+func TestBeaconState_SetEth1Data(t *testing.T) {
 	state := GetTestState()
-	sil1Data := &cltypes.Sil1Data{
+	eth1Data := &cltypes.Eth1Data{
 		Root:         common.HexToHash("0xabcdef1234567890"),
 		DepositCount: 100,
 		BlockHash:    common.HexToHash("0x1234567890abcdef"),
 	}
-	state.SetSil1Data(sil1Data)
-	assert.Equal(t, sil1Data, state.sil1Data)
+	state.SetEth1Data(eth1Data)
+	assert.Equal(t, eth1Data, state.eth1Data)
 }
 
-func TestBeaconState_AddSil1DataVote(t *testing.T) {
+func TestBeaconState_AddEth1DataVote(t *testing.T) {
 	state := GetTestState()
-	vote1 := &cltypes.Sil1Data{
+	vote1 := &cltypes.Eth1Data{
 		Root:         common.HexToHash("0xabcdef1234567890"),
 		DepositCount: 100,
 		BlockHash:    common.HexToHash("0x1234567890abcdef"),
 	}
-	vote2 := &cltypes.Sil1Data{
+	vote2 := &cltypes.Eth1Data{
 		Root:         common.HexToHash("0x1234567890abcdef"),
 		DepositCount: 200,
 		BlockHash:    common.HexToHash("0xabcdef1234567890"),
 	}
-	state.AddSil1DataVote(vote1)
-	state.AddSil1DataVote(vote2)
-	assert.Equal(t, 2, state.Sil1DataVotes().Len())
+	state.AddEth1DataVote(vote1)
+	state.AddEth1DataVote(vote2)
+	assert.Equal(t, 2, state.Eth1DataVotes().Len())
 }
 
-func TestBeaconState_ResetSil1DataVotes(t *testing.T) {
+func TestBeaconState_ResetEth1DataVotes(t *testing.T) {
 	state := GetTestState()
-	vote1 := &cltypes.Sil1Data{
+	vote1 := &cltypes.Eth1Data{
 		Root:         common.HexToHash("0xabcdef1234567890"),
 		DepositCount: 100,
 		BlockHash:    common.HexToHash("0x1234567890abcdef"),
 	}
-	state.AddSil1DataVote(vote1)
-	state.ResetSil1DataVotes()
-	assert.Zero(t, state.sil1DataVotes.Len())
+	state.AddEth1DataVote(vote1)
+	state.ResetEth1DataVotes()
+	assert.Zero(t, state.eth1DataVotes.Len())
 }
 
-func TestBeaconState_SetSil1DepositIndex(t *testing.T) {
+func TestBeaconState_SetEth1DepositIndex(t *testing.T) {
 	state := GetTestState()
 	depositIndex := uint64(1000)
-	state.SetSil1DepositIndex(depositIndex)
-	assert.Equal(t, depositIndex, state.sil1DepositIndex)
+	state.SetEth1DepositIndex(depositIndex)
+	assert.Equal(t, depositIndex, state.eth1DepositIndex)
 }
 
 func TestBeaconState_SetValidatorSlashed(t *testing.T) {

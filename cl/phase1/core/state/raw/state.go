@@ -51,9 +51,9 @@ type BeaconState struct {
 	blockRoots                 solid.HashVectorSSZ
 	stateRoots                 solid.HashVectorSSZ
 	historicalRoots            solid.HashListSSZ
-	sil1Data                   *cltypes.Sil1Data
-	sil1DataVotes              *solid.ListSSZ[*cltypes.Sil1Data]
-	sil1DepositIndex           uint64
+	eth1Data                   *cltypes.Eth1Data
+	eth1DataVotes              *solid.ListSSZ[*cltypes.Eth1Data]
+	eth1DepositIndex           uint64
 	validators                 *solid.ValidatorSet
 	balances                   solid.Uint64ListSSZ
 	randaoMixes                solid.HashVectorSSZ
@@ -69,7 +69,7 @@ type BeaconState struct {
 	currentSyncCommittee        *solid.SyncCommittee
 	nextSyncCommittee           *solid.SyncCommittee
 	// Bellatrix
-	latestExecutionPayloadHeader *cltypes.Sil1Header          // will be removed and replaced by latestExecutionPayloadBid after Gloas fork
+	latestExecutionPayloadHeader *cltypes.Eth1Header          // will be removed and replaced by latestExecutionPayloadBid after Gloas fork
 	latestExecutionPayloadBid    *cltypes.ExecutionPayloadBid // New in SIP7732 after Gloas fork
 	// Capella
 	nextWithdrawalIndex          uint64
@@ -120,12 +120,12 @@ func New(cfg *clparams.BeaconChainConfig) *BeaconState {
 		beaconConfig:                 cfg,
 		fork:                         &cltypes.Fork{},
 		latestBlockHeader:            &cltypes.BeaconBlockHeader{},
-		sil1Data:                     &cltypes.Sil1Data{},
-		sil1DataVotes:                solid.NewStaticListSSZ[*cltypes.Sil1Data](int(cfg.EpochsPerSil1VotingPeriod)*int(cfg.SlotsPerEpoch), 72),
+		eth1Data:                     &cltypes.Eth1Data{},
+		eth1DataVotes:                solid.NewStaticListSSZ[*cltypes.Eth1Data](int(cfg.EpochsPerEth1VotingPeriod)*int(cfg.SlotsPerEpoch), 72),
 		historicalSummaries:          solid.NewStaticListSSZ[*cltypes.HistoricalSummary](int(cfg.HistoricalRootsLimit), 64),
 		currentSyncCommittee:         solid.NewSyncCommitteeWithSize(int(cfg.SyncCommitteeSize)),
 		nextSyncCommittee:            solid.NewSyncCommitteeWithSize(int(cfg.SyncCommitteeSize)),
-		latestExecutionPayloadHeader: cltypes.NewSil1Header(clparams.Phase0Version),
+		latestExecutionPayloadHeader: cltypes.NewEth1Header(clparams.Phase0Version),
 		inactivityScores:             solid.NewUint64ListSSZ(int(cfg.ValidatorRegistryLimit)),
 		balances:                     solid.NewUint64ListSSZ(int(cfg.ValidatorRegistryLimit)),
 		previousEpochParticipation:   solid.NewParticipationBitList(0, int(cfg.ValidatorRegistryLimit)),
@@ -177,9 +177,9 @@ func (b *BeaconState) MarshalJSON() ([]byte, error) {
 		"block_roots":                   b.blockRoots,
 		"state_roots":                   b.stateRoots,
 		"historical_roots":              b.historicalRoots,
-		"sil1_data":                     b.sil1Data,
-		"sil1_data_votes":               b.sil1DataVotes,
-		"sil1_deposit_index":            strconv.FormatInt(int64(b.sil1DepositIndex), 10),
+		"eth1_data":                     b.eth1Data,
+		"eth1_data_votes":               b.eth1DataVotes,
+		"eth1_deposit_index":            strconv.FormatInt(int64(b.eth1DepositIndex), 10),
 		"validators":                    b.validators,
 		"balances":                      b.balances,
 		"randao_mixes":                  b.randaoMixes,
@@ -230,7 +230,7 @@ func (b *BeaconState) MarshalJSON() ([]byte, error) {
 		obj["next_withdrawal_builder_index"] = strconv.FormatInt(int64(b.nextWithdrawalBuilderIndex), 10)
 		// Serialize as raw bytes so Go's JSON encoder emits base64
 		// (the standard Go encoding for []byte), matching what assertoor and
-		// other Go-based Sil2 tooling expect for Bitvector fields.
+		// other Go-based Eth2 tooling expect for Bitvector fields.
 		epaBuf := make([]byte, b.executionPayloadAvailability.EncodingSizeSSZ())
 		epaBuf, _ = b.executionPayloadAvailability.EncodeSSZ(epaBuf)
 		obj["execution_payload_availability"] = epaBuf

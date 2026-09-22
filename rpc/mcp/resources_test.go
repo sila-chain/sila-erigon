@@ -17,7 +17,7 @@ import (
 	"github.com/sila-chain/sila-erigon/rpc/jsonrpc"
 )
 
-type fakeSilAPI struct {
+type fakeEthAPI struct {
 	jsonrpc.SilAPI
 	blockNumber hexutil.Uint64
 	syncing     any
@@ -33,38 +33,38 @@ type fakeSilAPI struct {
 	lastTxHash      common.Hash
 }
 
-func (f *fakeSilAPI) BlockNumber(ctx context.Context) (hexutil.Uint64, error) {
+func (f *fakeEthAPI) BlockNumber(ctx context.Context) (hexutil.Uint64, error) {
 	return f.blockNumber, nil
 }
 
-func (f *fakeSilAPI) Syncing(ctx context.Context) (any, error) {
+func (f *fakeEthAPI) Syncing(ctx context.Context) (any, error) {
 	return f.syncing, nil
 }
 
-func (f *fakeSilAPI) GetBalance(ctx context.Context, address common.Address, blockNrOrHash *rpc.BlockNumberOrHash) (*hexutil.Big, error) {
+func (f *fakeEthAPI) GetBalance(ctx context.Context, address common.Address, blockNrOrHash *rpc.BlockNumberOrHash) (*hexutil.Big, error) {
 	f.lastAddress = address
 	return f.balance, nil
 }
 
-func (f *fakeSilAPI) GetTransactionCount(ctx context.Context, address common.Address, blockNrOrHash *rpc.BlockNumberOrHash) (*hexutil.Uint64, error) {
+func (f *fakeEthAPI) GetTransactionCount(ctx context.Context, address common.Address, blockNrOrHash *rpc.BlockNumberOrHash) (*hexutil.Uint64, error) {
 	return &f.nonce, nil
 }
 
-func (f *fakeSilAPI) GetCode(ctx context.Context, address common.Address, blockNrOrHash *rpc.BlockNumberOrHash) (hexutil.Bytes, error) {
+func (f *fakeEthAPI) GetCode(ctx context.Context, address common.Address, blockNrOrHash *rpc.BlockNumberOrHash) (hexutil.Bytes, error) {
 	return f.code, nil
 }
 
-func (f *fakeSilAPI) GetBlockByNumber(ctx context.Context, number rpc.BlockNumber, fullTx bool) (map[string]any, error) {
+func (f *fakeEthAPI) GetBlockByNumber(ctx context.Context, number rpc.BlockNumber, fullTx bool) (map[string]any, error) {
 	f.lastBlockNumber = number
 	return f.blocks[number], nil
 }
 
-func (f *fakeSilAPI) GetTransactionByHash(ctx context.Context, hash common.Hash) (*silapi.RPCTransaction, error) {
+func (f *fakeEthAPI) GetTransactionByHash(ctx context.Context, hash common.Hash) (*silapi.RPCTransaction, error) {
 	f.lastTxHash = hash
 	return f.tx, nil
 }
 
-func (f *fakeSilAPI) GetTransactionReceipt(ctx context.Context, hash common.Hash) (map[string]any, error) {
+func (f *fakeEthAPI) GetTransactionReceipt(ctx context.Context, hash common.Hash) (map[string]any, error) {
 	f.lastTxHash = hash
 	return f.receipt, nil
 }
@@ -112,7 +112,7 @@ func TestExtractURIParam(t *testing.T) {
 func TestResourceNetworkStatusReportsSyncProgress(t *testing.T) {
 	progress := map[string]any{"currentBlock": "0x10", "highestBlock": "0x20"}
 	e := &ErigonMCPServer{
-		silAPI:    &fakeSilAPI{syncing: progress},
+		silAPI:    &fakeEthAPI{syncing: progress},
 		erigonAPI: &fakeErigonAPI{},
 	}
 
@@ -125,7 +125,7 @@ func TestResourceNetworkStatusReportsSyncProgress(t *testing.T) {
 
 func TestResourceNetworkStatusWhenSynced(t *testing.T) {
 	e := &ErigonMCPServer{
-		silAPI:    &fakeSilAPI{syncing: false},
+		silAPI:    &fakeEthAPI{syncing: false},
 		erigonAPI: &fakeErigonAPI{},
 	}
 
@@ -138,7 +138,7 @@ func TestResourceNetworkStatusWhenSynced(t *testing.T) {
 
 func TestResourceAddressSummaryExtractsAddress(t *testing.T) {
 	addr := "0x00000000000000000000000000000000deadbeef"
-	fake := &fakeSilAPI{
+	fake := &fakeEthAPI{
 		balance: (*hexutil.Big)(hexutil.MustDecodeBig("0x2a")),
 		nonce:   7,
 		code:    hexutil.Bytes{0x60, 0x00},
@@ -155,14 +155,14 @@ func TestResourceAddressSummaryExtractsAddress(t *testing.T) {
 }
 
 func TestResourceAddressSummaryMissingAddress(t *testing.T) {
-	e := &ErigonMCPServer{silAPI: &fakeSilAPI{}}
+	e := &ErigonMCPServer{silAPI: &fakeEthAPI{}}
 
 	_, err := e.handleResourceAddressSummary(context.Background(), readResourceRequest("erigon://address//summary"))
 	require.Error(t, err)
 }
 
 func TestResourceBlockSummaryExtractsNumber(t *testing.T) {
-	fake := &fakeSilAPI{
+	fake := &fakeEthAPI{
 		blocks: map[rpc.BlockNumber]map[string]any{5: {"number": "0x5"}},
 	}
 	e := &ErigonMCPServer{silAPI: fake}
@@ -192,7 +192,7 @@ func TestResourceTransactionAnalysisDerivesStatus(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			fake := &fakeSilAPI{receipt: tt.receipt}
+			fake := &fakeEthAPI{receipt: tt.receipt}
 			e := &ErigonMCPServer{silAPI: fake}
 
 			contents, err := e.handleResourceTransactionAnalysis(context.Background(), readResourceRequest(uri))

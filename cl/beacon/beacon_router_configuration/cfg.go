@@ -48,7 +48,7 @@ type RouterConfiguration struct {
 func (r *RouterConfiguration) UnwrapEndpointsList(l []string) error {
 	r.Active = len(l) > 0
 	for _, v := range l {
-		// convert v to lowsrcase
+		// convert v to lowercase
 		v = strings.ToLower(v)
 		switch v {
 		case "beacon":

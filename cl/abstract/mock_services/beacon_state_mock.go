@@ -116,38 +116,38 @@ func (c *MockBeaconStateAddCurrentEpochParticipationFlagsCall) DoAndReturn(f fun
 	return c
 }
 
-// AddSil1DataVote mocks base method.
-func (m *MockBeaconState) AddSil1DataVote(vote *cltypes.Sil1Data) {
+// AddEth1DataVote mocks base method.
+func (m *MockBeaconState) AddEth1DataVote(vote *cltypes.Eth1Data) {
 	m.ctrl.T.Helper()
-	m.ctrl.Call(m, "AddSil1DataVote", vote)
+	m.ctrl.Call(m, "AddEth1DataVote", vote)
 }
 
-// AddSil1DataVote indicates an expected call of AddSil1DataVote.
-func (mr *MockBeaconStateMockRecorder) AddSil1DataVote(vote any) *MockBeaconStateAddSil1DataVoteCall {
+// AddEth1DataVote indicates an expected call of AddEth1DataVote.
+func (mr *MockBeaconStateMockRecorder) AddEth1DataVote(vote any) *MockBeaconStateAddEth1DataVoteCall {
 	mr.mock.ctrl.T.Helper()
-	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "AddSil1DataVote", reflect.TypeOf((*MockBeaconState)(nil).AddSil1DataVote), vote)
-	return &MockBeaconStateAddSil1DataVoteCall{Call: call}
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "AddEth1DataVote", reflect.TypeOf((*MockBeaconState)(nil).AddEth1DataVote), vote)
+	return &MockBeaconStateAddEth1DataVoteCall{Call: call}
 }
 
-// MockBeaconStateAddSil1DataVoteCall wrap *gomock.Call
-type MockBeaconStateAddSil1DataVoteCall struct {
+// MockBeaconStateAddEth1DataVoteCall wrap *gomock.Call
+type MockBeaconStateAddEth1DataVoteCall struct {
 	*gomock.Call
 }
 
 // Return rewrite *gomock.Call.Return
-func (c *MockBeaconStateAddSil1DataVoteCall) Return() *MockBeaconStateAddSil1DataVoteCall {
+func (c *MockBeaconStateAddEth1DataVoteCall) Return() *MockBeaconStateAddEth1DataVoteCall {
 	c.Call = c.Call.Return()
 	return c
 }
 
 // Do rewrite *gomock.Call.Do
-func (c *MockBeaconStateAddSil1DataVoteCall) Do(f func(*cltypes.Sil1Data)) *MockBeaconStateAddSil1DataVoteCall {
+func (c *MockBeaconStateAddEth1DataVoteCall) Do(f func(*cltypes.Eth1Data)) *MockBeaconStateAddEth1DataVoteCall {
 	c.Call = c.Call.Do(f)
 	return c
 }
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
-func (c *MockBeaconStateAddSil1DataVoteCall) DoAndReturn(f func(*cltypes.Sil1Data)) *MockBeaconStateAddSil1DataVoteCall {
+func (c *MockBeaconStateAddEth1DataVoteCall) DoAndReturn(f func(*cltypes.Eth1Data)) *MockBeaconStateAddEth1DataVoteCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
@@ -1350,116 +1350,116 @@ func (c *MockBeaconStateEpochParticipationForValidatorIndexCall) DoAndReturn(f f
 	return c
 }
 
-// Sil1Data mocks base method.
-func (m *MockBeaconState) Sil1Data() *cltypes.Sil1Data {
+// Eth1Data mocks base method.
+func (m *MockBeaconState) Eth1Data() *cltypes.Eth1Data {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "Sil1Data")
-	ret0, _ := ret[0].(*cltypes.Sil1Data)
+	ret := m.ctrl.Call(m, "Eth1Data")
+	ret0, _ := ret[0].(*cltypes.Eth1Data)
 	return ret0
 }
 
-// Sil1Data indicates an expected call of Sil1Data.
-func (mr *MockBeaconStateMockRecorder) Sil1Data() *MockBeaconStateSil1DataCall {
+// Eth1Data indicates an expected call of Eth1Data.
+func (mr *MockBeaconStateMockRecorder) Eth1Data() *MockBeaconStateEth1DataCall {
 	mr.mock.ctrl.T.Helper()
-	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Sil1Data", reflect.TypeOf((*MockBeaconState)(nil).Sil1Data))
-	return &MockBeaconStateSil1DataCall{Call: call}
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Eth1Data", reflect.TypeOf((*MockBeaconState)(nil).Eth1Data))
+	return &MockBeaconStateEth1DataCall{Call: call}
 }
 
-// MockBeaconStateSil1DataCall wrap *gomock.Call
-type MockBeaconStateSil1DataCall struct {
+// MockBeaconStateEth1DataCall wrap *gomock.Call
+type MockBeaconStateEth1DataCall struct {
 	*gomock.Call
 }
 
 // Return rewrite *gomock.Call.Return
-func (c *MockBeaconStateSil1DataCall) Return(arg0 *cltypes.Sil1Data) *MockBeaconStateSil1DataCall {
+func (c *MockBeaconStateEth1DataCall) Return(arg0 *cltypes.Eth1Data) *MockBeaconStateEth1DataCall {
 	c.Call = c.Call.Return(arg0)
 	return c
 }
 
 // Do rewrite *gomock.Call.Do
-func (c *MockBeaconStateSil1DataCall) Do(f func() *cltypes.Sil1Data) *MockBeaconStateSil1DataCall {
+func (c *MockBeaconStateEth1DataCall) Do(f func() *cltypes.Eth1Data) *MockBeaconStateEth1DataCall {
 	c.Call = c.Call.Do(f)
 	return c
 }
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
-func (c *MockBeaconStateSil1DataCall) DoAndReturn(f func() *cltypes.Sil1Data) *MockBeaconStateSil1DataCall {
+func (c *MockBeaconStateEth1DataCall) DoAndReturn(f func() *cltypes.Eth1Data) *MockBeaconStateEth1DataCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
 
-// Sil1DataVotes mocks base method.
-func (m *MockBeaconState) Sil1DataVotes() *solid.ListSSZ[*cltypes.Sil1Data] {
+// Eth1DataVotes mocks base method.
+func (m *MockBeaconState) Eth1DataVotes() *solid.ListSSZ[*cltypes.Eth1Data] {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "Sil1DataVotes")
-	ret0, _ := ret[0].(*solid.ListSSZ[*cltypes.Sil1Data])
+	ret := m.ctrl.Call(m, "Eth1DataVotes")
+	ret0, _ := ret[0].(*solid.ListSSZ[*cltypes.Eth1Data])
 	return ret0
 }
 
-// Sil1DataVotes indicates an expected call of Sil1DataVotes.
-func (mr *MockBeaconStateMockRecorder) Sil1DataVotes() *MockBeaconStateSil1DataVotesCall {
+// Eth1DataVotes indicates an expected call of Eth1DataVotes.
+func (mr *MockBeaconStateMockRecorder) Eth1DataVotes() *MockBeaconStateEth1DataVotesCall {
 	mr.mock.ctrl.T.Helper()
-	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Sil1DataVotes", reflect.TypeOf((*MockBeaconState)(nil).Sil1DataVotes))
-	return &MockBeaconStateSil1DataVotesCall{Call: call}
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Eth1DataVotes", reflect.TypeOf((*MockBeaconState)(nil).Eth1DataVotes))
+	return &MockBeaconStateEth1DataVotesCall{Call: call}
 }
 
-// MockBeaconStateSil1DataVotesCall wrap *gomock.Call
-type MockBeaconStateSil1DataVotesCall struct {
+// MockBeaconStateEth1DataVotesCall wrap *gomock.Call
+type MockBeaconStateEth1DataVotesCall struct {
 	*gomock.Call
 }
 
 // Return rewrite *gomock.Call.Return
-func (c *MockBeaconStateSil1DataVotesCall) Return(arg0 *solid.ListSSZ[*cltypes.Sil1Data]) *MockBeaconStateSil1DataVotesCall {
+func (c *MockBeaconStateEth1DataVotesCall) Return(arg0 *solid.ListSSZ[*cltypes.Eth1Data]) *MockBeaconStateEth1DataVotesCall {
 	c.Call = c.Call.Return(arg0)
 	return c
 }
 
 // Do rewrite *gomock.Call.Do
-func (c *MockBeaconStateSil1DataVotesCall) Do(f func() *solid.ListSSZ[*cltypes.Sil1Data]) *MockBeaconStateSil1DataVotesCall {
+func (c *MockBeaconStateEth1DataVotesCall) Do(f func() *solid.ListSSZ[*cltypes.Eth1Data]) *MockBeaconStateEth1DataVotesCall {
 	c.Call = c.Call.Do(f)
 	return c
 }
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
-func (c *MockBeaconStateSil1DataVotesCall) DoAndReturn(f func() *solid.ListSSZ[*cltypes.Sil1Data]) *MockBeaconStateSil1DataVotesCall {
+func (c *MockBeaconStateEth1DataVotesCall) DoAndReturn(f func() *solid.ListSSZ[*cltypes.Eth1Data]) *MockBeaconStateEth1DataVotesCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
 
-// Sil1DepositIndex mocks base method.
-func (m *MockBeaconState) Sil1DepositIndex() uint64 {
+// Eth1DepositIndex mocks base method.
+func (m *MockBeaconState) Eth1DepositIndex() uint64 {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "Sil1DepositIndex")
+	ret := m.ctrl.Call(m, "Eth1DepositIndex")
 	ret0, _ := ret[0].(uint64)
 	return ret0
 }
 
-// Sil1DepositIndex indicates an expected call of Sil1DepositIndex.
-func (mr *MockBeaconStateMockRecorder) Sil1DepositIndex() *MockBeaconStateSil1DepositIndexCall {
+// Eth1DepositIndex indicates an expected call of Eth1DepositIndex.
+func (mr *MockBeaconStateMockRecorder) Eth1DepositIndex() *MockBeaconStateEth1DepositIndexCall {
 	mr.mock.ctrl.T.Helper()
-	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Sil1DepositIndex", reflect.TypeOf((*MockBeaconState)(nil).Sil1DepositIndex))
-	return &MockBeaconStateSil1DepositIndexCall{Call: call}
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Eth1DepositIndex", reflect.TypeOf((*MockBeaconState)(nil).Eth1DepositIndex))
+	return &MockBeaconStateEth1DepositIndexCall{Call: call}
 }
 
-// MockBeaconStateSil1DepositIndexCall wrap *gomock.Call
-type MockBeaconStateSil1DepositIndexCall struct {
+// MockBeaconStateEth1DepositIndexCall wrap *gomock.Call
+type MockBeaconStateEth1DepositIndexCall struct {
 	*gomock.Call
 }
 
 // Return rewrite *gomock.Call.Return
-func (c *MockBeaconStateSil1DepositIndexCall) Return(arg0 uint64) *MockBeaconStateSil1DepositIndexCall {
+func (c *MockBeaconStateEth1DepositIndexCall) Return(arg0 uint64) *MockBeaconStateEth1DepositIndexCall {
 	c.Call = c.Call.Return(arg0)
 	return c
 }
 
 // Do rewrite *gomock.Call.Do
-func (c *MockBeaconStateSil1DepositIndexCall) Do(f func() uint64) *MockBeaconStateSil1DepositIndexCall {
+func (c *MockBeaconStateEth1DepositIndexCall) Do(f func() uint64) *MockBeaconStateEth1DepositIndexCall {
 	c.Call = c.Call.Do(f)
 	return c
 }
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
-func (c *MockBeaconStateSil1DepositIndexCall) DoAndReturn(f func() uint64) *MockBeaconStateSil1DepositIndexCall {
+func (c *MockBeaconStateEth1DepositIndexCall) DoAndReturn(f func() uint64) *MockBeaconStateEth1DepositIndexCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
@@ -3139,10 +3139,10 @@ func (c *MockBeaconStateLatestBlockHeaderCall) DoAndReturn(f func() cltypes.Beac
 }
 
 // LatestExecutionPayloadHeader mocks base method.
-func (m *MockBeaconState) LatestExecutionPayloadHeader() *cltypes.Sil1Header {
+func (m *MockBeaconState) LatestExecutionPayloadHeader() *cltypes.Eth1Header {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "LatestExecutionPayloadHeader")
-	ret0, _ := ret[0].(*cltypes.Sil1Header)
+	ret0, _ := ret[0].(*cltypes.Eth1Header)
 	return ret0
 }
 
@@ -3159,19 +3159,19 @@ type MockBeaconStateLatestExecutionPayloadHeaderCall struct {
 }
 
 // Return rewrite *gomock.Call.Return
-func (c *MockBeaconStateLatestExecutionPayloadHeaderCall) Return(arg0 *cltypes.Sil1Header) *MockBeaconStateLatestExecutionPayloadHeaderCall {
+func (c *MockBeaconStateLatestExecutionPayloadHeaderCall) Return(arg0 *cltypes.Eth1Header) *MockBeaconStateLatestExecutionPayloadHeaderCall {
 	c.Call = c.Call.Return(arg0)
 	return c
 }
 
 // Do rewrite *gomock.Call.Do
-func (c *MockBeaconStateLatestExecutionPayloadHeaderCall) Do(f func() *cltypes.Sil1Header) *MockBeaconStateLatestExecutionPayloadHeaderCall {
+func (c *MockBeaconStateLatestExecutionPayloadHeaderCall) Do(f func() *cltypes.Eth1Header) *MockBeaconStateLatestExecutionPayloadHeaderCall {
 	c.Call = c.Call.Do(f)
 	return c
 }
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
-func (c *MockBeaconStateLatestExecutionPayloadHeaderCall) DoAndReturn(f func() *cltypes.Sil1Header) *MockBeaconStateLatestExecutionPayloadHeaderCall {
+func (c *MockBeaconStateLatestExecutionPayloadHeaderCall) DoAndReturn(f func() *cltypes.Eth1Header) *MockBeaconStateLatestExecutionPayloadHeaderCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
@@ -3664,38 +3664,38 @@ func (c *MockBeaconStateResetEpochParticipationCall) DoAndReturn(f func()) *Mock
 	return c
 }
 
-// ResetSil1DataVotes mocks base method.
-func (m *MockBeaconState) ResetSil1DataVotes() {
+// ResetEth1DataVotes mocks base method.
+func (m *MockBeaconState) ResetEth1DataVotes() {
 	m.ctrl.T.Helper()
-	m.ctrl.Call(m, "ResetSil1DataVotes")
+	m.ctrl.Call(m, "ResetEth1DataVotes")
 }
 
-// ResetSil1DataVotes indicates an expected call of ResetSil1DataVotes.
-func (mr *MockBeaconStateMockRecorder) ResetSil1DataVotes() *MockBeaconStateResetSil1DataVotesCall {
+// ResetEth1DataVotes indicates an expected call of ResetEth1DataVotes.
+func (mr *MockBeaconStateMockRecorder) ResetEth1DataVotes() *MockBeaconStateResetEth1DataVotesCall {
 	mr.mock.ctrl.T.Helper()
-	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ResetSil1DataVotes", reflect.TypeOf((*MockBeaconState)(nil).ResetSil1DataVotes))
-	return &MockBeaconStateResetSil1DataVotesCall{Call: call}
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ResetEth1DataVotes", reflect.TypeOf((*MockBeaconState)(nil).ResetEth1DataVotes))
+	return &MockBeaconStateResetEth1DataVotesCall{Call: call}
 }
 
-// MockBeaconStateResetSil1DataVotesCall wrap *gomock.Call
-type MockBeaconStateResetSil1DataVotesCall struct {
+// MockBeaconStateResetEth1DataVotesCall wrap *gomock.Call
+type MockBeaconStateResetEth1DataVotesCall struct {
 	*gomock.Call
 }
 
 // Return rewrite *gomock.Call.Return
-func (c *MockBeaconStateResetSil1DataVotesCall) Return() *MockBeaconStateResetSil1DataVotesCall {
+func (c *MockBeaconStateResetEth1DataVotesCall) Return() *MockBeaconStateResetEth1DataVotesCall {
 	c.Call = c.Call.Return()
 	return c
 }
 
 // Do rewrite *gomock.Call.Do
-func (c *MockBeaconStateResetSil1DataVotesCall) Do(f func()) *MockBeaconStateResetSil1DataVotesCall {
+func (c *MockBeaconStateResetEth1DataVotesCall) Do(f func()) *MockBeaconStateResetEth1DataVotesCall {
 	c.Call = c.Call.Do(f)
 	return c
 }
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
-func (c *MockBeaconStateResetSil1DataVotesCall) DoAndReturn(f func()) *MockBeaconStateResetSil1DataVotesCall {
+func (c *MockBeaconStateResetEth1DataVotesCall) DoAndReturn(f func()) *MockBeaconStateResetEth1DataVotesCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
@@ -4312,74 +4312,74 @@ func (c *MockBeaconStateSetEpochParticipationForValidatorIndexCall) DoAndReturn(
 	return c
 }
 
-// SetSil1Data mocks base method.
-func (m *MockBeaconState) SetSil1Data(sil1Data *cltypes.Sil1Data) {
+// SetEth1Data mocks base method.
+func (m *MockBeaconState) SetEth1Data(eth1Data *cltypes.Eth1Data) {
 	m.ctrl.T.Helper()
-	m.ctrl.Call(m, "SetSil1Data", sil1Data)
+	m.ctrl.Call(m, "SetEth1Data", eth1Data)
 }
 
-// SetSil1Data indicates an expected call of SetSil1Data.
-func (mr *MockBeaconStateMockRecorder) SetSil1Data(sil1Data any) *MockBeaconStateSetSil1DataCall {
+// SetEth1Data indicates an expected call of SetEth1Data.
+func (mr *MockBeaconStateMockRecorder) SetEth1Data(eth1Data any) *MockBeaconStateSetEth1DataCall {
 	mr.mock.ctrl.T.Helper()
-	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetSil1Data", reflect.TypeOf((*MockBeaconState)(nil).SetSil1Data), sil1Data)
-	return &MockBeaconStateSetSil1DataCall{Call: call}
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetEth1Data", reflect.TypeOf((*MockBeaconState)(nil).SetEth1Data), eth1Data)
+	return &MockBeaconStateSetEth1DataCall{Call: call}
 }
 
-// MockBeaconStateSetSil1DataCall wrap *gomock.Call
-type MockBeaconStateSetSil1DataCall struct {
+// MockBeaconStateSetEth1DataCall wrap *gomock.Call
+type MockBeaconStateSetEth1DataCall struct {
 	*gomock.Call
 }
 
 // Return rewrite *gomock.Call.Return
-func (c *MockBeaconStateSetSil1DataCall) Return() *MockBeaconStateSetSil1DataCall {
+func (c *MockBeaconStateSetEth1DataCall) Return() *MockBeaconStateSetEth1DataCall {
 	c.Call = c.Call.Return()
 	return c
 }
 
 // Do rewrite *gomock.Call.Do
-func (c *MockBeaconStateSetSil1DataCall) Do(f func(*cltypes.Sil1Data)) *MockBeaconStateSetSil1DataCall {
+func (c *MockBeaconStateSetEth1DataCall) Do(f func(*cltypes.Eth1Data)) *MockBeaconStateSetEth1DataCall {
 	c.Call = c.Call.Do(f)
 	return c
 }
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
-func (c *MockBeaconStateSetSil1DataCall) DoAndReturn(f func(*cltypes.Sil1Data)) *MockBeaconStateSetSil1DataCall {
+func (c *MockBeaconStateSetEth1DataCall) DoAndReturn(f func(*cltypes.Eth1Data)) *MockBeaconStateSetEth1DataCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
 
-// SetSil1DepositIndex mocks base method.
-func (m *MockBeaconState) SetSil1DepositIndex(sil1DepositIndex uint64) {
+// SetEth1DepositIndex mocks base method.
+func (m *MockBeaconState) SetEth1DepositIndex(eth1DepositIndex uint64) {
 	m.ctrl.T.Helper()
-	m.ctrl.Call(m, "SetSil1DepositIndex", sil1DepositIndex)
+	m.ctrl.Call(m, "SetEth1DepositIndex", eth1DepositIndex)
 }
 
-// SetSil1DepositIndex indicates an expected call of SetSil1DepositIndex.
-func (mr *MockBeaconStateMockRecorder) SetSil1DepositIndex(sil1DepositIndex any) *MockBeaconStateSetSil1DepositIndexCall {
+// SetEth1DepositIndex indicates an expected call of SetEth1DepositIndex.
+func (mr *MockBeaconStateMockRecorder) SetEth1DepositIndex(eth1DepositIndex any) *MockBeaconStateSetEth1DepositIndexCall {
 	mr.mock.ctrl.T.Helper()
-	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetSil1DepositIndex", reflect.TypeOf((*MockBeaconState)(nil).SetSil1DepositIndex), sil1DepositIndex)
-	return &MockBeaconStateSetSil1DepositIndexCall{Call: call}
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetEth1DepositIndex", reflect.TypeOf((*MockBeaconState)(nil).SetEth1DepositIndex), eth1DepositIndex)
+	return &MockBeaconStateSetEth1DepositIndexCall{Call: call}
 }
 
-// MockBeaconStateSetSil1DepositIndexCall wrap *gomock.Call
-type MockBeaconStateSetSil1DepositIndexCall struct {
+// MockBeaconStateSetEth1DepositIndexCall wrap *gomock.Call
+type MockBeaconStateSetEth1DepositIndexCall struct {
 	*gomock.Call
 }
 
 // Return rewrite *gomock.Call.Return
-func (c *MockBeaconStateSetSil1DepositIndexCall) Return() *MockBeaconStateSetSil1DepositIndexCall {
+func (c *MockBeaconStateSetEth1DepositIndexCall) Return() *MockBeaconStateSetEth1DepositIndexCall {
 	c.Call = c.Call.Return()
 	return c
 }
 
 // Do rewrite *gomock.Call.Do
-func (c *MockBeaconStateSetSil1DepositIndexCall) Do(f func(uint64)) *MockBeaconStateSetSil1DepositIndexCall {
+func (c *MockBeaconStateSetEth1DepositIndexCall) Do(f func(uint64)) *MockBeaconStateSetEth1DepositIndexCall {
 	c.Call = c.Call.Do(f)
 	return c
 }
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
-func (c *MockBeaconStateSetSil1DepositIndexCall) DoAndReturn(f func(uint64)) *MockBeaconStateSetSil1DepositIndexCall {
+func (c *MockBeaconStateSetEth1DepositIndexCall) DoAndReturn(f func(uint64)) *MockBeaconStateSetEth1DepositIndexCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
@@ -4709,7 +4709,7 @@ func (c *MockBeaconStateSetLatestExecutionPayloadBidCall) DoAndReturn(f func(*cl
 }
 
 // SetLatestExecutionPayloadHeader mocks base method.
-func (m *MockBeaconState) SetLatestExecutionPayloadHeader(header *cltypes.Sil1Header) {
+func (m *MockBeaconState) SetLatestExecutionPayloadHeader(header *cltypes.Eth1Header) {
 	m.ctrl.T.Helper()
 	m.ctrl.Call(m, "SetLatestExecutionPayloadHeader", header)
 }
@@ -4733,13 +4733,13 @@ func (c *MockBeaconStateSetLatestExecutionPayloadHeaderCall) Return() *MockBeaco
 }
 
 // Do rewrite *gomock.Call.Do
-func (c *MockBeaconStateSetLatestExecutionPayloadHeaderCall) Do(f func(*cltypes.Sil1Header)) *MockBeaconStateSetLatestExecutionPayloadHeaderCall {
+func (c *MockBeaconStateSetLatestExecutionPayloadHeaderCall) Do(f func(*cltypes.Eth1Header)) *MockBeaconStateSetLatestExecutionPayloadHeaderCall {
 	c.Call = c.Call.Do(f)
 	return c
 }
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
-func (c *MockBeaconStateSetLatestExecutionPayloadHeaderCall) DoAndReturn(f func(*cltypes.Sil1Header)) *MockBeaconStateSetLatestExecutionPayloadHeaderCall {
+func (c *MockBeaconStateSetLatestExecutionPayloadHeaderCall) DoAndReturn(f func(*cltypes.Eth1Header)) *MockBeaconStateSetLatestExecutionPayloadHeaderCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
@@ -6263,40 +6263,40 @@ func (c *MockBeaconStateUpgradeToCapellaCall) DoAndReturn(f func() error) *MockB
 	return c
 }
 
-// UpgradeToSilaDeneb mocks base method.
-func (m *MockBeaconState) UpgradeToSilaDeneb() error {
+// UpgradeToDeneb mocks base method.
+func (m *MockBeaconState) UpgradeToDeneb() error {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "UpgradeToSilaDeneb")
+	ret := m.ctrl.Call(m, "UpgradeToDeneb")
 	ret0, _ := ret[0].(error)
 	return ret0
 }
 
-// UpgradeToSilaDeneb indicates an expected call of UpgradeToSilaDeneb.
-func (mr *MockBeaconStateMockRecorder) UpgradeToSilaDeneb() *MockBeaconStateUpgradeToSilaDenebCall {
+// UpgradeToDeneb indicates an expected call of UpgradeToDeneb.
+func (mr *MockBeaconStateMockRecorder) UpgradeToDeneb() *MockBeaconStateUpgradeToDenebCall {
 	mr.mock.ctrl.T.Helper()
-	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UpgradeToSilaDeneb", reflect.TypeOf((*MockBeaconState)(nil).UpgradeToSilaDeneb))
-	return &MockBeaconStateUpgradeToSilaDenebCall{Call: call}
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UpgradeToDeneb", reflect.TypeOf((*MockBeaconState)(nil).UpgradeToDeneb))
+	return &MockBeaconStateUpgradeToDenebCall{Call: call}
 }
 
-// MockBeaconStateUpgradeToSilaDenebCall wrap *gomock.Call
-type MockBeaconStateUpgradeToSilaDenebCall struct {
+// MockBeaconStateUpgradeToDenebCall wrap *gomock.Call
+type MockBeaconStateUpgradeToDenebCall struct {
 	*gomock.Call
 }
 
 // Return rewrite *gomock.Call.Return
-func (c *MockBeaconStateUpgradeToSilaDenebCall) Return(arg0 error) *MockBeaconStateUpgradeToSilaDenebCall {
+func (c *MockBeaconStateUpgradeToDenebCall) Return(arg0 error) *MockBeaconStateUpgradeToDenebCall {
 	c.Call = c.Call.Return(arg0)
 	return c
 }
 
 // Do rewrite *gomock.Call.Do
-func (c *MockBeaconStateUpgradeToSilaDenebCall) Do(f func() error) *MockBeaconStateUpgradeToSilaDenebCall {
+func (c *MockBeaconStateUpgradeToDenebCall) Do(f func() error) *MockBeaconStateUpgradeToDenebCall {
 	c.Call = c.Call.Do(f)
 	return c
 }
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
-func (c *MockBeaconStateUpgradeToSilaDenebCall) DoAndReturn(f func() error) *MockBeaconStateUpgradeToSilaDenebCall {
+func (c *MockBeaconStateUpgradeToDenebCall) DoAndReturn(f func() error) *MockBeaconStateUpgradeToDenebCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
@@ -6339,40 +6339,40 @@ func (c *MockBeaconStateUpgradeToElectraCall) DoAndReturn(f func() error) *MockB
 	return c
 }
 
-// UpgradeToSilaFulu mocks base method.
-func (m *MockBeaconState) UpgradeToSilaFulu() error {
+// UpgradeToFulu mocks base method.
+func (m *MockBeaconState) UpgradeToFulu() error {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "UpgradeToSilaFulu")
+	ret := m.ctrl.Call(m, "UpgradeToFulu")
 	ret0, _ := ret[0].(error)
 	return ret0
 }
 
-// UpgradeToSilaFulu indicates an expected call of UpgradeToSilaFulu.
-func (mr *MockBeaconStateMockRecorder) UpgradeToSilaFulu() *MockBeaconStateUpgradeToSilaFuluCall {
+// UpgradeToFulu indicates an expected call of UpgradeToFulu.
+func (mr *MockBeaconStateMockRecorder) UpgradeToFulu() *MockBeaconStateUpgradeToFuluCall {
 	mr.mock.ctrl.T.Helper()
-	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UpgradeToSilaFulu", reflect.TypeOf((*MockBeaconState)(nil).UpgradeToSilaFulu))
-	return &MockBeaconStateUpgradeToSilaFuluCall{Call: call}
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UpgradeToFulu", reflect.TypeOf((*MockBeaconState)(nil).UpgradeToFulu))
+	return &MockBeaconStateUpgradeToFuluCall{Call: call}
 }
 
-// MockBeaconStateUpgradeToSilaFuluCall wrap *gomock.Call
-type MockBeaconStateUpgradeToSilaFuluCall struct {
+// MockBeaconStateUpgradeToFuluCall wrap *gomock.Call
+type MockBeaconStateUpgradeToFuluCall struct {
 	*gomock.Call
 }
 
 // Return rewrite *gomock.Call.Return
-func (c *MockBeaconStateUpgradeToSilaFuluCall) Return(arg0 error) *MockBeaconStateUpgradeToSilaFuluCall {
+func (c *MockBeaconStateUpgradeToFuluCall) Return(arg0 error) *MockBeaconStateUpgradeToFuluCall {
 	c.Call = c.Call.Return(arg0)
 	return c
 }
 
 // Do rewrite *gomock.Call.Do
-func (c *MockBeaconStateUpgradeToSilaFuluCall) Do(f func() error) *MockBeaconStateUpgradeToSilaFuluCall {
+func (c *MockBeaconStateUpgradeToFuluCall) Do(f func() error) *MockBeaconStateUpgradeToFuluCall {
 	c.Call = c.Call.Do(f)
 	return c
 }
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
-func (c *MockBeaconStateUpgradeToSilaFuluCall) DoAndReturn(f func() error) *MockBeaconStateUpgradeToSilaFuluCall {
+func (c *MockBeaconStateUpgradeToFuluCall) DoAndReturn(f func() error) *MockBeaconStateUpgradeToFuluCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }

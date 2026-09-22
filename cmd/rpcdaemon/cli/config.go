@@ -70,7 +70,7 @@ import (
 	"github.com/sila-chain/sila-erigon/execution/tracing"
 	"github.com/sila-chain/sila-erigon/execution/types"
 	"github.com/sila-chain/sila-erigon/execution/types/accounts"
-	"github.com/sila-chain/sila-erigon/execution/vm/savmtypes"
+	"github.com/sila-chain/sila-erigon/execution/vm/evmtypes"
 	"github.com/sila-chain/sila-erigon/node"
 	"github.com/sila-chain/sila-erigon/node/debug"
 	"github.com/sila-chain/sila-erigon/node/direct"
@@ -82,7 +82,6 @@ import (
 	"github.com/sila-chain/sila-erigon/node/gointerfaces/txpoolproto"
 	"github.com/sila-chain/sila-erigon/node/logging"
 	"github.com/sila-chain/sila-erigon/node/nodecfg"
-	"github.com/sila-chain/sila-erigon/node/paths"
 	"github.com/sila-chain/sila-erigon/node/shards"
 	"github.com/sila-chain/sila-erigon/polygon/bor"
 	"github.com/sila-chain/sila-erigon/polygon/bor/borcfg"
@@ -122,7 +121,7 @@ func RootCommand() (*cobra.Command, *httpcfg.HttpCfg) {
 
 	cfg := &httpcfg.HttpCfg{Sync: silconfig.Defaults.Sync, Enabled: true, StateCache: kvcache.DefaultCoherentConfig}
 	rootCmd.PersistentFlags().StringVar(&cfg.PrivateApiAddr, "private.api.addr", "127.0.0.1:9090", "Erigon's components (txpool, rpcdaemon, sentry, downloader, ...) can be deployed as independent Processes on same/another server. Then components will connect to erigon by this internal grpc API. Example: 127.0.0.1:9090")
-	rootCmd.PersistentFlags().StringVar(&cfg.DataDir, "datadir", "", "path to Erigon working directory")
+	flags.DirVar(rootCmd.PersistentFlags(), &cfg.DataDir, "datadir", "", "path to Erigon working directory")
 	rootCmd.PersistentFlags().BoolVar(&cfg.GraphQLEnabled, "graphql", false, "enables graphql endpoint (disabled by default)")
 	rootCmd.PersistentFlags().Uint64Var(&cfg.Gascap, "rpc.gascap", 50_000_000, "Sets a cap on gas that can be used in sil_call/estimateGas")
 	rootCmd.PersistentFlags().Uint64Var(&cfg.MaxTraces, "trace.maxtraces", 200, "Sets a limit on traces that can be returned in trace_filter")
@@ -174,7 +173,7 @@ func RootCommand() (*cobra.Command, *httpcfg.HttpCfg) {
 	rootCmd.PersistentFlags().DurationVar(&cfg.HTTPTimeouts.ReadTimeout, "http.timeouts.read", rpccfg.DefaultHTTPTimeouts.ReadTimeout, "Maximum duration for reading the entire request, including the body.")
 	rootCmd.PersistentFlags().DurationVar(&cfg.HTTPTimeouts.WriteTimeout, "http.timeouts.write", rpccfg.DefaultHTTPTimeouts.WriteTimeout, "Maximum duration before timing out writes of the response. It is reset whenever a new request's header is read")
 	rootCmd.PersistentFlags().DurationVar(&cfg.HTTPTimeouts.IdleTimeout, "http.timeouts.idle", rpccfg.DefaultHTTPTimeouts.IdleTimeout, "Maximum amount of time to wait for the next request when keep-alives are enabled. If http.timeouts.idle is zero, the value of http.timeouts.read is used")
-	rootCmd.PersistentFlags().DurationVar(&cfg.SavmCallTimeout, "rpc.savmtimeout", rpccfg.DefaultSavmCallTimeout, "Maximum amount of time to wait for the answer from SAVM call.")
+	rootCmd.PersistentFlags().DurationVar(&cfg.EvmCallTimeout, "rpc.evmtimeout", rpccfg.DefaultEvmCallTimeout, "Maximum amount of time to wait for the answer from EVM call.")
 	rootCmd.PersistentFlags().DurationVar(&cfg.OverlayGetLogsTimeout, "rpc.overlay.getlogstimeout", rpccfg.DefaultOverlayGetLogsTimeout, "Maximum amount of time to wait for the answer from the overlay_getLogs call.")
 	rootCmd.PersistentFlags().DurationVar(&cfg.OverlayReplayBlockTimeout, "rpc.overlay.replayblocktimeout", rpccfg.DefaultOverlayReplayBlockTimeout, "Maximum amount of time to wait for the answer to replay a single block when called from an overlay_getLogs call.")
 	rootCmd.PersistentFlags().IntVar(&cfg.RpcFiltersConfig.RpcSubscriptionFiltersMaxLogs, "rpc.subscription.filters.maxlogs", rpchelper.DefaultFiltersConfig.RpcSubscriptionFiltersMaxLogs, "Maximum number of logs to store per subscription.")
@@ -216,12 +215,7 @@ func RootCommand() (*cobra.Command, *httpcfg.HttpCfg) {
 
 		cfg.WithDatadir = cfg.DataDir != ""
 		if cfg.WithDatadir {
-			if cfg.DataDir == "" {
-				cfg.DataDir = paths.DefaultDataDir()
-			}
-			var dataDir flags.DirectoryString
-			dataDir.Set(cfg.DataDir)
-			cfg.Dirs = datadir.New(string(dataDir))
+			cfg.Dirs = datadir.New(cfg.DataDir)
 		}
 		if cfg.TxPoolApiAddr == "" {
 			cfg.TxPoolApiAddr = cfg.PrivateApiAddr
@@ -324,7 +318,7 @@ func checkDbCompatibility(ctx context.Context, db kv.RoDB) error {
 func EmbeddedServices(ctx context.Context,
 	erigonDB kv.RoDB, stateCacheCfg kvcache.CoherentConfig,
 	rpcFiltersConfig rpchelper.FiltersConfig,
-	blockReader dbservices.FullBlockReader, silBackendServer remoteproto.SILBACKENDServer, txPoolServer txpoolproto.TxpoolServer,
+	blockReader dbservices.FullBlockReader, silBackendServer remoteproto.ETHBACKENDServer, txPoolServer txpoolproto.TxpoolServer,
 	miningServer txpoolproto.MiningServer, stateDiffClient StateChangesClient,
 	logger log.Logger, events *shards.Events,
 ) (sil rpchelper.ApiBackend, txPool txpoolproto.TxpoolClient, mining txpoolproto.MiningClient, stateCache kvcache.Cache, ff *rpchelper.Filters) {
@@ -338,12 +332,12 @@ func EmbeddedServices(ctx context.Context,
 		// Remote RPCDaemon: use coherent cache fed by StateChanges stream.
 		stateCache = kvcache.New(stateCacheCfg)
 	} else {
-		stateCache = kvcache.NewSimple()
+		stateCache = kvcache.NewLatestBatchCache()
 	}
 
 	subscribeToStateChangesLoop(ctx, stateDiffClient, stateCache)
 
-	directClient := direct.NewSilBackendClientDirect(silBackendServer)
+	directClient := direct.NewEthBackendClientDirect(silBackendServer)
 
 	sil = rpcservices.NewRemoteBackend(directClient, erigonDB, blockReader)
 
@@ -372,7 +366,7 @@ func RemoteServices(ctx context.Context, cfg *httpcfg.HttpCfg, logger log.Logger
 		return nil, nil, nil, nil, nil, nil, nil, ff, nil, nil, fmt.Errorf("could not connect to execution service privateApi: %w", err)
 	}
 
-	remoteBackendClient := remoteproto.NewSILBACKENDClient(conn)
+	remoteBackendClient := remoteproto.NewETHBACKENDClient(conn)
 	remoteBridgeClient := remoteproto.NewBridgeBackendClient(conn)
 	remoteHeimdallClient := remoteproto.NewHeimdallBackendClient(conn)
 	remoteKvClient := remoteproto.NewKVClient(conn)
@@ -530,7 +524,7 @@ func RemoteServices(ctx context.Context, cfg *httpcfg.HttpCfg, logger log.Logger
 		if err != nil {
 			return nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, err
 		}
-		stateCache = kvcache.NewSimple()
+		stateCache = kvcache.NewLatestBatchCache()
 	}
 	// If DB can't be configured - used PrivateApiAddr as remote DB
 	if db == nil {
@@ -541,7 +535,7 @@ func RemoteServices(ctx context.Context, cfg *httpcfg.HttpCfg, logger log.Logger
 		if cfg.StateCache.CacheSize > 0 {
 			stateCache = kvcache.New(cfg.StateCache)
 		} else {
-			stateCache = kvcache.NewSimple()
+			stateCache = kvcache.NewLatestBatchCache()
 		}
 		logger.Info("if you run RPCDaemon on same machine with Erigon add --datadir option")
 	}
@@ -565,9 +559,9 @@ func RemoteServices(ctx context.Context, cfg *httpcfg.HttpCfg, logger log.Logger
 		blockReader = freezeblocks.NewRemoteBlockReader(remoteBackendClient)
 	}
 
-	remoteSil := rpcservices.NewRemoteBackend(remoteBackendClient, db, blockReader)
-	blockReader = remoteSil
-	sil = remoteSil
+	remoteEth := rpcservices.NewRemoteBackend(remoteBackendClient, db, blockReader)
+	blockReader = remoteEth
+	sil = remoteEth
 
 	var remoteCE *remoteRulesEngine
 	var remoteBridgeReader *bridge.RemoteReader
@@ -631,7 +625,7 @@ func RemoteServices(ctx context.Context, cfg *httpcfg.HttpCfg, logger log.Logger
 		if !remoteKv.EnsureVersionCompatibility() {
 			rootCancel()
 		}
-		if !remoteSil.EnsureVersionCompatibility() {
+		if !remoteEth.EnsureVersionCompatibility() {
 			rootCancel()
 		}
 		if mining != nil && !miningService.EnsureVersionCompatibility() {
@@ -1140,7 +1134,7 @@ func (e *remoteRulesEngine) Initialize(config *chain.Config, chain rules.ChainHe
 	return e.engine.Initialize(config, chain, header, state, syscall, logger, tracer)
 }
 
-func (e *remoteRulesEngine) GetTransferFunc() savmtypes.TransferFunc {
+func (e *remoteRulesEngine) GetTransferFunc() evmtypes.TransferFunc {
 	if err := e.validateEngineReady(); err != nil {
 		panic(err)
 	}
@@ -1148,7 +1142,7 @@ func (e *remoteRulesEngine) GetTransferFunc() savmtypes.TransferFunc {
 	return e.engine.GetTransferFunc()
 }
 
-func (e *remoteRulesEngine) GetPostApplyMessageFunc() savmtypes.PostApplyMessageFunc {
+func (e *remoteRulesEngine) GetPostApplyMessageFunc() evmtypes.PostApplyMessageFunc {
 	if err := e.validateEngineReady(); err != nil {
 		panic(err)
 	}

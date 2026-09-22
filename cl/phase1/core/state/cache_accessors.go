@@ -22,7 +22,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
-	"sort"
+	"slices"
 	"time"
 
 	"github.com/sila-chain/sila-erigon/cl/cltypes"
@@ -31,6 +31,7 @@ import (
 	"github.com/sila-chain/sila-erigon/cl/phase1/core/caches"
 	"github.com/sila-chain/sila-erigon/cl/phase1/core/state/shuffling"
 	"github.com/sila-chain/sila-erigon/common"
+	"github.com/sila-chain/sila-erigon/common/crypto"
 
 	"github.com/sila-chain/sila-erigon/cl/clparams"
 	"github.com/sila-chain/sila-erigon/cl/utils"
@@ -359,7 +360,6 @@ func (b *CachingBeaconState) ComputeNextSyncCommittee() (*solid.SyncCommittee, e
 
 	// pre-gloas computation
 	beaconConfig := b.BeaconConfig()
-	optimizedHashFunc := utils.OptimizedSha256NotThreadSafe()
 	epoch := Epoch(b) + 1
 	//math.MaxUint8
 	activeValidatorIndicies := b.GetActiveValidatorsIndices(epoch)
@@ -394,7 +394,7 @@ func (b *CachingBeaconState) ComputeNextSyncCommittee() (*solid.SyncCommittee, e
 			activeValidatorCount,
 			seed,
 			preInputs,
-			optimizedHashFunc,
+			crypto.Sha256,
 		)
 		if err != nil {
 			return nil, err
@@ -408,7 +408,7 @@ func (b *CachingBeaconState) ComputeNextSyncCommittee() (*solid.SyncCommittee, e
 		// random_bytes = hash(seed + uint_to_bytes(i // groupSize)); one hash covers a whole group.
 		if group := i / groupSize; group != cachedGroup {
 			binary.LittleEndian.PutUint64(buf[32:], group)
-			cachedHash = optimizedHashFunc(buf[:])
+			cachedHash = crypto.Sha256(buf[:])
 			cachedGroup = group
 		}
 		if isElectra {
@@ -511,7 +511,7 @@ func (b *CachingBeaconState) GetAttestingIndicies(
 	return attesters, nil
 }
 
-// See: https://github.com/sila-chain/consensus-specs/blob/dev/specs/phase0/beacon-chain.md#get_validator_churn_limit
+// See: https://github.com/ethereum/consensus-specs/blob/dev/specs/phase0/beacon-chain.md#get_validator_churn_limit
 func (b *CachingBeaconState) GetValidatorChurnLimit() uint64 {
 	activeIndsCount := uint64(len(b.GetActiveValidatorsIndices(Epoch(b))))
 	return max(
@@ -520,7 +520,7 @@ func (b *CachingBeaconState) GetValidatorChurnLimit() uint64 {
 	)
 }
 
-// https://github.com/sila-chain/consensus-specs/blob/dev/specs/deneb/beacon-chain.md#new-get_validator_activation_churn_limit
+// https://github.com/ethereum/consensus-specs/blob/dev/specs/deneb/beacon-chain.md#new-get_validator_activation_churn_limit
 func (b *CachingBeaconState) GetValidatorActivationChurnLimit() uint64 {
 	if b.Version() >= clparams.SilaDenebVersion {
 		return min(
@@ -606,12 +606,12 @@ func (b *CachingBeaconState) ComputePTC(slot uint64) ([]uint64, error) {
 	slotBytes := make([]byte, 8)
 	binary.LittleEndian.PutUint64(slotBytes, slot)
 	seedInput := append(baseSeed[:], slotBytes...)
-	seed := utils.Sha256(seedInput)
+	seed := crypto.Sha256(seedInput)
 
 	// Concatenate all committees for this slot in order
 	indices := []uint64{}
 	committeesPerSlot := b.CommitteeCount(epoch)
-	for i := uint64(0); i < committeesPerSlot; i++ {
+	for i := range committeesPerSlot {
 		committee, err := b.GetBeaconCommitee(slot, i)
 		if err != nil {
 			return nil, err
@@ -651,7 +651,7 @@ func (b *CachingBeaconState) InitializePtcWindow() error {
 	for epochOffset := uint64(0); epochOffset < 1+cfg.MinSeedLookahead; epochOffset++ {
 		epoch := currentEpoch + epochOffset
 		epochStartSlot := epoch * slotsPerEpoch
-		for i := uint64(0); i < slotsPerEpoch; i++ {
+		for i := range slotsPerEpoch {
 			slot := epochStartSlot + i
 			ptc, err := b.ComputePTC(slot)
 			if err != nil {
@@ -684,9 +684,7 @@ func (b *CachingBeaconState) GetIndexedPayloadAttestation(payloadAttestation *cl
 			indices = append(indices, index)
 		}
 	}
-	sort.SliceStable(indices, func(i, j int) bool {
-		return indices[i] < indices[j]
-	})
+	slices.Sort(indices)
 
 	return &cltypes.IndexedPayloadAttestation{
 		AttestingIndices: solid.NewRawUint64List(len(indices), indices),

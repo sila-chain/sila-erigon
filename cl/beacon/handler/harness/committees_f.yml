@@ -11,7 +11,7 @@ tests:
       fs: td
     actual:
       handler: i
-      path: /sil/v1/beacon/states/{{.Vars.post_root}}/committees
+      path: /sila/v1/beacon/states/{{.Vars.post_root}}/committees
       query:
         slot: "8322"
     compare:
@@ -24,7 +24,7 @@ tests:
       fs: td
     actual:
       handler: i
-      path: /sil/v1/beacon/states/{{.Vars.post_root}}/committees
+      path: /sila/v1/beacon/states/{{.Vars.post_root}}/committees
       query:
         index: "1"
     compare:
@@ -37,7 +37,7 @@ tests:
       fs: td
     actual:
       handler: i
-      path: /sil/v1/beacon/states/{{.Vars.post_root}}/committees
+      path: /sila/v1/beacon/states/{{.Vars.post_root}}/committees
       query:
         index: "0"
         slot: "{{sub .Vars.head_slot 32}}"
@@ -49,7 +49,7 @@ tests:
   - name: "404"
     actual:
       handler: i
-      path: /sil/v1/beacon/states/{{.Vars.bad_hash}}/committees
+      path: /sila/v1/beacon/states/{{.Vars.bad_hash}}/committees
     compare:
       exprs:
        - "actual_code == 404"

@@ -139,7 +139,7 @@ func (t *prestateTracer) OnExit(depth int, output []byte, gasUsed uint64, err er
 	}
 }
 
-// OnOpcode implements the SAVMLogger interface to trace a single step of VM execution.
+// OnOpcode implements the EVMLogger interface to trace a single step of VM execution.
 func (t *prestateTracer) OnOpcode(pc uint64, opcode byte, gas, cost uint64, scope tracing.OpContext, rData []byte, depth int, err error) {
 	// Skip if tracing was interrupted
 	if t.interrupt.Load() {
@@ -157,7 +157,7 @@ func (t *prestateTracer) OnOpcode(pc uint64, opcode byte, gas, cost uint64, scop
 		addr := accounts.InternAddress(stackData[stackLen-1].Bytes20())
 		t.lookupAccount(addr)
 		if op == vm.SELFDESTRUCT {
-			if t.env.ChainConfig.IsSilaCancun(t.env.Time) {
+			if t.env.ChainConfig.IsCancun(t.env.Time) {
 				// SIP-6780: Post Dancum/SilaCancun only delete if created in same transaction
 				if t.created[caller] {
 					t.deleted[caller] = true
@@ -172,7 +172,7 @@ func (t *prestateTracer) OnOpcode(pc uint64, opcode byte, gas, cost uint64, scop
 		addr := accounts.InternAddress(stackData[stackLen-2].Bytes20())
 		t.lookupAccount(addr)
 		// Lookup the delegation target
-		if t.env.ChainConfig.IsSilaPrague(t.env.Time) {
+		if t.env.ChainConfig.IsPrague(t.env.Time) {
 			code, _ := t.env.IntraBlockState.GetCode(addr)
 			if target, ok := types.ParseDelegation(code); ok {
 				t.lookupAccount(target)
@@ -189,10 +189,9 @@ func (t *prestateTracer) OnOpcode(pc uint64, opcode byte, gas, cost uint64, scop
 		size := stackData[stackLen-3]
 		init, err := tracers.GetMemoryCopyPadded(scope.MemoryData(), int64(offset.Uint64()), int64(size.Uint64()))
 		if err != nil {
-			t.Stop(fmt.Errorf("failed to copy CREATE2 in prestate tracer input err: %s", err))
 			return
 		}
-		inithash := accounts.InternCodeHash(crypto.HashData(init))
+		inithash := accounts.InternCodeHash(crypto.Keccak256Hash(init))
 		salt := stackData[stackLen-4]
 		addr := accounts.InternAddress(types.CreateAddress2(caller.Value(), salt.Bytes32(), inithash))
 		t.lookupAccount(addr)
@@ -212,7 +211,7 @@ func (t *prestateTracer) OnTxStart(env *tracing.VMContext, tx types.Transaction,
 		t.to = accounts.InternAddress(*tx.GetTo())
 		t.create = false
 		// Lookup the delegation target
-		if t.env.ChainConfig.IsSilaPrague(t.env.Time) {
+		if t.env.ChainConfig.IsPrague(t.env.Time) {
 			code, _ := t.env.IntraBlockState.GetCode(t.to)
 			if target, ok := types.ParseDelegation(code); ok {
 				t.lookupAccount(target)
@@ -387,7 +386,7 @@ func (t *prestateTracer) lookupAccount(addr accounts.Address) {
 
 	if len(code) > 0 {
 		acc.Code = &code
-		codeHash := crypto.HashData(code)
+		codeHash := crypto.Keccak256Hash(code)
 		acc.CodeHash = &codeHash
 	}
 	acc.empty = !acc.exists()

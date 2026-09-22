@@ -26,13 +26,13 @@ import (
 )
 
 type FakeBor struct {
-	*silash.FakeSilash
+	*silash.FakeEthash
 }
 
-// NewFaker creates a bor rules engine with a FakeSilash
+// NewFaker creates a bor rules engine with a FakeEthash
 func NewFaker() *FakeBor {
 	return &FakeBor{
-		FakeSilash: silash.NewFaker(),
+		FakeEthash: silash.NewFaker(),
 	}
 }
 
@@ -40,5 +40,5 @@ func (f *FakeBor) Finalize(config *chain.Config, header *types.Header, state *st
 	uncles []*types.Header, r types.Receipts, withdrawals []*types.Withdrawal,
 	chain rules.ChainReader, syscall rules.SystemCall, skipReceiptsEval bool, logger log.Logger,
 ) (types.FlatRequests, error) {
-	return f.FakeSilash.Finalize(config, header, state, uncles, r, withdrawals, chain, syscall, skipReceiptsEval, logger)
+	return f.FakeEthash.Finalize(config, header, state, uncles, r, withdrawals, chain, syscall, skipReceiptsEval, logger)
 }

@@ -25,6 +25,7 @@ import (
 	"github.com/holiman/uint256"
 
 	"github.com/sila-chain/sila-erigon/common"
+	"github.com/sila-chain/sila-erigon/common/length"
 	"github.com/sila-chain/sila-erigon/execution/chain"
 	"github.com/sila-chain/sila-erigon/execution/protocol/params"
 	"github.com/sila-chain/sila-erigon/execution/rlp"
@@ -135,7 +136,7 @@ func (tx *SetCodeTransaction) AsMessage(s Signer, baseFee *uint256.Int, rules *c
 		checkTransaction: true,
 		checkGas:         true,
 	}
-	if !rules.IsSilaPrague {
+	if !rules.IsPrague {
 		return nil, errors.New("SetCodeTransaction is only supported in SilaPrague")
 	}
 	if baseFee != nil {
@@ -254,17 +255,18 @@ func (tx *SetCodeTransaction) DecodeRLP(s *rlp.Stream) error {
 	if tx.GasLimit, err = s.Uint64(); err != nil {
 		return err
 	}
-	tx.To = &common.Address{}
 	if kind, size, err := s.Kind(); err != nil {
 		return err
 	} else if kind == rlp.Byte {
-		return fmt.Errorf("wrong size for To: 1")
-	} else if size != 20 {
+		return errors.New("wrong size for To: 1")
+	} else if size != length.Addr {
 		return fmt.Errorf("wrong size for To: %d", size)
 	}
-	if err = s.ReadBytes(tx.To[:]); err != nil {
+	to, err := s.Addr()
+	if err != nil {
 		return err
 	}
+	tx.To = &to
 	if err = s.ReadUint256(&tx.Value); err != nil {
 		return err
 	}

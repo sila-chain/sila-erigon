@@ -33,7 +33,7 @@ import (
 	"github.com/sila-chain/sila-erigon/execution/types"
 	"github.com/sila-chain/sila-erigon/execution/types/accounts"
 	"github.com/sila-chain/sila-erigon/execution/vm"
-	"github.com/sila-chain/sila-erigon/execution/vm/savmtypes"
+	"github.com/sila-chain/sila-erigon/execution/vm/evmtypes"
 	"github.com/sila-chain/sila-erigon/rpc"
 	"github.com/sila-chain/sila-erigon/rpc/silapi"
 	"github.com/sila-chain/sila-erigon/rpc/rpchelper"
@@ -59,13 +59,13 @@ func validateBundles(bundles []Bundle) error {
 	return errors.New("empty bundles")
 }
 
-// setupSAVMTimeout cancels the SAVM registered via the returned store func once timeout
+// setupEVMTimeout cancels the EVM registered via the returned store func once timeout
 // elapses (or ctx is cancelled), and returns the deadline-carrying context. Callers must
-// store the SAVM once created — and again whenever it is recreated — so cancellation
-// always hits the current instance, even when it fires before the SAVM exists. The
+// store the EVM once created — and again whenever it is recreated — so cancellation
+// always hits the current instance, even when it fires before the EVM exists. The
 // returned cleanup must be deferred.
-func setupSAVMTimeout(ctx context.Context, timeout time.Duration) (context.Context, func(*vm.SAVM), func()) {
-	savmPtr := &atomic.Pointer[vm.SAVM]{}
+func setupEVMTimeout(ctx context.Context, timeout time.Duration) (context.Context, func(*vm.EVM), func()) {
+	evmPtr := &atomic.Pointer[vm.EVM]{}
 
 	var cancel context.CancelFunc
 	if timeout > 0 {
@@ -75,14 +75,14 @@ func setupSAVMTimeout(ctx context.Context, timeout time.Duration) (context.Conte
 	}
 
 	stop := context.AfterFunc(ctx, func() {
-		if savm := savmPtr.Load(); savm != nil {
-			savm.Cancel()
+		if evm := evmPtr.Load(); evm != nil {
+			evm.Cancel()
 		}
 	})
-	store := func(savm *vm.SAVM) {
-		savmPtr.Store(savm)
+	store := func(evm *vm.EVM) {
+		evmPtr.Store(evm)
 		if ctx.Err() != nil {
-			savm.Cancel()
+			evm.Cancel()
 		}
 	}
 	return ctx, store, func() {
@@ -95,9 +95,9 @@ func (api *APIImpl) CallMany(ctx context.Context, bundles []Bundle, simulateCont
 	var (
 		hash               common.Hash
 		replayTransactions types.Transactions
-		savm                *vm.SAVM
-		blockCtx           savmtypes.BlockContext
-		txCtx              savmtypes.TxContext
+		evm                *vm.EVM
+		blockCtx           evmtypes.BlockContext
+		txCtx              evmtypes.TxContext
 		overrideBlockHash  map[uint64]common.Hash
 	)
 
@@ -115,7 +115,7 @@ func (api *APIImpl) CallMany(ctx context.Context, bundles []Bundle, simulateCont
 		return nil, err
 	}
 
-	defer func(start time.Time) { log.Trace("Executing SAVM callMany finished", "runtime", time.Since(start)) }(time.Now())
+	defer func(start time.Time) { log.Trace("Executing EVM callMany finished", "runtime", time.Since(start)) }(time.Now())
 
 	blockNum, hash, _, err := rpchelper.GetBlockNumber(ctx, simulateContext.BlockNumber, tx, api._blockReader, api.filters)
 	if err != nil {
@@ -165,24 +165,24 @@ func (api *APIImpl) CallMany(ctx context.Context, bundles []Bundle, simulateCont
 		return nil, fmt.Errorf("block %d(%x) not found", blockNum, hash)
 	}
 
-	timeout := api.savmCallTimeout
+	timeout := api.evmCallTimeout
 
 	if timeoutMilliSecondsPtr != nil && *timeoutMilliSecondsPtr > 0 {
 		timeout = time.Duration(*timeoutMilliSecondsPtr) * time.Millisecond
 	}
 
-	ctx, storeSAVM, cleanup := setupSAVMTimeout(ctx, timeout)
+	ctx, storeEVM, cleanup := setupEVMTimeout(ctx, timeout)
 	defer cleanup()
 
 	getHash := transactions.MakeBlockHashProvider(ctx, tx, api._blockReader, overrideBlockHash)
 
-	blockCtx = protocol.NewSAVMBlockContext(header, getHash, api.engine(), accounts.NilAddress /* author */, chainConfig)
+	blockCtx = protocol.NewEVMBlockContext(header, getHash, api.engine(), accounts.NilAddress /* author */, chainConfig)
 
-	// Get a new instance of the SAVM
-	savm = vm.NewSAVM(blockCtx, txCtx, st, chainConfig, vm.Config{})
-	storeSAVM(savm)
+	// Get a new instance of the EVM
+	evm = vm.NewEVM(blockCtx, txCtx, st, chainConfig, vm.Config{})
+	storeEVM(evm)
 	signer := types.MakeSigner(chainConfig, blockNum, blockCtx.Time)
-	rules := savm.ChainRules()
+	rules := evm.ChainRules()
 
 	// Setup the gas pool (also for unmetered requests)
 	// and apply the message.
@@ -193,18 +193,18 @@ func (api *APIImpl) CallMany(ctx context.Context, bundles []Bundle, simulateCont
 		if err != nil {
 			return nil, err
 		}
-		txCtx = protocol.NewSAVMTxContext(msg)
-		savm = vm.NewSAVM(blockCtx, txCtx, savm.IntraBlockState(), chainConfig, vm.Config{})
-		storeSAVM(savm)
+		txCtx = protocol.NewEVMTxContext(msg)
+		evm = vm.NewEVM(blockCtx, txCtx, evm.IntraBlockState(), chainConfig, vm.Config{})
+		storeEVM(evm)
 		// Execute the transaction message
-		_, err = protocol.ApplyMessage(savm, msg, gp, true /* refunds */, false /* gasBailout */, api.engine())
+		_, err = protocol.ApplyMessage(evm, msg, gp, true /* refunds */, false /* gasBailout */, api.engine())
 		if err != nil {
 			return nil, err
 		}
 
 		_ = st.FinalizeTx(rules, state.NewNoopWriter())
 
-		if savm.Cancelled() {
+		if evm.Cancelled() {
 			return nil, fmt.Errorf("execution aborted (timeout = %v)", timeout)
 		}
 	}
@@ -212,7 +212,7 @@ func (api *APIImpl) CallMany(ctx context.Context, bundles []Bundle, simulateCont
 	// after replaying the txns, we want to overload the state
 	// overload state
 	if stateOverride != nil {
-		err = stateOverride.Override(savm.IntraBlockState(), nil, blockCtx.Rules(chainConfig))
+		err = stateOverride.Override(evm.IntraBlockState(), nil, blockCtx.Rules(chainConfig))
 		if err != nil {
 			return nil, err
 		}
@@ -232,10 +232,10 @@ func (api *APIImpl) CallMany(ctx context.Context, bundles []Bundle, simulateCont
 			if err != nil {
 				return nil, err
 			}
-			txCtx = protocol.NewSAVMTxContext(msg)
-			savm = vm.NewSAVM(blockCtx, txCtx, savm.IntraBlockState(), chainConfig, vm.Config{})
-			storeSAVM(savm)
-			result, err := protocol.ApplyMessage(savm, msg, gp, true /* refunds */, false /* gasBailout */, api.engine())
+			txCtx = protocol.NewEVMTxContext(msg)
+			evm = vm.NewEVM(blockCtx, txCtx, evm.IntraBlockState(), chainConfig, vm.Config{})
+			storeEVM(evm)
+			result, err := protocol.ApplyMessage(evm, msg, gp, true /* refunds */, false /* gasBailout */, api.engine())
 			if err != nil {
 				return nil, err
 			}
@@ -243,7 +243,7 @@ func (api *APIImpl) CallMany(ctx context.Context, bundles []Bundle, simulateCont
 			_ = st.FinalizeTx(rules, state.NewNoopWriter())
 
 			// If the timer caused an abort, return an appropriate error message
-			if savm.Cancelled() {
+			if evm.Cancelled() {
 				return nil, fmt.Errorf("execution aborted (timeout = %v)", timeout)
 			}
 			jsonResult := make(map[string]any)

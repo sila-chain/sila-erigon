@@ -56,7 +56,7 @@ func TestPingRateLimit(t *testing.T) {
 
 	peersPool := peers.NewPool(server)
 	beaconDB, indiciesDB := setupStore(t)
-	silClock := getSilClock(t)
+	silClock := getEthClock(t)
 	_, beaconCfg := clparams.GetConfigsByNetwork(1)
 
 	c := NewConsensusHandlers(
@@ -122,7 +122,7 @@ func TestBlocksByRangeRateLimit(t *testing.T) {
 	populateDatabaseWithBlocks(t, store, tx, 100, 96)
 	require.NoError(t, tx.Commit())
 
-	silClock := getSilClock(t)
+	silClock := getEthClock(t)
 	_, beaconCfg := clparams.GetConfigsByNetwork(1)
 
 	c := NewConsensusHandlers(

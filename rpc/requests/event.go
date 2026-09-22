@@ -29,7 +29,7 @@ import (
 func (reqGen *requestGenerator) FilterLogs(ctx context.Context, query bind.FilterQuery) ([]types.Log, error) {
 	var result []types.Log
 
-	if err := reqGen.rpcCall(ctx, &result, Methods.SILGetLogs, query); err != nil {
+	if err := reqGen.rpcCall(ctx, &result, Methods.ETHGetLogs, query); err != nil {
 		return nil, err
 	}
 
@@ -37,7 +37,7 @@ func (reqGen *requestGenerator) FilterLogs(ctx context.Context, query bind.Filte
 }
 
 func (reqGen *requestGenerator) SubscribeFilterLogs(ctx context.Context, query bind.FilterQuery, ch chan<- types.Log) (event.Subscription, error) {
-	return reqGen.Subscribe(ctx, Methods.SILLogs, ch, query)
+	return reqGen.Subscribe(ctx, Methods.ETHLogs, ch, query)
 }
 
 // ParseResponse converts any of the models interfaces to a string for readability

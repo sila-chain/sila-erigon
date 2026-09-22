@@ -1,18 +1,18 @@
 package beaconevents
 
-import silevent "github.com/sila-chain/sila-erigon/common/event"
+import ethevent "github.com/sila-chain/sila-erigon/common/event"
 
 type operationFeed struct {
-	feed *silevent.Feed
+	feed *ethevent.Feed
 }
 
 func newOpFeed() *operationFeed {
 	return &operationFeed{
-		feed: &silevent.Feed{},
+		feed: &ethevent.Feed{},
 	}
 }
 
-func (f *operationFeed) Subscribe(channel chan *EventStream) silevent.Subscription {
+func (f *operationFeed) Subscribe(channel chan *EventStream) ethevent.Subscription {
 	return f.feed.Subscribe(channel)
 }
 

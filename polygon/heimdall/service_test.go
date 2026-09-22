@@ -86,14 +86,14 @@ func TestServiceWithAmoyData(t *testing.T) {
 	})
 }
 
-func TestServiceWithSilaMainnetData(t *testing.T) {
+func TestServiceWithMainnetData(t *testing.T) {
 	if testing.Short() {
 		t.Skip()
 	}
 
 	suite.Run(t, &ServiceTestSuite{
 		testDataDir:                    "testdata/sila-mainnet",
-		chainConfig:                    polychain.BorSilaMainnet.Config,
+		chainConfig:                    polychain.BorMainnet.Config,
 		expectedLastSpan:               2344,
 		expectedFirstCheckpoint:        1,
 		expectedLastCheckpoint:         1,

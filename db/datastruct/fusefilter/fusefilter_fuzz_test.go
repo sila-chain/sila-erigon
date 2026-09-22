@@ -24,7 +24,7 @@ func FuzzReaderOnBytes(f *testing.F) {
 	f.Add(make([]byte, headerSize-1))
 	f.Add(make([]byte, headerSize))
 	// Truncate at every header byte boundary.
-	for i := 0; i < headerSize; i++ {
+	for i := range headerSize {
 		if i < len(good) {
 			f.Add(good[:i])
 		}
@@ -80,7 +80,7 @@ func FuzzReaderShardedOnBytes(f *testing.F) {
 // from the fuzz inputs so the seed corpus shrinks naturally.
 //
 // The round-trip is done fully in memory (BuildTo → NewReaderShardedOnBytes):
-// exsrcising the on-disk Build/open/mmap plumbing per iteration adds only I/O
+// exercising the on-disk Build/open/mmap plumbing per iteration adds only I/O
 // latency, which under a loaded runner lets a single execution stall long
 // enough to trip the fuzzing engine's shutdown deadline. The file path is
 // covered by the unit tests.
@@ -148,7 +148,7 @@ func buildValidBlob(f *testing.F, n int) []byte {
 		f.Fatal(err)
 	}
 	defer w.Close()
-	for i := 0; i < n; i++ {
+	for i := range n {
 		if err := w.AddHash(uint64(i)); err != nil {
 			f.Fatal(err)
 		}
@@ -167,7 +167,7 @@ func buildValidShardedBlob(f *testing.F, n int) []byte {
 		f.Fatal(err)
 	}
 	defer w.Close()
-	for i := 0; i < n; i++ {
+	for i := range n {
 		if err := w.AddHash(uint64(i)); err != nil {
 			f.Fatal(err)
 		}

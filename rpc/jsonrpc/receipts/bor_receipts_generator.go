@@ -18,7 +18,7 @@ import (
 	"github.com/sila-chain/sila-erigon/execution/state"
 	"github.com/sila-chain/sila-erigon/execution/types"
 	"github.com/sila-chain/sila-erigon/execution/vm"
-	"github.com/sila-chain/sila-erigon/execution/vm/savmtypes"
+	"github.com/sila-chain/sila-erigon/execution/vm/evmtypes"
 	bortypes "github.com/sila-chain/sila-erigon/polygon/bor/types"
 	"github.com/sila-chain/sila-erigon/rpc/rpchelper"
 	"github.com/sila-chain/sila-erigon/rpc/transactions"
@@ -82,9 +82,9 @@ func (g *BorGenerator) GenerateBorReceipt(ctx context.Context, tx kv.TemporalTx,
 	}
 
 	gp := new(protocol.GasPool).AddGas(msgs[0].Gas() * uint64(len(msgs))).AddBlobGas(msgs[0].BlobGas() * uint64(len(msgs)))
-	savm := vm.NewSAVM(blockContext, savmtypes.TxContext{}, ibs, chainConfig, vm.Config{})
+	evm := vm.NewEVM(blockContext, evmtypes.TxContext{}, ibs, chainConfig, vm.Config{})
 
-	receipt, err := applyBorTransaction(msgs, savm, gp, ibs, block, cumGasUsedInLastBlock, uint(logIdxAfterTx), rawtemporaldb.ReceiptStoresFirstLogIdx(tx))
+	receipt, err := applyBorTransaction(msgs, evm, gp, ibs, block, cumGasUsedInLastBlock, uint(logIdxAfterTx), rawtemporaldb.ReceiptStoresFirstLogIdx(tx))
 	if err != nil {
 		return nil, err
 	}
@@ -105,16 +105,16 @@ func (g *BorGenerator) GenerateBorLogs(ctx context.Context, msgs []*types.Messag
 	}
 
 	gp := new(protocol.GasPool).AddGas(msgs[0].Gas() * uint64(len(msgs))).AddBlobGas(msgs[0].BlobGas() * uint64(len(msgs)))
-	savm := vm.NewSAVM(blockContext, savmtypes.TxContext{}, ibs, chainConfig, vm.Config{})
-	return getBorLogs(msgs, savm, gp, ibs, header.Number.Uint64(), header.Hash(), uint(txIndex), uint(logIdxAfterTx), rawtemporaldb.ReceiptStoresFirstLogIdx(tx))
+	evm := vm.NewEVM(blockContext, evmtypes.TxContext{}, ibs, chainConfig, vm.Config{})
+	return getBorLogs(msgs, evm, gp, ibs, header.Number.Uint64(), header.Hash(), uint(txIndex), uint(logIdxAfterTx), rawtemporaldb.ReceiptStoresFirstLogIdx(tx))
 }
 
-func getBorLogs(msgs []*types.Message, savm *vm.SAVM, gp *protocol.GasPool, ibs *state.IntraBlockState, blockNum uint64, blockHash common.Hash, txIndex, logIdxAfterTx uint, receiptWithFirstLogIdx bool) (types.Logs, error) {
+func getBorLogs(msgs []*types.Message, evm *vm.EVM, gp *protocol.GasPool, ibs *state.IntraBlockState, blockNum uint64, blockHash common.Hash, txIndex, logIdxAfterTx uint, receiptWithFirstLogIdx bool) (types.Logs, error) {
 	for _, msg := range msgs {
-		txContext := protocol.NewSAVMTxContext(msg)
-		savm.Reset(txContext, ibs)
+		txContext := protocol.NewEVMTxContext(msg)
+		evm.Reset(txContext, ibs)
 
-		_, err := protocol.ApplyMessage(savm, msg, gp, true /* refunds */, false /* gasBailout */, nil /* engine */)
+		_, err := protocol.ApplyMessage(evm, msg, gp, true /* refunds */, false /* gasBailout */, nil /* engine */)
 		if err != nil {
 			return nil, err
 		}
@@ -143,8 +143,8 @@ func getBorLogs(msgs []*types.Message, savm *vm.SAVM, gp *protocol.GasPool, ibs 
 	return receiptLogs, nil
 }
 
-func applyBorTransaction(msgs []*types.Message, savm *vm.SAVM, gp *protocol.GasPool, ibs *state.IntraBlockState, block *types.Block, cumulativeGasUsed uint64, logIdxAfterTx uint, receiptWithFirstLogIdx bool) (*types.Receipt, error) {
-	receiptLogs, err := getBorLogs(msgs, savm, gp, ibs, block.NumberU64(), block.Hash(), uint(len(block.Transactions())), logIdxAfterTx, receiptWithFirstLogIdx)
+func applyBorTransaction(msgs []*types.Message, evm *vm.EVM, gp *protocol.GasPool, ibs *state.IntraBlockState, block *types.Block, cumulativeGasUsed uint64, logIdxAfterTx uint, receiptWithFirstLogIdx bool) (*types.Receipt, error) {
+	receiptLogs, err := getBorLogs(msgs, evm, gp, ibs, block.NumberU64(), block.Hash(), uint(len(block.Transactions())), logIdxAfterTx, receiptWithFirstLogIdx)
 	if err != nil {
 		return nil, err
 	}

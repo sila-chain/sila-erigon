@@ -1,6 +1,6 @@
 # Staged Sync
 
-Staged Sync is a version of [Go-Sila](https://github.com/sila-chain/go-sila)'s Full Sync that was rearchitected for better performance.
+Staged Sync is a version of [Go-Sila](https://github.com/ethereum/go-sila)'s Full Sync that was rearchitected for better performance.
 
 It is I/O intensive and even though we have a goal of being able to sync the node on an HDD, we still recommend using fast SSDs.
 

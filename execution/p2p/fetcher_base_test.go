@@ -542,7 +542,7 @@ func TestFetcherFetchBodies(t *testing.T) {
 			PeerId: peerId.H512(),
 			Data: newMockBlockBodiesPacketBytes(t, requestId1, &types.Body{
 				Transactions: types.Transactions{
-					types.NewSIP1559Transaction(
+					types.NewEIP1559Transaction(
 						*uint256.NewInt(1),
 						1,
 						common.BigToAddress(big.NewInt(123)),
@@ -569,7 +569,7 @@ func TestFetcherFetchBodies(t *testing.T) {
 			PeerId: peerId.H512(),
 			Data: newMockBlockBodiesPacketBytes(t, requestId2, &types.Body{
 				Transactions: types.Transactions{
-					types.NewSIP1559Transaction(
+					types.NewEIP1559Transaction(
 						*uint256.NewInt(1),
 						2,
 						common.BigToAddress(big.NewInt(321)),
@@ -677,7 +677,7 @@ func TestFetcherFetchBodiesResponseTimeoutRetrySuccess(t *testing.T) {
 			PeerId: peerId.H512(),
 			Data: newMockBlockBodiesPacketBytes(t, requestId2, &types.Body{
 				Transactions: types.Transactions{
-					types.NewSIP1559Transaction(
+					types.NewEIP1559Transaction(
 						*uint256.NewInt(1),
 						1,
 						common.BigToAddress(big.NewInt(123)),

@@ -17,12 +17,12 @@ The Erigon RPC Service, managed by Erigon's modular [RPC Daemon](/fundamentals/m
 * [`trace`](/interacting-with-erigon/trace): Transaction tracing API.
 * [`txpool`](/interacting-with-erigon/txpool): Transaction pool API.
 * [`admin`](/interacting-with-erigon/admin): Node administration API
-* [`bor`](/interacting-with-erigon/bor): Polygon Bor-specific API (when running on Polygon)
+* [`bor`](/interacting-with-erigon/bor): Bor-specific API — Polygon is not supported, see [Supported Networks](/fundamentals/supported-networks)
 * [`ots`](/interacting-with-erigon/ots): These methods are specifically tailored for use with Otterscan, an open-source, fast block explorer.
 * [`internal`](/interacting-with-erigon/internal): Erigon specific API for development and debugging purposes.
 * [`gRPC`](/interacting-with-erigon/grpc): API for lower-level data access.
 * [`overlay`](/interacting-with-erigon/overlay): Erigon-specific overlay API for replaying blocks with state overrides (archive nodes only).
-* [`parity`](/interacting-with-erigon/parity): Partial OpenSila compatibility (`parity_listStorageKeys`).
+* [`parity`](/interacting-with-erigon/parity): Partial OpenEthereum compatibility (`parity_listStorageKeys`).
 * [`graphql`](/interacting-with-erigon/graphql): GraphQL endpoint following the sila/execution-apis schema.
 
 For a complete reference on the standard Sila JSON-RPC methods, especially those in the `sil`, `net`, and `web3` namespaces, it is recommended to consult the general documentation on [sila.org's JSON-RPC API page](https://sila.org/en/developers/docs/apis/json-rpc/). Additionally, for the formal specification of the `debug`, `engine`, and `sil` namespaces, including unique, detailed descriptions for methods like `sil_getProof` and `sil_simulateV1`, refer to the [Execution APIs documentation](https://sila.github.io/execution-apis).
@@ -65,7 +65,7 @@ erigon --http --http.api sil,net,debug,trace
 rpcdaemon --http.api sil,net,debug,trace
 ```
 
-The default APIs enabled are `sil` and `erigon`. Available namespaces include: `admin`, `debug`, `sil`, `erigon`, `net`, `trace`, `txpool`, `web3`, `bor` (Polygon only), and `internal`.
+The default APIs enabled are `sil` and `erigon`. Available namespaces include: `admin`, `debug`, `sil`, `erigon`, `net`, `trace`, `txpool`, `web3`, `bor` (Polygon only, unsupported), and `internal`.
 
 You can also restrict who can access the HTTP server by specifying domains for Cross-Origin requests using `--http.corsdomain`:
 

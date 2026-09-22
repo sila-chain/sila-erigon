@@ -26,6 +26,7 @@ import (
 	"time"
 
 	"github.com/sila-chain/sila-erigon/cl/beacon/beaconhttp"
+	"github.com/sila-chain/sila-erigon/cl/beacon/synced_data"
 	"github.com/sila-chain/sila-erigon/cl/cltypes"
 	"github.com/sila-chain/sila-erigon/cl/gossip"
 	"github.com/sila-chain/sila-erigon/cl/phase1/core/state"
@@ -42,7 +43,7 @@ type ValidatorSyncCommitteeSubscriptionsRequest struct {
 	DEBUG bool `json:"DEBUG,omitempty"`
 }
 
-func (a *ApiHandler) PostSilV1ValidatorSyncCommitteeSubscriptions(w http.ResponseWriter, r *http.Request) {
+func (a *ApiHandler) PostEthV1ValidatorSyncCommitteeSubscriptions(w http.ResponseWriter, r *http.Request) {
 	var req []ValidatorSyncCommitteeSubscriptionsRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		beaconhttp.NewEndpointError(http.StatusBadRequest, err).WriteTo(w)
@@ -67,12 +68,6 @@ func (a *ApiHandler) PostSilV1ValidatorSyncCommitteeSubscriptions(w http.Respons
 				syncnets = append(syncnets, uint64(i))
 			}
 		} else {
-			// headState, cn := a.syncedData.HeadState()
-			// defer cn()
-			// if headState == nil {
-			// 	http.Error(w, "head state not available", http.StatusServiceUnavailable)
-			// 	return
-			// }
 			if err := a.syncedData.ViewHeadState(func(headState *state.CachingBeaconState) error {
 				syncnets, err = subnets.ComputeSubnetsForSyncCommittee(headState, subRequest.ValidatorIndex)
 				if err != nil {
@@ -80,10 +75,9 @@ func (a *ApiHandler) PostSilV1ValidatorSyncCommitteeSubscriptions(w http.Respons
 				}
 				return nil
 			}); err != nil {
-				beaconhttp.NewEndpointError(http.StatusInternalServerError, err).WriteTo(w)
+				beaconhttp.WrapEndpointError(err).WriteTo(w)
 				return
 			}
-			//cn()
 		}
 
 		// subscribe to subnets
@@ -105,7 +99,7 @@ func (a *ApiHandler) PostSilV1ValidatorSyncCommitteeSubscriptions(w http.Respons
 	w.WriteHeader(http.StatusOK)
 }
 
-func (a *ApiHandler) PostSilV1ValidatorBeaconCommitteeSubscription(w http.ResponseWriter, r *http.Request) {
+func (a *ApiHandler) PostEthV1ValidatorBeaconCommitteeSubscription(w http.ResponseWriter, r *http.Request) {
 	req := []*cltypes.BeaconCommitteeSubscription{}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		log.Error("failed to decode request", "err", err)
@@ -118,8 +112,10 @@ func (a *ApiHandler) PostSilV1ValidatorBeaconCommitteeSubscription(w http.Respon
 	}
 	for _, sub := range req {
 		if err := a.committeeSub.AddAttestationSubscription(context.Background(), sub); err != nil {
-			log.Error("failed to add attestation subscription", "err", err)
-			beaconhttp.NewEndpointError(http.StatusInternalServerError, err).WriteTo(w)
+			if !errors.Is(err, synced_data.ErrNotSynced) {
+				log.Error("failed to add attestation subscription", "err", err)
+			}
+			beaconhttp.WrapEndpointError(err).WriteTo(w)
 			return
 		}
 	}
@@ -157,7 +153,7 @@ func parseSyncCommitteeContribution(r *http.Request) (slot, subcommitteeIndex ui
 	return
 }
 
-func (a *ApiHandler) GetSilV1ValidatorSyncCommitteeContribution(w http.ResponseWriter, r *http.Request) (*beaconhttp.BeaconResponse, error) {
+func (a *ApiHandler) GetEthV1ValidatorSyncCommitteeContribution(w http.ResponseWriter, r *http.Request) (*beaconhttp.BeaconResponse, error) {
 	slot, subCommitteeIndex, beaconBlockRoot, err := parseSyncCommitteeContribution(r)
 	if err != nil {
 		return nil, beaconhttp.NewEndpointError(http.StatusBadRequest, err)

@@ -18,7 +18,7 @@ Both instances sync the same chain so `gas/s`, `repeat%`, `abort`, and `invalid`
 
 ## Prerequisite: bring up Instance A
 
-Use the [`launch-devnet`](../launch-devnet/SKILL.md) skill with the BAL devnet URL the user provides (e.g. `https://bal-devnet-3.silpandaops.io`). That skill discovers chain id, forks, bootnodes, and CL image from the network's config service, generates start/stop/clean scripts, and monitors progress. **Do not duplicate that logic here.**
+Use the [`launch-devnet`](../launch-devnet/SKILL.md) skill with the BAL devnet URL the user provides (e.g. `https://bal-devnet-3.ethpandaops.io`). That skill discovers chain id, forks, bootnodes, and CL image from the network's config service, generates start/stop/clean scripts, and monitors progress. **Do not duplicate that logic here.**
 
 When `launch-devnet` finishes, you'll have:
 - `$WORKDIR/` — Instance A working directory (default: `~/<devnet-name>/`)

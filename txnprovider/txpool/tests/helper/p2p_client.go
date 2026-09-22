@@ -53,13 +53,13 @@ func (p *p2pClient) Connect() (<-chan TxMessage, <-chan error, error) {
 
 	cfg := &p2p.Config{
 		ListenAddr:      ":30307",
-		ProtocolVersion: []uint{direct.SIL70, direct.SIL69, direct.SIL68},
+		ProtocolVersion: []uint{direct.ETH70, direct.ETH69, direct.ETH68},
 		MaxPeers:        32,
 		MaxPendingPeers: 1000,
 		NAT:             nat.Any(),
 		NoDiscovery:     true,
 		Name:            "p2p-mock",
-		NodeDatabase:    "dev/nodes/sil68",
+		NodeDatabase:    "dev/nodes/eth68",
 		PrivateKey:      privateKey,
 	}
 
@@ -97,8 +97,8 @@ func (p *p2pClient) Connect() (<-chan TxMessage, <-chan error, error) {
 		return nil, nil, err
 	}
 
-	grpcServer := sentry.NewGrpcServer(context.TODO(), nil, func() *sil.NodeInfo { return nil }, cfg, direct.SIL68, log.New(), nil, "")
-	sentryClient, err := direct.NewSentryClientDirect(direct.SIL69, grpcServer, nil)
+	grpcServer := sentry.NewGrpcServer(context.TODO(), nil, func() *sil.NodeInfo { return nil }, cfg, direct.ETH68, log.New(), nil, "")
+	sentryClient, err := direct.NewSentryClientDirect(direct.ETH69, grpcServer, nil)
 	if err != nil {
 		return nil, nil, err
 	}

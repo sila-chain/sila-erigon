@@ -15,5 +15,5 @@ In most cases, it is enough to bump minor version. It is best to change both DB 
 
 After a release branch has been created, update `db/version/app.go`.
 Let's say you're releasing Erigon v3.6.0.
-Then in branch `release/3.6` of [erigon](https://github.com/sila-chain/sila-erigon) set `Major = 3`, `Minor = 6`, `Micro = 0`, `Modifier = ""`, and `DefaultSnapshotGitBranch = "release/3.6"`. (Don't forget to create branch `release/3.6` of [erigon-snapshot](https://github.com/sila-chain/sila-erigon-snapshot).)
+Then in branch `release/3.6` of [erigon](https://github.com/sila-chain/sila-erigon) set `Major = 3`, `Minor = 6`, `Micro = 0`, `Modifier = ""`, and `DefaultSnapshotGitBranch = "release/3.6"`. (Don't forget to create branch `release/3.6` of [erigon-snapshot](https://github.com/erigontech/erigon-snapshot).)
 In branch `main` of [erigon](https://github.com/sila-chain/sila-erigon) set `Major = 3`, `Minor = 7`, `Micro = 0`, and `Modifier = "dev"`.

@@ -40,7 +40,7 @@ var (
 	cgoCount = metrics.NewGauge(`go_cgo_calls_count`)
 )
 
-func UpdatePromsileusDiskStats() error {
+func UpdatePrometheusDiskStats() error {
 	p, err := process.NewProcess(int32(os.Getpid()))
 	if err != nil {
 		return err

@@ -31,9 +31,9 @@ type FakeMerge struct {
 // NewFaker creates a silash rules engine with a fake PoW scheme that accepts
 // all blocks' seal as valid, though they still have to conform to the Sila
 // consensus rules.
-func NewFaker(sil1Fake *silash.FakeSilash) *FakeMerge {
+func NewFaker(eth1Fake *silash.FakeEthash) *FakeMerge {
 	return &FakeMerge{
-		Merge: New(sil1Fake),
+		Merge: New(eth1Fake),
 	}
 }
 

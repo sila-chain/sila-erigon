@@ -91,7 +91,7 @@ type PeerInfo struct {
 	// offsets, so writePeer must select the right one for the message's
 	// protocol — pinning a single "canonical" rw routes wit frames onto
 	// the sil offset (or vice versa) and breaks the receiving side. The
-	// respective Protocol.Run sets each via SetSilRw / SetWitRw before
+	// respective Protocol.Run sets each via SetEthRw / SetWitRw before
 	// announcing the peer as ready.
 	silRw                 p2p.MsgReadWriter
 	witRw                 p2p.MsgReadWriter
@@ -199,11 +199,11 @@ func (pi *PeerInfo) ID() [64]byte {
 	return pi.peer.Pubkey()
 }
 
-// SetSilRw stores the sil protoRW for this peer. Called by the sil Run
+// SetEthRw stores the sil protoRW for this peer. Called by the sil Run
 // after getOrCreatePeer so writePeer can route sil-protocol messages
 // through the sil offset on the RLPx connection regardless of which
 // Protocol.Run created the shared PeerInfo first.
-func (pi *PeerInfo) SetSilRw(rw p2p.MsgReadWriter) {
+func (pi *PeerInfo) SetEthRw(rw p2p.MsgReadWriter) {
 	pi.lock.Lock()
 	pi.silRw = rw
 	pi.lock.Unlock()
@@ -253,8 +253,8 @@ func (pi *PeerInfo) Height() uint64 {
 	return pi.height
 }
 
-// SetSilProtocol sets protocol version and marks the SIL protocol as ready
-func (pi *PeerInfo) SetSilProtocol(version uint) {
+// SetEthProtocol sets protocol version and marks the SIL protocol as ready
+func (pi *PeerInfo) SetEthProtocol(version uint) {
 	if version == 0 {
 		return
 	}
@@ -268,7 +268,7 @@ func (pi *PeerInfo) SetSilProtocol(version uint) {
 
 // SilProtocol returns the negotiated sil protocol version, or 0 if the sil
 // handshake hasn't completed for this peer yet. Synchronised — pi.protocol
-// is written under pi.lock by SetSilProtocol; bare reads from other
+// is written under pi.lock by SetEthProtocol; bare reads from other
 // goroutines (handshake racing with admin_peers / SimplePeerCount / etc.)
 // would be a data race.
 func (pi *PeerInfo) SilProtocol() uint {
@@ -278,7 +278,7 @@ func (pi *PeerInfo) SilProtocol() uint {
 }
 
 // SetWitProtocol stores the negotiated wit protocol version (called by
-// the wit Run once getOrCreatePeer returns). Mirrors SetSilProtocol's
+// the wit Run once getOrCreatePeer returns). Mirrors SetEthProtocol's
 // locking discipline.
 func (pi *PeerInfo) SetWitProtocol(version uint) {
 	pi.lock.Lock()
@@ -294,8 +294,8 @@ func (pi *PeerInfo) WitProtocol() uint {
 	return pi.witProtocol
 }
 
-// WaitForSil blocks until the SIL handshake completes or returns a disconnect reason
-func (pi *PeerInfo) WaitForSil(ctx context.Context) *p2p.PeerError {
+// WaitForEth blocks until the SIL handshake completes or returns a disconnect reason
+func (pi *PeerInfo) WaitForEth(ctx context.Context) *p2p.PeerError {
 	if !pi.peer.RunningProtocol(sil.ProtocolName) {
 		return p2p.NewPeerError(p2p.PeerErrorDiscReason, p2p.DiscProtocolError, nil, "wit protocol requires sil capability")
 	}
@@ -755,7 +755,7 @@ func runWitPeer(
 	getWitnessRequest func(hash common.Hash, peerID [64]byte) bool,
 	logger log.Logger,
 ) *p2p.PeerError {
-	if err := peerInfo.WaitForSil(ctx); err != nil {
+	if err := peerInfo.WaitForEth(ctx); err != nil {
 		return err
 	}
 
@@ -929,7 +929,7 @@ func NewGrpcServer(ctx context.Context, dialCandidates func() enode.Iterator, re
 			}
 
 			var minBlock, latestBlock uint64
-			if protocol >= direct.SIL69 {
+			if protocol >= direct.ETH69 {
 				statusPacket69, err := handShake[sil.StatusPacket69](ctx, status, rw, protocol, protocol, encodeStatusPacket69, compatStatusPacket69, handshakeTimeout)
 				if err != nil {
 					return err
@@ -959,14 +959,14 @@ func NewGrpcServer(ctx context.Context, dialCandidates func() enode.Iterator, re
 			}
 			// Attach the sil subprotocol rw so writePeer can route
 			// sil-protocol outbound at the right RLPx offset.
-			peerInfo.SetSilRw(rw)
-			peerInfo.SetSilProtocol(protocol)
+			peerInfo.SetEthRw(rw)
+			peerInfo.SetEthProtocol(protocol)
 
-			if protocol >= direct.SIL69 {
+			if protocol >= direct.ETH69 {
 				peerInfo.SetBlockRange(minBlock, latestBlock)
 			}
 
-			// (Note: SetSilProtocol already stored protocol under pi.lock —
+			// (Note: SetEthProtocol already stored protocol under pi.lock —
 			// the bare `peerInfo.protocol = protocol` that used to live here
 			// was a duplicate write outside the lock, removed.)
 			ss.sendNewPeerToClients(gointerfaces.ConvertHashToH512(peerID))
@@ -1095,7 +1095,7 @@ func Sentry(ctx context.Context, dirs datadir.Dirs, sentryAddr string, discovery
 // the same p2p.Server. With wit/0 deduped to a single GrpcServer in shared-
 // Server mode, the wit Run and the negotiated sil/* Run land on different
 // sentries; without a shared store they each create their own PeerInfo and
-// wit's WaitForSil never observes the sil handshake complete, so the peer
+// wit's WaitForEth never observes the sil handshake complete, so the peer
 // would be disconnected after silProtocolTimeout. The shared store keeps
 // one PeerInfo per peer regardless of which sentry's Run touched it first.
 //
@@ -1156,7 +1156,7 @@ type GrpcServer struct {
 // GrpcServers backing the same p2p.Server can see one PeerInfo per peer.
 // This is what makes wit/0 (deduped to a single sentry) and the negotiated
 // sil/* (on a different sentry) share the same sil-ready signal — without
-// it, wit's WaitForSil would time out and disconnect every peer after
+// it, wit's WaitForEth would time out and disconnect every peer after
 // silProtocolTimeout.
 //
 // Must be called BEFORE SetP2PServer / srv.Start; the helpers that look up
@@ -1268,7 +1268,7 @@ func (ss *GrpcServer) getPeer(peerID [64]byte) (peerInfo *PeerInfo) {
 
 // getOrCreatePeer gets or creates PeerInfo. The subprotocol-specific
 // MsgReadWriter is NOT stored here — callers must follow up with
-// peerInfo.SetSilRw or peerInfo.SetWitRw so writePeer can route outbound
+// peerInfo.SetEthRw or peerInfo.SetWitRw so writePeer can route outbound
 // messages to the correct offset (see PeerInfo.silRw/witRw).
 func (ss *GrpcServer) getOrCreatePeer(peer *p2p.Peer, protocolName string) (*PeerInfo, *p2p.PeerError) {
 	peerID := peer.Pubkey()
@@ -1285,7 +1285,7 @@ func (ss *GrpcServer) getOrCreatePeer(peer *p2p.Peer, protocolName string) (*Pee
 	}
 
 	// allow one connection per protocol — use the lock-protected accessors
-	// because the corresponding setters (SetSilProtocol, SetWitProtocol)
+	// because the corresponding setters (SetEthProtocol, SetWitProtocol)
 	// write under pi.lock; a bare read here would race with a concurrent
 	// handshake on the same peer.
 	if protocolName == sil.ProtocolName {
@@ -1779,7 +1779,7 @@ func (ss *GrpcServer) Peers(_ context.Context, _ *emptypb.Empty) (*sentryproto.P
 	var reply sentryproto.PeersReply
 	ss.rangePeers(func(peerInfo *PeerInfo) bool {
 		// Read once via the locked accessor — pi.protocol is written under
-		// pi.lock by SetSilProtocol, so a bare read here would race with
+		// pi.lock by SetEthProtocol, so a bare read here would race with
 		// the handshake goroutine.
 		pv := peerInfo.SilProtocol()
 		if pv == 0 || pv != ss.silVersion {

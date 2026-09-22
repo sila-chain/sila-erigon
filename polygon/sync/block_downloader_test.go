@@ -228,7 +228,7 @@ func (hdt blockDownloaderTest) defaultFetchBodiesMock() fetchBodiesMock {
 		for i := range headers {
 			body := &types.Body{
 				Transactions: []types.Transaction{
-					types.NewSIP1559Transaction(
+					types.NewEIP1559Transaction(
 						*uint256.NewInt(1),
 						1,
 						common.BigToAddress(big.NewInt(123)),

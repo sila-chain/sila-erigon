@@ -70,8 +70,8 @@ func TestDataColumnSidecarsByRootMissingRootReturnsResourceUnavailable(t *testin
 	expectDataColumnSidecarResourceUnavailable(t, stream, reqBuf.Bytes())
 }
 
-func TestDataColumnSidecarsByRootBeforeSilaFuluReturnsResourceUnavailable(t *testing.T) {
-	ctx, host, host1, beaconCfg := setupDataColumnSidecarHandlerTestWithSilaFuluForkEpoch(t, math.MaxUint64)
+func TestDataColumnSidecarsByRootBeforeFuluReturnsResourceUnavailable(t *testing.T) {
+	ctx, host, host1, beaconCfg := setupDataColumnSidecarHandlerTestWithFuluForkEpoch(t, math.MaxUint64)
 
 	req := solid.NewDynamicListSSZ[*cltypes.DataColumnsByRootIdentifier](1)
 	id := &cltypes.DataColumnsByRootIdentifier{
@@ -91,8 +91,8 @@ func TestDataColumnSidecarsByRootBeforeSilaFuluReturnsResourceUnavailable(t *tes
 	expectDataColumnSidecarResourceUnavailable(t, stream, reqBuf.Bytes())
 }
 
-func TestDataColumnSidecarsByRootBeforeSilaFuluInvalidColumnReturnsInvalidRequest(t *testing.T) {
-	ctx, host, host1, beaconCfg := setupDataColumnSidecarHandlerTestWithSilaFuluForkEpoch(t, math.MaxUint64)
+func TestDataColumnSidecarsByRootBeforeFuluInvalidColumnReturnsInvalidRequest(t *testing.T) {
+	ctx, host, host1, beaconCfg := setupDataColumnSidecarHandlerTestWithFuluForkEpoch(t, math.MaxUint64)
 
 	req := solid.NewDynamicListSSZ[*cltypes.DataColumnsByRootIdentifier](1)
 	id := &cltypes.DataColumnsByRootIdentifier{
@@ -118,7 +118,7 @@ func TestDataColumnSidecarsByRootFoundSidecarReturnsSuccessWithoutTrailingResour
 	tx, err := indiciesDB.BeginRw(ctx)
 	require.NoError(t, err)
 	defer tx.Rollback()
-	blocks := populateDatabaseWithBlocks(t, tests.NewMockBlockReader(), tx, getSilClock(t).GetCurrentSlot(), 0)
+	blocks := populateDatabaseWithBlocks(t, tests.NewMockBlockReader(), tx, getEthClock(t).GetCurrentSlot(), 0)
 	require.NoError(t, tx.Commit())
 
 	header := blocks[0].SignedBeaconBlockHeader()
@@ -311,7 +311,7 @@ func TestDataColumnSidecarsByRangeFutureRangeReturnsEmptySuccess(t *testing.T) {
 	ctx, host, host1, beaconCfg := setupDataColumnSidecarHandlerTest(t)
 
 	req := &cltypes.ColumnSidecarsByRangeRequest{
-		StartSlot: getSilClock(t).GetCurrentSlot() + 1,
+		StartSlot: getEthClock(t).GetCurrentSlot() + 1,
 		Count:     1,
 		Columns:   solid.NewUint64ListSSZ(int(beaconCfg.NumberOfColumns)),
 	}
@@ -327,8 +327,8 @@ func TestDataColumnSidecarsByRangeFutureRangeReturnsEmptySuccess(t *testing.T) {
 	expectDataColumnSidecarEmptyResponse(t, stream, reqBuf.Bytes())
 }
 
-func TestDataColumnSidecarsByRangeBeforeSilaFuluReturnsEmptySuccess(t *testing.T) {
-	ctx, host, host1, beaconCfg := setupDataColumnSidecarHandlerTestWithSilaFuluForkEpoch(t, 1)
+func TestDataColumnSidecarsByRangeBeforeFuluReturnsEmptySuccess(t *testing.T) {
+	ctx, host, host1, beaconCfg := setupDataColumnSidecarHandlerTestWithFuluForkEpoch(t, 1)
 
 	req := &cltypes.ColumnSidecarsByRangeRequest{
 		StartSlot: 0,
@@ -434,7 +434,7 @@ func setupDataColumnSidecarHandlerTest(t *testing.T) (context.Context, host.Host
 	return ctx, server, client, beaconCfg
 }
 
-func setupDataColumnSidecarHandlerTestWithSilaFuluForkEpoch(t *testing.T, fuluForkEpoch uint64) (context.Context, host.Host, host.Host, *clparams.BeaconChainConfig) {
+func setupDataColumnSidecarHandlerTestWithFuluForkEpoch(t *testing.T, fuluForkEpoch uint64) (context.Context, host.Host, host.Host, *clparams.BeaconChainConfig) {
 	ctx, server, client, beaconCfg, _, _ := setupDataColumnSidecarHandlerTestWithStore(t, fuluForkEpoch)
 	return ctx, server, client, beaconCfg
 }
@@ -460,14 +460,14 @@ func setupDataColumnSidecarHandlerTestWithStore(t *testing.T, fuluForkEpoch uint
 	_, indiciesDB := setupStore(t)
 	t.Cleanup(func() { indiciesDB.Close() })
 
-	silClock := getSilClock(t)
-	_, sila-mainnetCfg := clparams.GetConfigsByNetwork(1)
+	silClock := getEthClock(t)
+	_, mainnetCfg := clparams.GetConfigsByNetwork(1)
 	initDataColumnSidecarTestConfig.Do(func() {
 		if clparams.GetBeaconConfig() == nil {
-			clparams.InitGlobalStaticConfig(sila-mainnetCfg, &clparams.CaplinConfig{})
+			clparams.InitGlobalStaticConfig(mainnetCfg, &clparams.CaplinConfig{})
 		}
 	})
-	beaconCfg := *sila-mainnetCfg
+	beaconCfg := *mainnetCfg
 	beaconCfg.SilaFuluForkEpoch = fuluForkEpoch
 	columnStorage := blob_storage.NewDataColumnStore(afero.NewMemMapFs(), 1000, &beaconCfg, silClock, beaconevents.NewEventEmitter())
 

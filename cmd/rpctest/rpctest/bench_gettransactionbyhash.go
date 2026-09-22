@@ -27,7 +27,7 @@ import (
 	"github.com/sila-chain/sila-erigon/common/log/v3"
 )
 
-// BenchSilGetTransactionByHash compares response of Erigon with Geth
+// BenchEthGetTransactionByHash compares response of Erigon with Geth
 // but also can be used for comparing RPCDaemon with Geth or infura
 // parameters:
 // needCompare - if false - doesn't call Erigon and doesn't compare responses
@@ -37,7 +37,7 @@ import (
 // recordFile stores all sil_GetTransactioneHash returned with success
 //
 //	errorFile stores information when erigon and geth doesn't return same data
-func BenchSilGetTransactionByHash(ctx context.Context, erigonURL, gethURL string, needCompare bool, blockFrom, blockTo uint64, recordFileName string, errorFileName string) error {
+func BenchEthGetTransactionByHash(ctx context.Context, erigonURL, gethURL string, needCompare bool, blockFrom, blockTo uint64, recordFileName string, errorFileName string) error {
 	setRoutes(erigonURL, gethURL)
 
 	rec, errs, cleanup, err := openWriters(recordFileName, errorFileName)
@@ -111,7 +111,7 @@ func BenchSilGetTransactionByHash(ctx context.Context, erigonURL, gethURL string
 			lastLoggedNTxs = nTransactions
 			lastLoggedTime = time.Now()
 
-			log.Info("[BenchSilGetTransactionByHash]",
+			log.Info("[BenchEthGetTransactionByHash]",
 				"block_num", fmt.Sprintf("%.2fm", float64(bn)/1_000_000),
 				"txs", fmt.Sprintf("%.2fm", float64(nTransactions)/1_000_000),
 				"txs/s", tps)

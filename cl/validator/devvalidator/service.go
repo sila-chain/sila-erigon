@@ -97,7 +97,7 @@ func (s *Service) waitForReady(ctx context.Context) {
 			GenesisTime           string `json:"genesis_time"`
 			GenesisValidatorsRoot string `json:"genesis_validators_root"`
 		}
-		if err := s.client.get(ctx, "/sil/v1/beacon/genesis", &genesis); err == nil {
+		if err := s.client.get(ctx, "/sila/v1/beacon/genesis", &genesis); err == nil {
 			gt, parseErr := strconv.ParseUint(genesis.GenesisTime, 10, 64)
 			if parseErr != nil {
 				s.logger.Warn("[dev-validator] invalid genesis_time", "value", genesis.GenesisTime, "err", parseErr)
@@ -129,7 +129,7 @@ func (s *Service) resolveIndices(ctx context.Context) error {
 	}
 
 	var validators []validatorEntry
-	if err := s.client.get(ctx, "/sil/v1/beacon/states/head/validators", &validators); err != nil {
+	if err := s.client.get(ctx, "/sila/v1/beacon/states/head/validators", &validators); err != nil {
 		return fmt.Errorf("get validators: %w", err)
 	}
 
@@ -219,7 +219,7 @@ func (s *Service) maybePropose(ctx context.Context, slot uint64) {
 		Slot           string `json:"slot"`
 	}
 	var duties []proposerDuty
-	path := fmt.Sprintf("/sil/v1/validator/duties/proposer/%d", epoch)
+	path := fmt.Sprintf("/sila/v1/validator/duties/proposer/%d", epoch)
 	if err := s.client.get(ctx, path, &duties); err != nil {
 		return // silently skip — node may not be ready
 	}
@@ -263,12 +263,12 @@ func (s *Service) proposeBlock(ctx context.Context, slot uint64, key *ValidatorK
 
 	// Get block template (unsigned BeaconBlock). Retry a few times if the EL
 	// is busy with fork choice (semaphore contention in AssembleBlock).
-	path := fmt.Sprintf("/sil/v3/validator/blocks/%d?randao_reveal=%s",
+	path := fmt.Sprintf("/sila/v3/validator/blocks/%d?randao_reveal=%s",
 		slot, hexutil.Encode(randaoReveal[:]))
 
 	var blockResponse json.RawMessage
 	var getErr error
-	for attempt := 0; attempt < 5; attempt++ {
+	for range 5 {
 		getErr = s.client.get(ctx, path, &blockResponse)
 		if getErr == nil {
 			break
@@ -333,7 +333,7 @@ func (s *Service) proposeBlock(ctx context.Context, slot uint64, key *ValidatorK
 			Blobs:       solid.NewStaticListSSZ[*cltypes.Blob](cltypes.MaxBlobsCommittmentsPerBlock, int(cltypes.BYTES_PER_BLOB)),
 		}
 	}
-	if err := s.client.postJSON(ctx, "/sil/v2/beacon/blocks", submitBody, versionStr); err != nil {
+	if err := s.client.postJSON(ctx, "/sila/v2/beacon/blocks", submitBody, versionStr); err != nil {
 		return fmt.Errorf("submit block: %w", err)
 	}
 
@@ -363,7 +363,7 @@ func (s *Service) maybeAttest(ctx context.Context, slot uint64) {
 	}
 
 	var duties []attesterDuty
-	path := fmt.Sprintf("/sil/v1/validator/duties/attester/%d", epoch)
+	path := fmt.Sprintf("/sila/v1/validator/duties/attester/%d", epoch)
 	// Attester duties is POST-only per the Beacon API spec (the request body
 	// carries the validator index list). Use postAndDecode to send the indices
 	// and parse the response in a single round-trip.
@@ -398,7 +398,7 @@ func (s *Service) maybeAttest(ctx context.Context, slot uint64) {
 		}
 
 		// Get attestation data for this slot + committee.
-		attPath := fmt.Sprintf("/sil/v1/validator/attestation_data?slot=%d&committee_index=%d",
+		attPath := fmt.Sprintf("/sila/v1/validator/attestation_data?slot=%d&committee_index=%d",
 			slot, committeeIndex)
 
 		var attData solid.AttestationData

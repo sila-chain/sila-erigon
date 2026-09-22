@@ -32,7 +32,7 @@ import (
 // reflects head-arrival latency rather than block age.
 func TestCollectOnBlockLatency(t *testing.T) {
 	ctrl := gomock.NewController(t)
-	clock := sil_clock.NewMockSilaClock(ctrl)
+	clock := sil_clock.NewMockEthereumClock(ctrl)
 	g := metrics.GetOrCreateGauge("block_importing_latency")
 
 	// A non-current-slot block (e.g. backfill) must not update the metric.

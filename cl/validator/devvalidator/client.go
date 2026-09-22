@@ -35,7 +35,7 @@ type beaconResponse struct {
 // get performs a GET request and unmarshals the `data` field into dst.
 func (c *BeaconClient) get(ctx context.Context, path string, dst any) error {
 	url := c.baseURL + path
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, http.NoBody)
 	if err != nil {
 		return err
 	}
@@ -88,7 +88,7 @@ func (c *BeaconClient) post(ctx context.Context, path string, body any) error {
 
 // postAndDecode performs a POST request with a JSON body and unmarshals the
 // response `data` field into dst. This is needed for endpoints like
-// /sil/v1/validator/duties/attester/{epoch} which are POST-only per spec.
+// /sila/v1/validator/duties/attester/{epoch} which are POST-only per spec.
 func (c *BeaconClient) postAndDecode(ctx context.Context, path string, body any, dst any) error {
 	url := c.baseURL + path
 	jsonBody, err := json.Marshal(body)
