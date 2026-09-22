@@ -11,7 +11,7 @@ tests:
       fs: td
     actual:
       handler: i
-      path: /sil/v1/validator/duties/attester/{{.Vars.head_epoch}}
+      path: /sila/v1/validator/duties/attester/{{.Vars.head_epoch}}
       method: post
       body:
        data: ["0","1","2","3","4","5","6","7","8","9"]
@@ -25,7 +25,7 @@ tests:
       fs: td
     actual:
       handler: i
-      path: /sil/v1/validator/duties/attester/{{.Vars.head_epoch}}
+      path: /sila/v1/validator/duties/attester/{{.Vars.head_epoch}}
       method: post
       body:
        data: []
@@ -36,7 +36,7 @@ tests:
   - name: 400 non antiquated
     actual:
       handler: i
-      path: /sil/v1/validator/duties/attester/999999999
+      path: /sila/v1/validator/duties/attester/999999999
       method: post
       body:
        data: ["0","1","2","3","4","5","6","7","8","9"]

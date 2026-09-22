@@ -87,7 +87,7 @@ Introduce a new leaf package `execution/commitment/nibbles/` holding canonical s
 - Create: `execution/commitment/nibbles/nibbles_test.go`
 
 - [ ] create `execution/commitment/nibbles/nibbles.go`, package `nibbles`, with exported `HexToCompact`, `CompactToHex`, `KeybytesToHex`, `HexToKeybytes`, `HasTerm`, `CommonPrefixLen`, and const `Terminator byte = 0x10`
-- [ ] copy the function bodies verbatim from `trie/encoding.go:47-199` (canonical choice — these have benchmarks and are the go-sila-derived originals), renaming the lowsrcase names to their exported forms and adjusting receivers to use the `Terminator` constant instead of the magic number 16
+- [ ] copy the function bodies verbatim from `trie/encoding.go:47-199` (canonical choice — these have benchmarks and are the go-sila-derived originals), renaming the lowercase names to their exported forms and adjusting receivers to use the `Terminator` constant instead of the magic number 16
 - [ ] create `execution/commitment/nibbles/nibbles_test.go` containing `TestHexToCompact` + `TestKeybytesHex` (lifted from `trie/encoding_test.go:35-87`) + `BenchmarkHexToCompact`/`BenchmarkCompactToHex`/`BenchmarkKeybytesToHex`/`BenchmarkHexToKeybytes` (lifted verbatim)
 - [ ] add `TestHexCompactRoundtrip` — random hex inputs (with/without terminator, odd/even lengths), assert `CompactToHex(HexToCompact(x)) == x`
 - [ ] add `FuzzHexCompactRoundtrip` with 5 seed cases and the same roundtrip property
@@ -171,7 +171,7 @@ Introduce a new leaf package `execution/commitment/nibbles/` holding canonical s
   ```
   // witnessKeyNibblesToBytes / witnessKeyBytesToNibbles implement a CUSTOM
   // wire format for the OperatorMarshaller CBOR stream, originally derived
-  // from polygon zksavm. It is NOT the Sila yellow-paper compact encoding.
+  // from polygon zkevm. It is NOT the Sila yellow-paper compact encoding.
   //
   // Bit layout of the first byte:
   //   bit 0: parity (1 if the nibble count is odd)

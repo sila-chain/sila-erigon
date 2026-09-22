@@ -34,7 +34,7 @@ func DeriveKey(seed string, index uint64) (*bls.PrivateKey, error) {
 // DeriveKeys derives N deterministic BLS keypairs from a seed.
 func DeriveKeys(seed string, count int) ([]*bls.PrivateKey, error) {
 	keys := make([]*bls.PrivateKey, count)
-	for i := 0; i < count; i++ {
+	for i := range count {
 		var err error
 		keys[i], err = DeriveKey(seed, uint64(i))
 		if err != nil {
@@ -73,7 +73,7 @@ type DevConfig struct {
 //   - validatorCount: number of genesis validators
 //   - cfg: beacon chain config (use minimal preset for dev)
 //   - genesisTime: unix timestamp for genesis
-//   - elGenesisHash: execution layer genesis block hash (for Sil1Data)
+//   - elGenesisHash: execution layer genesis block hash (for Eth1Data)
 //
 // The returned state is ready to be SSZ-encoded and used by Caplin.
 func BuildGenesisState(
@@ -115,23 +115,23 @@ func BuildGenesisState(
 		Epoch:           0,
 	})
 
-	// Set Sil1Data linking to the EL genesis.
-	// DepositCount = validatorCount, and sil1DepositIndex = validatorCount
+	// Set Eth1Data linking to the EL genesis.
+	// DepositCount = validatorCount, and eth1DepositIndex = validatorCount
 	// so the spec thinks all deposits have been processed (genesis validators
 	// are injected directly, not via deposit transactions).
-	beaconState.SetSil1Data(&cltypes.Sil1Data{
+	beaconState.SetEth1Data(&cltypes.Eth1Data{
 		Root:         common.Hash{}, // empty deposit root for dev genesis
 		DepositCount: uint64(validatorCount),
 		BlockHash:    elGenesisHash,
 	})
-	beaconState.SetSil1DepositIndex(uint64(validatorCount))
+	beaconState.SetEth1DepositIndex(uint64(validatorCount))
 
 	// Collect pubkeys for sync committee initialization.
 	var allPubkeys []common.Bytes48
 
 	// Add validators.
 	maxEffectiveBalance := cfg.MaxEffectiveBalance
-	for i := 0; i < validatorCount; i++ {
+	for i := range validatorCount {
 		pubkey := keys[i].PublicKey()
 		pubkeyCompressed := bls.CompressPublicKey(pubkey)
 		var pubkeyBytes [48]byte
@@ -140,7 +140,7 @@ func BuildGenesisState(
 		// Withdrawal credentials: 0x01 prefix + 11 zero bytes + 20-byte address.
 		// Address derived from pubkey hash for simplicity.
 		var withdrawalCreds [32]byte
-		withdrawalCreds[0] = 0x01 // SIL1_ADDRESS_WITHDRAWAL_PREFIX
+		withdrawalCreds[0] = 0x01 // ETH1_ADDRESS_WITHDRAWAL_PREFIX
 		pubkeyHash := crypto.Keccak256(pubkeyBytes[:])
 		copy(withdrawalCreds[12:], pubkeyHash[12:]) // last 20 bytes as address
 
@@ -165,7 +165,7 @@ func BuildGenesisState(
 	if version >= clparams.AltairVersion {
 		committeeSize := int(cfg.SyncCommitteeSize)
 		committeePubkeys := make([]common.Bytes48, committeeSize)
-		for i := 0; i < committeeSize; i++ {
+		for i := range committeeSize {
 			committeePubkeys[i] = allPubkeys[i%len(allPubkeys)]
 		}
 		// Compute aggregate pubkey (needed for sync committee verification).
@@ -203,7 +203,7 @@ func BuildGenesisState(
 	}
 
 	// Set the latest execution payload header referencing the EL genesis block.
-	execHeader := cltypes.NewSil1Header(version)
+	execHeader := cltypes.NewEth1Header(version)
 	execHeader.BlockHash = elGenesisHash
 	beaconState.SetLatestExecutionPayloadHeader(execHeader)
 

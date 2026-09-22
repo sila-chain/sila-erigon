@@ -1,4 +1,4 @@
-// Package benchmark provides SAVM performance benchmarks targeting real-world
+// Package benchmark provides EVM performance benchmarks targeting real-world
 // bottlenecks identified from sila-mainnet block analysis.
 package benchmark
 
@@ -102,7 +102,7 @@ func setStorage(statedb *state.IntraBlockState, addr accounts.Address, slots map
 	}
 }
 
-// prepareAndCall sets up SAVM access lists and calls the contract.
+// prepareAndCall sets up EVM access lists and calls the contract.
 func prepareAndCall(cfg *runtime.Config, addr accounts.Address, input []byte) ([]byte, mdgas.MdGas, error) {
 	vmenv := runtime.NewEnv(cfg)
 	rules := vmenv.ChainRules()

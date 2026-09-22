@@ -22,7 +22,7 @@ import (
 	"github.com/sila-chain/sila-erigon/common"
 	"github.com/sila-chain/sila-erigon/execution/types"
 	"github.com/sila-chain/sila-erigon/execution/types/accounts"
-	"github.com/sila-chain/sila-erigon/execution/vm/savmtypes"
+	"github.com/sila-chain/sila-erigon/execution/vm/evmtypes"
 )
 
 var transferLogSig = common.HexToHash("0xe6497e3ee548a3372136af2fcb0696db31fc6cf20260707645068bd3fe97f3c4")
@@ -31,7 +31,7 @@ var feeAddress = common.HexToAddress("0x0000000000000000000000000000000000001010
 
 // addTransferLog adds transfer log into state
 func addTransferLog(
-	state savmtypes.IntraBlockState,
+	state evmtypes.IntraBlockState,
 	eventSig common.Hash,
 
 	sender,

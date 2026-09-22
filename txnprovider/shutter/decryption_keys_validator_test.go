@@ -29,7 +29,7 @@ import (
 	"github.com/sila-chain/sila-erigon/txnprovider/shutter"
 	shutterproto "github.com/sila-chain/sila-erigon/txnprovider/shutter/internal/proto"
 	"github.com/sila-chain/sila-erigon/txnprovider/shutter/internal/testhelpers"
-	"github.com/sila-chain/sila-erigon/txnprovider/shutter/shuttsrcfg"
+	"github.com/sila-chain/sila-erigon/txnprovider/shutter/shuttercfg"
 )
 
 func TestDecryptionKeysValidators(t *testing.T) {
@@ -37,7 +37,7 @@ func TestDecryptionKeysValidators(t *testing.T) {
 
 	instanceId := uint64(123)
 	maxNumKeysPerMessage := uint64(10)
-	config := shuttsrcfg.Config{
+	config := shuttercfg.Config{
 		InstanceId:           instanceId,
 		MaxNumKeysPerMessage: maxNumKeysPerMessage,
 	}
@@ -600,7 +600,7 @@ func TestDecryptionKeysValidators(t *testing.T) {
 
 type decryptionKeysValidationTestCase struct {
 	name                  string
-	config                shuttsrcfg.Config
+	config                shuttercfg.Config
 	msg                   *pubsub.Message
 	slotCalculator        func(t *testing.T) *testhelpers.MockSlotCalculator
 	eonTracker            func(t *testing.T) *testhelpers.MockEonTracker

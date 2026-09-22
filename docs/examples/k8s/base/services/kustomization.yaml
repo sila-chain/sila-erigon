@@ -1,7 +1,7 @@
 ---
 resources:
-  - sil66-peering-tcp.yaml
-  - sil66-peering-udp.yaml
+  - eth66-peering-tcp.yaml
+  - eth66-peering-udp.yaml
   - http.yaml
   - metrics.yaml
   - snap-sync-tcp.yaml

@@ -41,7 +41,7 @@ import (
 	"github.com/sila-chain/sila-erigon/execution/types"
 	"github.com/sila-chain/sila-erigon/execution/types/accounts"
 	"github.com/sila-chain/sila-erigon/execution/vm"
-	"github.com/sila-chain/sila-erigon/execution/vm/savmtypes"
+	"github.com/sila-chain/sila-erigon/execution/vm/evmtypes"
 	"github.com/sila-chain/sila-erigon/node/shards"
 	ptracer "github.com/sila-chain/sila-erigon/polygon/tracer"
 	"github.com/sila-chain/sila-erigon/rpc"
@@ -150,7 +150,7 @@ type VmTraceStore struct {
 	Val string `json:"val"`
 }
 
-// ToMessage converts CallArgs to the Message type used by the core savm
+// ToMessage converts CallArgs to the Message type used by the core evm
 func (args *TraceCallParam) ToMessage(globalGasCap uint64, baseFee *uint256.Int) (*types.Message, error) {
 	// Set sender address or use zero address if none specified.
 	var addr accounts.Address
@@ -212,7 +212,7 @@ func (args *TraceCallParam) ToMessage(globalGasCap uint64, baseFee *uint256.Int)
 					return nil, errors.New("args.GasPrice higher than 2^256-1")
 				}
 			}
-			// Backfill the legacy gasPrice for SAVM execution, unless we're all zeroes
+			// Backfill the legacy gasPrice for EVM execution, unless we're all zeroes
 			gasPrice = new(uint256.Int)
 			if !gasFeeCap.IsZero() || !gasTipCap.IsZero() {
 				*gasPrice = u256.Min(u256.Add(*gasTipCap, *baseFee), *gasFeeCap)
@@ -259,7 +259,7 @@ func overrideBaseFee(traceConfig *config.TraceConfig, baseFee *uint256.Int) (*ui
 }
 
 // overrideBlockContext applies traceConfig's BlockOverrides (if any) to blockCtx.
-func overrideBlockContext(traceConfig *config.TraceConfig, blockCtx *savmtypes.BlockContext) error {
+func overrideBlockContext(traceConfig *config.TraceConfig, blockCtx *evmtypes.BlockContext) error {
 	if traceConfig == nil {
 		return nil
 	}
@@ -283,10 +283,10 @@ func parseOeTracerConfig(traceConfig *config.TraceConfig) (OeTracerConfig, error
 }
 
 type OeTracerConfig struct {
-	IncludePrecompiles bool `json:"includePrecompiles"` // by default Parity/OpenSila format does not include precompiles
+	IncludePrecompiles bool `json:"includePrecompiles"` // by default Parity/OpenEthereum format does not include precompiles
 }
 
-// OeTracer is an OpenSila-style tracer
+// OeTracer is an OpenEthereum-style tracer
 type OeTracer struct {
 	r            *TraceCallResult
 	traceAddr    []int
@@ -305,7 +305,7 @@ type OeTracer struct {
 	config       OeTracerConfig
 }
 
-// ToTransaction converts CallArgs to the Transaction type used by the core savm
+// ToTransaction converts CallArgs to the Transaction type used by the core evm
 func (args *TraceCallParam) ToTransaction(globalGasCap uint64, baseFee *uint256.Int) (types.Transaction, error) {
 	msg, err := args.ToMessage(globalGasCap, baseFee)
 	if err != nil {
@@ -394,7 +394,7 @@ func (ot *OeTracer) captureStartOrEnter(deep bool, typ vm.OpCode, from accounts.
 			vmTrace = ot.r.VmTrace
 		}
 		if create {
-			vmTrace.Code = common.Copy(input)
+			vmTrace.Code = bytes.Clone(input)
 			if ot.lastVmOp != nil {
 				ot.lastVmOp.Cost += int(gas)
 			}
@@ -447,7 +447,7 @@ func (ot *OeTracer) captureStartOrEnter(deep bool, typ vm.OpCode, from accounts.
 		action.From = from.Value()
 		action.CreationMethod = strings.ToLower(typ.String())
 		action.Gas.ToInt().SetUint64(gas)
-		action.Init = common.Copy(input)
+		action.Init = bytes.Clone(input)
 		action.Value.ToInt().Set(value.ToBig())
 		trace.Action = &action
 	} else if typ == vm.SELFDESTRUCT {
@@ -473,7 +473,7 @@ func (ot *OeTracer) captureStartOrEnter(deep bool, typ vm.OpCode, from accounts.
 		action.From = from.Value()
 		action.To = to.Value()
 		action.Gas.ToInt().SetUint64(gas)
-		action.Input = common.Copy(input)
+		action.Input = bytes.Clone(input)
 		action.Value.ToInt().Set(value.ToBig())
 		trace.Action = &action
 	}
@@ -509,7 +509,7 @@ func (ot *OeTracer) captureEndOrExit(deep bool, output []byte, gasUsed uint64, e
 		}
 	}
 	if !deep {
-		ot.r.Output = common.Copy(output)
+		ot.r.Output = bytes.Clone(output)
 	}
 	ignoreError := false
 	topTrace := ot.traceStack[len(ot.traceStack)-1]
@@ -523,11 +523,11 @@ func (ot *OeTracer) captureEndOrExit(deep bool, output []byte, gasUsed uint64, e
 			case CALL:
 				topTrace.Result.(*TraceResult).GasUsed = new(hexutil.Big)
 				topTrace.Result.(*TraceResult).GasUsed.ToInt().SetUint64(gasUsed)
-				topTrace.Result.(*TraceResult).Output = common.Copy(output)
+				topTrace.Result.(*TraceResult).Output = bytes.Clone(output)
 			case CREATE:
 				topTrace.Result.(*CreateTraceResult).GasUsed = new(hexutil.Big)
 				topTrace.Result.(*CreateTraceResult).GasUsed.ToInt().SetUint64(gasUsed)
-				topTrace.Result.(*CreateTraceResult).Code = common.Copy(output)
+				topTrace.Result.(*CreateTraceResult).Code = bytes.Clone(output)
 			}
 		} else {
 			topTrace.Result = nil
@@ -537,9 +537,9 @@ func (ot *OeTracer) captureEndOrExit(deep bool, output []byte, gasUsed uint64, e
 		if len(output) > 0 {
 			switch topTrace.Type {
 			case CALL:
-				topTrace.Result.(*TraceResult).Output = common.Copy(output)
+				topTrace.Result.(*TraceResult).Output = bytes.Clone(output)
 			case CREATE:
-				topTrace.Result.(*CreateTraceResult).Code = common.Copy(output)
+				topTrace.Result.(*CreateTraceResult).Code = bytes.Clone(output)
 			}
 		}
 		switch topTrace.Type {
@@ -1143,7 +1143,7 @@ func (api *TraceAPIImpl) Call(ctx context.Context, args TraceCallParam, traceTyp
 
 	ibs := state.New(stateReader)
 
-	_, storeSAVM, cleanup := setupSAVMTimeout(ctx, api.savmCallTimeout)
+	_, storeEVM, cleanup := setupEVMTimeout(ctx, api.evmCallTimeout)
 	defer cleanup()
 
 	traceResult := &TraceCallResult{Trace: []*ParityTrace{}}
@@ -1174,12 +1174,12 @@ func (api *TraceAPIImpl) Call(ctx context.Context, args TraceCallParam, traceTyp
 		ot.traceAddr = []int{}
 	}
 
-	// Get a new instance of the SAVM.
+	// Get a new instance of the EVM.
 	var blockOverrides *silapi.BlockOverrides
 	if traceConfig != nil {
 		blockOverrides = traceConfig.BlockOverrides
 	}
-	blockCtx := transactions.NewSAVMBlockContext(engine, header, blockNrOrHash.RequireCanonical, tx, api._blockReader, chainConfig)
+	blockCtx := transactions.NewEVMBlockContext(engine, header, blockNrOrHash.RequireCanonical, tx, api._blockReader, chainConfig)
 	blockCtx.GasLimit = math.MaxUint64
 	blockCtx.MaxGasLimit = true
 	if err := blockOverrides.Override(&blockCtx); err != nil {
@@ -1195,7 +1195,7 @@ func (api *TraceAPIImpl) Call(ctx context.Context, args TraceCallParam, traceTyp
 	if err != nil {
 		return nil, err
 	}
-	txCtx := protocol.NewSAVMTxContext(msg)
+	txCtx := protocol.NewEVMTxContext(msg)
 
 	var precompiles vm.PrecompiledContracts
 	if traceConfig != nil && traceConfig.StateOverrides != nil {
@@ -1206,21 +1206,21 @@ func (api *TraceAPIImpl) Call(ctx context.Context, args TraceCallParam, traceTyp
 		}
 	}
 
-	savm := vm.NewSAVM(blockCtx, txCtx, ibs, chainConfig, vm.Config{Tracer: ot.Tracer().Hooks})
+	evm := vm.NewEVM(blockCtx, txCtx, ibs, chainConfig, vm.Config{Tracer: ot.Tracer().Hooks})
 	if precompiles != nil {
-		savm.SetPrecompiles(precompiles)
+		evm.SetPrecompiles(precompiles)
 	}
-	storeSAVM(savm)
+	storeEVM(evm)
 
 	gp := new(protocol.GasPool).AddGas(msg.Gas()).AddBlobGas(msg.BlobGas())
-	var execResult *savmtypes.ExecutionResult
+	var execResult *evmtypes.ExecutionResult
 	ibs.SetTxContext(blockCtx.BlockNumber, 0)
 	ibs.SetHooks(ot.Tracer().Hooks)
 
 	if ot.Tracer() != nil && ot.Tracer().Hooks.OnTxStart != nil {
-		ot.Tracer().OnTxStart(savm.GetVMContext(), txn, msg.From())
+		ot.Tracer().OnTxStart(evm.GetVMContext(), txn, msg.From())
 	}
-	execResult, err = protocol.ApplyMessage(savm, msg, gp, true /* refunds */, true /* gasBailout */, engine)
+	execResult, err = protocol.ApplyMessage(evm, msg, gp, true /* refunds */, true /* gasBailout */, engine)
 	if err != nil {
 		if ot.Tracer() != nil && ot.Tracer().Hooks.OnTxEnd != nil {
 			ot.Tracer().OnTxEnd(nil, err)
@@ -1230,12 +1230,12 @@ func (api *TraceAPIImpl) Call(ctx context.Context, args TraceCallParam, traceTyp
 	if ot.Tracer() != nil && ot.Tracer().Hooks.OnTxEnd != nil {
 		ot.Tracer().OnTxEnd(&types.Receipt{GasUsed: execResult.ReceiptGasUsed}, nil)
 	}
-	traceResult.Output = common.Copy(execResult.ReturnData)
+	traceResult.Output = bytes.Clone(execResult.ReturnData)
 	if traceTypeStateDiff {
 		sdMap := make(map[accounts.Address]*StateDiffAccount)
 		traceResult.StateDiff = sdMap
 		sd := &StateDiff{sdMap: sdMap}
-		if err = ibs.FinalizeTx(savm.ChainRules(), sd); err != nil {
+		if err = ibs.FinalizeTx(evm.ChainRules(), sd); err != nil {
 			return nil, err
 		}
 		// Create initial IntraBlockState, we will compare it with ibs (IntraBlockState after the transaction)
@@ -1245,8 +1245,8 @@ func (api *TraceAPIImpl) Call(ctx context.Context, args TraceCallParam, traceTyp
 		}
 	}
 
-	if savm.Cancelled() {
-		return nil, fmt.Errorf("execution aborted (timeout = %v)", api.savmCallTimeout)
+	if evm.Cancelled() {
+		return nil, fmt.Errorf("execution aborted (timeout = %v)", api.evmCallTimeout)
 	}
 
 	return traceResult, nil
@@ -1397,8 +1397,8 @@ func (api *TraceAPIImpl) doCallBlock(ctx context.Context, dbtx kv.Tx, stateReade
 	// Setup context so it may be cancelled the call has completed
 	// or, in case of unmetered gas, setup a context with a timeout.
 	var cancel context.CancelFunc
-	if api.savmCallTimeout > 0 {
-		ctx, cancel = context.WithTimeout(ctx, api.savmCallTimeout)
+	if api.evmCallTimeout > 0 {
+		ctx, cancel = context.WithTimeout(ctx, api.evmCallTimeout)
 	} else {
 		ctx, cancel = context.WithCancel(ctx)
 	}
@@ -1420,7 +1420,7 @@ func (api *TraceAPIImpl) doCallBlock(ctx context.Context, dbtx kv.Tx, stateReade
 		baseTxNum = historicalStateReader.GetTxNum()
 	}
 
-	blockCtx := transactions.NewSAVMBlockContext(engine, header, parentNrOrHash.RequireCanonical, dbtx, api._blockReader, chainConfig)
+	blockCtx := transactions.NewEVMBlockContext(engine, header, parentNrOrHash.RequireCanonical, dbtx, api._blockReader, chainConfig)
 	if err := overrideBlockContext(traceConfig, &blockCtx); err != nil {
 		return nil, nil, err
 	}
@@ -1502,7 +1502,7 @@ func (api *TraceAPIImpl) doCallBlock(ctx context.Context, dbtx kv.Tx, stateReade
 		}
 
 		var txFinalized bool
-		var execResult *savmtypes.ExecutionResult
+		var execResult *evmtypes.ExecutionResult
 		if args.isBorStateSyncTxn {
 			txFinalized = true
 			var stateSyncEvents []*types.Message
@@ -1529,14 +1529,14 @@ func (api *TraceAPIImpl) doCallBlock(ctx context.Context, dbtx kv.Tx, stateReade
 			if tracer != nil {
 				ibs.SetHooks(tracer.Hooks)
 			}
-			txCtx := protocol.NewSAVMTxContext(msg)
-			savm := vm.NewSAVM(blockCtx, txCtx, ibs, chainConfig, vmConfig)
+			txCtx := protocol.NewEVMTxContext(msg)
+			evm := vm.NewEVM(blockCtx, txCtx, ibs, chainConfig, vmConfig)
 			gp := new(protocol.GasPool).AddGas(msg.Gas()).AddBlobGas(msg.BlobGas())
 
 			if tracer != nil && tracer.Hooks.OnTxStart != nil {
-				tracer.Hooks.OnTxStart(savm.GetVMContext(), txns[txIndex], msg.From())
+				tracer.Hooks.OnTxStart(evm.GetVMContext(), txns[txIndex], msg.From())
 			}
-			execResult, err = protocol.ApplyMessage(savm, msg, gp, true /* refunds */, gasBailout /* gasBailout */, engine)
+			execResult, err = protocol.ApplyMessage(evm, msg, gp, true /* refunds */, gasBailout /* gasBailout */, engine)
 		}
 		if err != nil {
 			if tracer != nil && tracer.Hooks.OnTxEnd != nil {
@@ -1550,7 +1550,7 @@ func (api *TraceAPIImpl) doCallBlock(ctx context.Context, dbtx kv.Tx, stateReade
 		}
 
 		chainRules := blockCtx.Rules(chainConfig)
-		traceResult.Output = common.Copy(execResult.ReturnData)
+		traceResult.Output = bytes.Clone(execResult.ReturnData)
 		if traceTypeStateDiff {
 			initialIbs := state.New(cloneReader)
 			if !txFinalized {
@@ -1619,8 +1619,8 @@ func (api *TraceAPIImpl) doCall(ctx context.Context, dbtx kv.Tx, stateReader sta
 	// Setup context so it may be cancelled the call has completed
 	// or, in case of unmetered gas, setup a context with a timeout.
 	var cancel context.CancelFunc
-	if api.savmCallTimeout > 0 {
-		ctx, cancel = context.WithTimeout(ctx, api.savmCallTimeout)
+	if api.evmCallTimeout > 0 {
+		ctx, cancel = context.WithTimeout(ctx, api.evmCallTimeout)
 	} else {
 		ctx, cancel = context.WithCancel(ctx)
 	}
@@ -1641,7 +1641,7 @@ func (api *TraceAPIImpl) doCall(ctx context.Context, dbtx kv.Tx, stateReader sta
 		baseTxNum = historicalStateReader.GetTxNum()
 	}
 
-	blockCtx := transactions.NewSAVMBlockContext(engine, header, parentNrOrHash.RequireCanonical, dbtx, api._blockReader, chainConfig)
+	blockCtx := transactions.NewEVMBlockContext(engine, header, parentNrOrHash.RequireCanonical, dbtx, api._blockReader, chainConfig)
 	if err := overrideBlockContext(traceConfig, &blockCtx); err != nil {
 		return nil, err
 	}
@@ -1719,7 +1719,7 @@ func (api *TraceAPIImpl) doCall(ctx context.Context, dbtx kv.Tx, stateReader sta
 	}
 
 	var txFinalized bool
-	var execResult *savmtypes.ExecutionResult
+	var execResult *evmtypes.ExecutionResult
 	if args.isBorStateSyncTxn {
 		txFinalized = true
 		var stateSyncEvents []*types.Message
@@ -1743,18 +1743,18 @@ func (api *TraceAPIImpl) doCall(ctx context.Context, dbtx kv.Tx, stateReader sta
 		)
 	} else {
 		ibs.SetTxContext(blockCtx.BlockNumber, txIndex)
-		txCtx := protocol.NewSAVMTxContext(msg)
-		savm := vm.NewSAVM(blockCtx, txCtx, ibs, chainConfig, vmConfig)
+		txCtx := protocol.NewEVMTxContext(msg)
+		evm := vm.NewEVM(blockCtx, txCtx, ibs, chainConfig, vmConfig)
 		gp := new(protocol.GasPool).AddGas(msg.Gas()).AddBlobGas(msg.BlobGas())
 
-		execResult, err = protocol.ApplyMessage(savm, msg, gp, true /* refunds */, gasBailout /*gasBailout*/, engine)
+		execResult, err = protocol.ApplyMessage(evm, msg, gp, true /* refunds */, gasBailout /*gasBailout*/, engine)
 	}
 	if err != nil {
 		return nil, fmt.Errorf("first run for txIndex %d error: %w", txIndex, err)
 	}
 
 	chainRules := blockCtx.Rules(chainConfig)
-	traceResult.Output = common.Copy(execResult.ReturnData)
+	traceResult.Output = bytes.Clone(execResult.ReturnData)
 	if traceTypeStateDiff {
 		initialIbs := state.New(cloneReader)
 		if !txFinalized {
@@ -1839,7 +1839,7 @@ func (api *TraceAPIImpl) RawTransaction(ctx context.Context, encodedTx hexutil.B
 		return nil, err
 	}
 
-	_, storeSAVM, cleanup := setupSAVMTimeout(ctx, api.savmCallTimeout)
+	_, storeEVM, cleanup := setupEVMTimeout(ctx, api.evmCallTimeout)
 	defer cleanup()
 
 	traceResult := &TraceCallResult{Trace: []*ParityTrace{}}
@@ -1874,7 +1874,7 @@ func (api *TraceAPIImpl) RawTransaction(ctx context.Context, encodedTx hexutil.B
 	}
 
 	signer := types.MakeSigner(chainConfig, header.Number.Uint64(), header.Time)
-	blockCtx := transactions.NewSAVMBlockContext(engine, header, blockNrOrHash.RequireCanonical, dbtx, api._blockReader, chainConfig)
+	blockCtx := transactions.NewEVMBlockContext(engine, header, blockNrOrHash.RequireCanonical, dbtx, api._blockReader, chainConfig)
 	rules := blockCtx.Rules(chainConfig)
 
 	msg, err := txn.AsMessage(*signer, header.BaseFee, rules)
@@ -1885,23 +1885,23 @@ func (api *TraceAPIImpl) RawTransaction(ctx context.Context, encodedTx hexutil.B
 	msg.SetCheckTransaction(false)
 	msg.SetCheckGas(false)
 
-	txCtx := protocol.NewSAVMTxContext(msg)
+	txCtx := protocol.NewEVMTxContext(msg)
 
 	blockCtx.GasLimit = math.MaxUint64
 	blockCtx.MaxGasLimit = true
 
-	savm := vm.NewSAVM(blockCtx, txCtx, ibs, chainConfig, vm.Config{Tracer: ot.Tracer().Hooks})
-	storeSAVM(savm)
+	evm := vm.NewEVM(blockCtx, txCtx, ibs, chainConfig, vm.Config{Tracer: ot.Tracer().Hooks})
+	storeEVM(evm)
 
 	gp := new(protocol.GasPool).AddGas(msg.Gas()).AddBlobGas(msg.BlobGas())
-	var execResult *savmtypes.ExecutionResult
+	var execResult *evmtypes.ExecutionResult
 	ibs.SetTxContext(blockCtx.BlockNumber, 0)
 	ibs.SetHooks(ot.Tracer().Hooks)
 
 	if ot.Tracer() != nil && ot.Tracer().Hooks.OnTxStart != nil {
-		ot.Tracer().OnTxStart(savm.GetVMContext(), txn, msg.From())
+		ot.Tracer().OnTxStart(evm.GetVMContext(), txn, msg.From())
 	}
-	execResult, err = protocol.ApplyMessage(savm, msg, gp, true /* refunds */, true /* gasBailout */, engine)
+	execResult, err = protocol.ApplyMessage(evm, msg, gp, true /* refunds */, true /* gasBailout */, engine)
 	if err != nil {
 		if ot.Tracer() != nil && ot.Tracer().Hooks.OnTxEnd != nil {
 			ot.Tracer().OnTxEnd(nil, err)
@@ -1912,13 +1912,13 @@ func (api *TraceAPIImpl) RawTransaction(ctx context.Context, encodedTx hexutil.B
 		ot.Tracer().OnTxEnd(&types.Receipt{GasUsed: execResult.ReceiptGasUsed}, nil)
 	}
 
-	traceResult.Output = common.Copy(execResult.ReturnData)
+	traceResult.Output = bytes.Clone(execResult.ReturnData)
 
 	if traceTypeStateDiff {
 		sdMap := make(map[accounts.Address]*StateDiffAccount)
 		traceResult.StateDiff = sdMap
 		sd := &StateDiff{sdMap: sdMap}
-		if err = ibs.FinalizeTx(savm.ChainRules(), sd); err != nil {
+		if err = ibs.FinalizeTx(evm.ChainRules(), sd); err != nil {
 			return nil, err
 		}
 		initialIbs := state.New(stateReader)
@@ -1927,8 +1927,8 @@ func (api *TraceAPIImpl) RawTransaction(ctx context.Context, encodedTx hexutil.B
 		}
 	}
 
-	if savm.Cancelled() {
-		return nil, fmt.Errorf("execution aborted (timeout = %v)", api.savmCallTimeout)
+	if evm.Cancelled() {
+		return nil, fmt.Errorf("execution aborted (timeout = %v)", api.evmCallTimeout)
 	}
 
 	if !traceTypeTrace {

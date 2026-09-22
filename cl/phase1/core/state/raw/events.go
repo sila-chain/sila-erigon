@@ -39,6 +39,6 @@ type Events struct {
 	OnEpochBoundary                          func(epoch uint64) error
 	OnNewNextSyncCommittee                   func(committee *solid.SyncCommittee) error
 	OnNewCurrentSyncCommittee                func(committee *solid.SyncCommittee) error
-	OnAppendSil1Data                         func(data *cltypes.Sil1Data) error
+	OnAppendEth1Data                         func(data *cltypes.Eth1Data) error
 	OnResetParticipation                     func(previousParticipation *solid.ParticipationBitList) error
 }

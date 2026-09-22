@@ -23,7 +23,7 @@ import (
 	"io"
 	"math/bits"
 
-	gosilkzg "github.com/crate-crypto/go-sil-kzg"
+	goethkzg "github.com/crate-crypto/go-eth-kzg"
 	"github.com/holiman/uint256"
 
 	"github.com/sila-chain/sila-erigon/common"
@@ -199,13 +199,13 @@ func (blobs Blobs) ComputeCommitmentsAndProofs() (commitments []KZGCommitment, v
 	versionedHashes = make([]common.Hash, len(blobs))
 
 	kzgCtx := libkzg.Ctx()
-	for i := 0; i < len(blobs); i++ {
-		commitment, err := kzgCtx.BlobToKZGCommitment((*gosilkzg.Blob)(&blobs[i]), 1 /*numGoRoutines*/)
+	for i := range blobs {
+		commitment, err := kzgCtx.BlobToKZGCommitment((*goethkzg.Blob)(&blobs[i]), 1 /*numGoRoutines*/)
 		if err != nil {
 			return nil, nil, nil, fmt.Errorf("could not convert blob to commitment: %w", err)
 		}
 
-		proof, err := kzgCtx.ComputeBlobKZGProof((*gosilkzg.Blob)(&blobs[i]), commitment, 1 /*numGoRoutnes*/)
+		proof, err := kzgCtx.ComputeBlobKZGProof((*goethkzg.Blob)(&blobs[i]), commitment, 1 /*numGoRoutnes*/)
 		if err != nil {
 			return nil, nil, nil, fmt.Errorf("could not compute proof for blob: %w", err)
 		}
@@ -217,30 +217,30 @@ func (blobs Blobs) ComputeCommitmentsAndProofs() (commitments []KZGCommitment, v
 	return commitments, versionedHashes, proofs, nil
 }
 
-func toBlobs(_blobs Blobs) []*gosilkzg.Blob {
-	blobs := make([]*gosilkzg.Blob, len(_blobs))
+func toBlobs(_blobs Blobs) []*goethkzg.Blob {
+	blobs := make([]*goethkzg.Blob, len(_blobs))
 	for i := range _blobs {
-		blobs[i] = (*gosilkzg.Blob)(&_blobs[i])
+		blobs[i] = (*goethkzg.Blob)(&_blobs[i])
 	}
 	return blobs
 }
-func toComms(_comms BlobKzgs) []gosilkzg.KZGCommitment {
-	comms := make([]gosilkzg.KZGCommitment, len(_comms))
+func toComms(_comms BlobKzgs) []goethkzg.KZGCommitment {
+	comms := make([]goethkzg.KZGCommitment, len(_comms))
 	for i, _comm := range _comms {
-		comms[i] = gosilkzg.KZGCommitment(_comm)
+		comms[i] = goethkzg.KZGCommitment(_comm)
 	}
 	return comms
 }
-func toProofs(_proofs KZGProofs) []gosilkzg.KZGProof {
-	proofs := make([]gosilkzg.KZGProof, len(_proofs))
+func toProofs(_proofs KZGProofs) []goethkzg.KZGProof {
+	proofs := make([]goethkzg.KZGProof, len(_proofs))
 	for i, _proof := range _proofs {
-		proofs[i] = gosilkzg.KZGProof(_proof)
+		proofs[i] = goethkzg.KZGProof(_proof)
 	}
 	return proofs
 }
 
 func (c KZGCommitment) ComputeVersionedHash() common.Hash {
-	return common.Hash(libkzg.KZGToVersionedHash(gosilkzg.KZGCommitment(c)))
+	return common.Hash(libkzg.KZGToVersionedHash(goethkzg.KZGCommitment(c)))
 }
 
 /* BlobTxWrapper methods */
@@ -439,9 +439,9 @@ func (txw *BlobTxWrapper) MarshalBinaryWrapped(w io.Writer) error {
 func (txw *BlobTxWrapper) ConvertToV1() ([]byte, error) {
 	kzgCtx := libkzg.Ctx()
 
-	cellProofs := make(KZGProofs, 0, len(txw.Blobs)*int(gosilkzg.CellsPerExtBlob))
+	cellProofs := make(KZGProofs, 0, len(txw.Blobs)*int(goethkzg.CellsPerExtBlob))
 	for i := range txw.Blobs {
-		_, proofs, err := kzgCtx.ComputeCellsAndKZGProofs((*gosilkzg.Blob)(&txw.Blobs[i]), 4)
+		_, proofs, err := kzgCtx.ComputeCellsAndKZGProofs((*goethkzg.Blob)(&txw.Blobs[i]), 4)
 		if err != nil {
 			return nil, fmt.Errorf("compute cell proofs for blob %d: %w", i, err)
 		}

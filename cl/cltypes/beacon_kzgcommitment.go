@@ -20,7 +20,7 @@ import (
 	"encoding/json"
 	"reflect"
 
-	gosilkzg "github.com/crate-crypto/go-sil-kzg"
+	goethkzg "github.com/crate-crypto/go-eth-kzg"
 
 	"github.com/sila-chain/sila-erigon/cl/merkle_tree"
 	ssz2 "github.com/sila-chain/sila-erigon/cl/ssz"
@@ -36,18 +36,18 @@ var (
 	_ ssz2.SizedObjectSSZ = (*KZGProof)(nil)
 )
 
-type Blob gosilkzg.Blob
-type KZGProof gosilkzg.KZGProof // [48]byte
+type Blob goethkzg.Blob
+type KZGProof goethkzg.KZGProof // [48]byte
 
 const (
-	// https://github.com/sila-chain/consensus-specs/blob/3a2304981a3b820a22b518fe4859f4bba0ebc83b/specs/deneb/polynomial-commitments.md#custom-types
+	// https://github.com/ethereum/consensus-specs/blob/3a2304981a3b820a22b518fe4859f4bba0ebc83b/specs/deneb/polynomial-commitments.md#custom-types
 	BYTES_PER_FIELD_ELEMENT = 32
 	FIELD_ELEMENTS_PER_BLOB = 4096
 	BYTES_KZG_PROOF         = 48
 	BYTES_PER_BLOB          = BYTES_PER_FIELD_ELEMENT * FIELD_ELEMENTS_PER_BLOB
 )
 
-type KZGCommitment gosilkzg.KZGCommitment
+type KZGCommitment goethkzg.KZGCommitment
 
 func (b KZGCommitment) MarshalJSON() ([]byte, error) {
 	return json.Marshal(common.Bytes48(b))

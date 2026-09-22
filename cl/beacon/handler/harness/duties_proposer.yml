@@ -8,7 +8,7 @@ tests:
   - name: proposer duties
     actual:
       handler: i
-      path: /sil/v1/validator/duties/proposer/{{.Vars.head_epoch}}
+      path: /sila/v1/validator/duties/proposer/{{.Vars.head_epoch}}
     compare:
       exprs:
        - actual_code == 200
@@ -19,21 +19,21 @@ tests:
   - name: proposer bad epoch
     actual:
       handler: i
-      path: /sil/v1/validator/duties/proposer/abc
+      path: /sila/v1/validator/duties/proposer/abc
     compare:
       expr: "actual_code == 400"
 
   - name: proposer duties early epoch dependent root missing
     actual:
       handler: i
-      path: /sil/v1/validator/duties/proposer/1
+      path: /sila/v1/validator/duties/proposer/1
     compare:
       exprs:
        - actual_code == 404
   - name: fcu historical
     actual:
       handler: i
-      path: /sil/v1/validator/duties/proposer/{{sub .Vars.head_epoch 1}}
+      path: /sila/v1/validator/duties/proposer/{{sub .Vars.head_epoch 1}}
     compare:
       exprs:
        - actual_code == 200

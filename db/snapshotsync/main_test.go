@@ -25,13 +25,13 @@ import (
 )
 
 //go:embed testdata/sila-mainnet_preverified.toml
-var sila-mainnetPreverifiedFixture []byte
+var mainnetPreverifiedFixture []byte
 
 // TestMain seeds the snapcfg registry with a sila-mainnet preverified fixture so
 // tests that consult snapcfg.KnownCfg(sila-mainnet) see real-world file layout.
 //
 // Historically these tests pulled this data implicitly through the bundled
-// github.com/sila-chain/sila-erigon-snapshot Go module, which embedded the
+// github.com/erigontech/erigon-snapshot Go module, which embedded the
 // then-current sila-mainnet.toml. That coupling was fragile: a refresh of the
 // module could change the empirical thresholds the tests asserted against
 // (lowest state-history step, tx-segment boundaries, maxStep) and break
@@ -42,6 +42,6 @@ var sila-mainnetPreverifiedFixture []byte
 // dependency was removed (erigon-snapshot v1.3.1-0.20260402120223-7bb412bc89cd).
 // Production code populates the registry at startup via LoadRemotePreverified.
 func TestMain(m *testing.M) {
-	snapcfg.SetToml(networkname.SilaMainnet, sila-mainnetPreverifiedFixture, false)
+	snapcfg.SetToml(networkname.SilaMainnet, mainnetPreverifiedFixture, false)
 	m.Run()
 }

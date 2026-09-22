@@ -18,6 +18,8 @@ package jsonrpc
 
 import (
 	"context"
+	"encoding/json"
+	"math/big"
 	"testing"
 
 	"github.com/holiman/uint256"
@@ -26,10 +28,15 @@ import (
 
 	"github.com/sila-chain/sila-erigon/cmd/rpcdaemon/rpcdaemontest"
 	"github.com/sila-chain/sila-erigon/common"
+	"github.com/sila-chain/sila-erigon/common/crypto"
+	"github.com/sila-chain/sila-erigon/common/dbg"
 	"github.com/sila-chain/sila-erigon/common/hexutil"
+	"github.com/sila-chain/sila-erigon/common/log/v3"
+	"github.com/sila-chain/sila-erigon/db/kv"
 	"github.com/sila-chain/sila-erigon/db/kv/kvcache"
 	"github.com/sila-chain/sila-erigon/db/kv/prune"
 	"github.com/sila-chain/sila-erigon/db/rawdb"
+	"github.com/sila-chain/sila-erigon/execution/chain"
 	"github.com/sila-chain/sila-erigon/execution/execmodule/execmoduletester"
 	"github.com/sila-chain/sila-erigon/execution/rlp"
 	"github.com/sila-chain/sila-erigon/execution/state"
@@ -37,13 +44,142 @@ import (
 	"github.com/sila-chain/sila-erigon/execution/types"
 	"github.com/sila-chain/sila-erigon/node/gointerfaces/txpoolproto"
 	"github.com/sila-chain/sila-erigon/rpc"
+	"github.com/sila-chain/sila-erigon/rpc/silapi"
+	"github.com/sila-chain/sila-erigon/rpc/rpccfg"
 	"github.com/sila-chain/sila-erigon/rpc/rpchelper"
 )
+
+type blockAccessListRPCCase struct {
+	name       string
+	selector   string
+	want       json.RawMessage
+	errCode    int
+	errMessage string
+}
+
+func TestGetBlockAccessListRPCSpec(t *testing.T) {
+	chainPack, client := newBlockAccessListRPCFixture(t)
+	availableJSON := marshalBlockAccessListJSON(t, chainPack.BlockAccessLists[1])
+	emptyJSON := marshalBlockAccessListJSON(t, chainPack.BlockAccessLists[2])
+	cases := []blockAccessListRPCCase{
+		{name: "available by number", selector: "0x2", want: availableJSON},
+		{name: "available by tag", selector: "safe", want: availableJSON},
+		{name: "available by hash", selector: chainPack.Blocks[1].Hash().Hex(), want: availableJSON},
+		{name: "empty by number", selector: "0x3", want: emptyJSON},
+		{name: "empty by tag", selector: "latest", want: emptyJSON},
+		{name: "empty by hash", selector: chainPack.Blocks[2].Hash().Hex(), want: emptyJSON},
+		{name: "unknown number", selector: "0xff", want: json.RawMessage("null")},
+		{name: "unknown hash", selector: common.Hash{}.Hex(), want: json.RawMessage("null")},
+		{name: "pending", selector: "pending", want: json.RawMessage("null")},
+		{name: "pre-SilaAmsterdam by number", selector: "0x1", errCode: -32001, errMessage: "Resource not found"},
+		{name: "pre-SilaAmsterdam by tag", selector: "earliest", errCode: -32001, errMessage: "Resource not found"},
+		{name: "pre-SilaAmsterdam by hash", selector: chainPack.Blocks[0].Hash().Hex(), errCode: -32001, errMessage: "Resource not found"},
+		{name: "pruned by number", selector: "0x4", errCode: 4444, errMessage: "Pruned history unavailable"},
+		{name: "pruned by tag", selector: "finalized", errCode: 4444, errMessage: "Pruned history unavailable"},
+		{name: "pruned by hash", selector: chainPack.Blocks[3].Hash().Hex(), errCode: 4444, errMessage: "Pruned history unavailable"},
+	}
+	runBlockAccessListRPCCases(t, client, "sil_getBlockAccessList", cases)
+}
+
+func newBlockAccessListRPCFixture(t *testing.T) (*blockgen.ChainPack, *rpc.Client) {
+	t.Helper()
+	if !dbg.Exec3Parallel {
+		t.Skip("requires parallel exec")
+	}
+	m, chainPack := rpcdaemontest.CreateTestBlockAccessListExecModule(t)
+	base := newBaseApiForTest(m)
+	silAPI := newEthApiForTest(base, m.DB, nil, nil)
+	debugAPI := NewPrivateDebugAPI(base, m.DB, nil, 0, false)
+	server := rpc.NewServer(50, false, false, true, log.New(), 100)
+	require.NoError(t, server.RegisterName("sil", SilAPI(silAPI)))
+	require.NoError(t, server.RegisterName("debug", PrivateDebugAPI(debugAPI)))
+	client := rpc.DialInProc(server, log.New())
+	t.Cleanup(func() {
+		client.Close()
+		server.Stop()
+	})
+	return chainPack, client
+}
+
+func marshalBlockAccessListJSON(t *testing.T, data []byte) json.RawMessage {
+	t.Helper()
+	bal, err := types.DecodeBlockAccessListBytes(data)
+	require.NoError(t, err)
+	encoded, err := json.Marshal(silapi.MarshalBlockAccessList(bal))
+	require.NoError(t, err)
+	return encoded
+}
+
+func marshalHexBytesJSON(t *testing.T, data []byte) json.RawMessage {
+	t.Helper()
+	encoded, err := json.Marshal(hexutil.Bytes(data))
+	require.NoError(t, err)
+	return encoded
+}
+
+func runBlockAccessListRPCCases(t *testing.T, client *rpc.Client, method string, cases []blockAccessListRPCCase) {
+	t.Helper()
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			var got json.RawMessage
+			err := client.CallContext(t.Context(), &got, method, testCase.selector)
+			if testCase.errCode != 0 {
+				require.Error(t, err)
+				var rpcErr rpc.Error
+				require.ErrorAs(t, err, &rpcErr)
+				require.Equal(t, testCase.errCode, rpcErr.ErrorCode())
+				require.Equal(t, testCase.errMessage, err.Error())
+				return
+			}
+			require.NoError(t, err)
+			require.JSONEq(t, string(testCase.want), string(got))
+		})
+	}
+}
+
+func TestGetBlockAccessListRegeneratesPrunedBAL(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	privKey, err := crypto.GenerateKey()
+	require.NoError(t, err)
+	senderAddr := crypto.PubkeyToAddress(privKey.PublicKey)
+	genesis := &types.Genesis{Config: chain.AllProtocolChanges, Alloc: types.GenesisAlloc{senderAddr: {Balance: new(big.Int).Exp(big.NewInt(10), big.NewInt(18), nil)}}}
+	m := execmoduletester.New(t, execmoduletester.WithGenesisSpec(genesis), execmoduletester.WithKey(privKey))
+	signer := types.LatestSignerForChainID(m.ChainConfig.ChainID)
+	baseFee := uint256.NewInt(m.Genesis.BaseFee().Uint64())
+	chainPack, err := blockgen.GenerateChain(m.ChainConfig, m.Genesis, m.Engine, m.DB, 2, func(i int, b *blockgen.BlockGen) {
+		txn, err := types.SignTx(types.NewTransaction(uint64(i), common.Address{1}, uint256.NewInt(10_000), 50_000, baseFee, nil), *signer, privKey)
+		require.NoError(t, err)
+		b.AddTx(txn)
+	})
+	require.NoError(t, err)
+	require.NoError(t, m.InsertChain(chainPack))
+	err = m.DB.Update(ctx, func(tx kv.RwTx) error {
+		return tx.ForEach(kv.BlockAccessList, nil, func(k, _ []byte) error { return tx.Delete(kv.BlockAccessList, k) })
+	})
+	require.NoError(t, err)
+	err = m.DB.View(ctx, func(tx kv.Tx) error {
+		count, err := tx.Count(kv.BlockAccessList)
+		require.NoError(t, err)
+		require.Zero(t, count, "stored BALs should be fully pruned")
+		return nil
+	})
+	require.NoError(t, err)
+	api := NewEthAPI(newBaseApiForTest(m), m.DB, nil, nil, nil, &rpccfg.SilApiConfig{}, log.New())
+	for i, block := range chainPack.Blocks {
+		blockNum := rpc.BlockNumber(block.NumberU64())
+		got, err := api.GetBlockAccessList(ctx, rpc.BlockNumberOrHash{BlockNumber: &blockNum})
+		require.NoError(t, err, "block %d", block.NumberU64())
+		canonical, err := types.DecodeBlockAccessListBytes(chainPack.BlockAccessLists[i])
+		require.NoError(t, err)
+		require.Equal(t, silapi.MarshalBlockAccessList(canonical), got, "block %d", block.NumberU64())
+	}
+}
 
 // Gets the latest block number with the latest tag
 func TestGetBlockByNumberWithLatestTag(t *testing.T) {
 	m, _, _ := rpcdaemontest.CreateTestExecModule(t)
-	api := newSilApiForTest(newBaseApiForTest(m), m.DB, nil, nil)
+	api := newEthApiForTest(newBaseApiForTest(m), m.DB, nil, nil)
 	b, err := api.GetBlockByNumber(context.Background(), rpc.LatestBlockNumber, false)
 	expected := common.HexToHash("0x9c47d5780744fa24ccdb1543a9b715e53431d5560b9e460b8b7a68f7c58310ae")
 	if err != nil {
@@ -73,7 +209,7 @@ func TestGetBlockByNumberWithLatestTag_WithHeadHashInDb(t *testing.T) {
 	}
 	tx.Commit()
 
-	api := newSilApiForTest(newBaseApiForTest(m), m.DB, nil, nil)
+	api := newEthApiForTest(newBaseApiForTest(m), m.DB, nil, nil)
 	block, err := api.GetBlockByNumber(ctx, rpc.LatestBlockNumber, false)
 	if err != nil {
 		t.Errorf("error retrieving block by number: %s", err)
@@ -103,7 +239,7 @@ func TestGetBlockByNumberWithPendingTag(t *testing.T) {
 		RplBlock: rlpBlock,
 	})
 
-	api := newSilApiForTest(newBaseApiWithFiltersForTest(ff, stateCache, m), m.DB, nil, nil)
+	api := newEthApiForTest(newBaseApiWithFiltersForTest(ff, stateCache, m), m.DB, nil, nil)
 	b, err := api.GetBlockByNumber(context.Background(), rpc.PendingBlockNumber, false)
 	if err != nil {
 		t.Errorf("error getting block number with pending tag: %s", err)
@@ -115,7 +251,7 @@ func TestGetBlockByNumberWithPendingTag(t *testing.T) {
 func TestGetBlockByNumber_WithFinalizedTag_NoFinalizedBlockInDb(t *testing.T) {
 	m, _, _ := rpcdaemontest.CreateTestExecModule(t)
 	ctx := context.Background()
-	api := newSilApiForTest(newBaseApiForTest(m), m.DB, nil, nil)
+	api := newEthApiForTest(newBaseApiForTest(m), m.DB, nil, nil)
 	_, err := api.GetBlockByNumber(ctx, rpc.FinalizedBlockNumber, false)
 	if err != nil {
 		var customErr *rpc.CustomError
@@ -147,7 +283,7 @@ func TestGetBlockByNumber_WithFinalizedTag_WithFinalizedBlockInDb(t *testing.T) 
 	}
 	tx.Commit()
 
-	api := newSilApiForTest(newBaseApiForTest(m), m.DB, nil, nil)
+	api := newEthApiForTest(newBaseApiForTest(m), m.DB, nil, nil)
 	block, err := api.GetBlockByNumber(ctx, rpc.FinalizedBlockNumber, false)
 	if err != nil {
 		t.Errorf("error retrieving block by number: %s", err)
@@ -159,7 +295,7 @@ func TestGetBlockByNumber_WithFinalizedTag_WithFinalizedBlockInDb(t *testing.T) 
 func TestGetBlockByNumber_WithSafeTag_NoSafeBlockInDb(t *testing.T) {
 	m, _, _ := rpcdaemontest.CreateTestExecModule(t)
 	ctx := context.Background()
-	api := newSilApiForTest(newBaseApiForTest(m), m.DB, nil, nil)
+	api := newEthApiForTest(newBaseApiForTest(m), m.DB, nil, nil)
 	_, err := api.GetBlockByNumber(ctx, rpc.SafeBlockNumber, false)
 	if err != nil {
 		var customErr *rpc.CustomError
@@ -191,7 +327,7 @@ func TestGetBlockByNumber_WithSafeTag_WithSafeBlockInDb(t *testing.T) {
 	}
 	tx.Commit()
 
-	api := newSilApiForTest(newBaseApiForTest(m), m.DB, nil, nil)
+	api := newEthApiForTest(newBaseApiForTest(m), m.DB, nil, nil)
 	block, err := api.GetBlockByNumber(ctx, rpc.SafeBlockNumber, false)
 	if err != nil {
 		t.Errorf("error retrieving block by number: %s", err)
@@ -204,7 +340,7 @@ func TestGetBlockTransactionCountByHash(t *testing.T) {
 	m, _, _ := rpcdaemontest.CreateTestExecModule(t)
 	ctx := context.Background()
 
-	api := newSilApiForTest(newBaseApiForTest(m), m.DB, nil, nil)
+	api := newEthApiForTest(newBaseApiForTest(m), m.DB, nil, nil)
 	blockHash := common.HexToHash("0x6804117de2f3e6ee32953e78ced1db7b20214e0d8c745a03b8fecf7cc8ee76ef")
 
 	tx, err := m.DB.BeginRw(ctx)
@@ -236,7 +372,7 @@ func TestGetBlockTransactionCountByHash(t *testing.T) {
 func TestGetBlockTransactionCountByHash_ZeroTx(t *testing.T) {
 	m, _, _ := rpcdaemontest.CreateTestExecModule(t)
 	ctx := context.Background()
-	api := newSilApiForTest(newBaseApiForTest(m), m.DB, nil, nil)
+	api := newEthApiForTest(newBaseApiForTest(m), m.DB, nil, nil)
 	blockHash := common.HexToHash("0x5883164d4100b95e1d8e931b8b9574586a1dea7507941e6ad3c1e3a2591485fd")
 
 	tx, err := m.DB.BeginRw(ctx)
@@ -268,7 +404,7 @@ func TestGetBlockTransactionCountByHash_ZeroTx(t *testing.T) {
 func TestGetBlockTransactionCountByNumber(t *testing.T) {
 	m, _, _ := rpcdaemontest.CreateTestExecModule(t)
 	ctx := context.Background()
-	api := newSilApiForTest(newBaseApiForTest(m), m.DB, nil, nil)
+	api := newEthApiForTest(newBaseApiForTest(m), m.DB, nil, nil)
 	blockHash := common.HexToHash("0x6804117de2f3e6ee32953e78ced1db7b20214e0d8c745a03b8fecf7cc8ee76ef")
 
 	tx, err := m.DB.BeginRw(ctx)
@@ -300,7 +436,7 @@ func TestGetBlockTransactionCountByNumber(t *testing.T) {
 func TestGetBlockTransactionCountByNumber_ZeroTx(t *testing.T) {
 	m, _, _ := rpcdaemontest.CreateTestExecModule(t)
 	ctx := context.Background()
-	api := newSilApiForTest(newBaseApiForTest(m), m.DB, nil, nil)
+	api := newEthApiForTest(newBaseApiForTest(m), m.DB, nil, nil)
 
 	blockHash := common.HexToHash("0x5883164d4100b95e1d8e931b8b9574586a1dea7507941e6ad3c1e3a2591485fd")
 
@@ -354,7 +490,7 @@ func TestGetBlockByNumber_BlockPruneGating(t *testing.T) {
 		require.NoError(t, err)
 		require.NoError(t, tx.Commit())
 
-		return newSilApiForTest(newBaseApiForTest(m), m.DB, nil, nil)
+		return newEthApiForTest(newBaseApiForTest(m), m.DB, nil, nil)
 	}
 
 	legacyFull := prune.Mode{

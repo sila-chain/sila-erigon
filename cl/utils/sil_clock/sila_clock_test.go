@@ -25,7 +25,7 @@ import (
 )
 
 func TestSlotOperations(t *testing.T) {
-	clock := NewSilaClock(0, common.Hash{}, &clparams.BeaconChainConfig{SecondsPerSlot: 12, SlotsPerEpoch: 32})
+	clock := NewEthereumClock(0, common.Hash{}, &clparams.BeaconChainConfig{SecondsPerSlot: 12, SlotsPerEpoch: 32})
 	slot := clock.GetCurrentSlot()
 	epoch := clock.GetCurrentEpoch()
 	require.Equal(t, slot/32, epoch)
@@ -34,7 +34,7 @@ func TestSlotOperations(t *testing.T) {
 }
 
 func TestGetForkDigests(t *testing.T) {
-	clock := NewSilaClock(0, common.Hash{}, &clparams.SilaMainnetBeaconConfig)
+	clock := NewEthereumClock(0, common.Hash{}, &clparams.SilaMainnetBeaconConfig)
 	currDigest, err := clock.CurrentForkDigest()
 	require.NoError(t, err)
 	require.Equal(t, common.Bytes4{0x0b, 0x15, 0x44, 0xdc}, currDigest)

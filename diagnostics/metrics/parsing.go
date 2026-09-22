@@ -22,10 +22,10 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/promsileus/client_golang/promsileus"
+	"github.com/prometheus/client_golang/prometheus"
 )
 
-func parseMetric(s string) (string, promsileus.Labels, error) {
+func parseMetric(s string) (string, prometheus.Labels, error) {
 	if len(s) == 0 {
 		return "", nil, errors.New("metric cannot be empty")
 	}
@@ -54,12 +54,12 @@ func parseMetric(s string) (string, promsileus.Labels, error) {
 	return ident, tags, nil
 }
 
-func parseTags(s string) (promsileus.Labels, error) {
+func parseTags(s string) (prometheus.Labels, error) {
 	if len(s) == 0 {
 		return nil, nil
 	}
 
-	var labels promsileus.Labels
+	var labels prometheus.Labels
 
 	for {
 		n := strings.IndexByte(s, '=')
@@ -94,7 +94,7 @@ func parseTags(s string) (promsileus.Labels, error) {
 			}
 			value = value + s[:n]
 			if labels == nil {
-				labels = promsileus.Labels{}
+				labels = prometheus.Labels{}
 			}
 			labels[ident] = value
 			s = s[n+1:]

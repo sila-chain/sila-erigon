@@ -39,7 +39,7 @@ type JSONLogger struct {
 	env     *tracing.VMContext
 }
 
-// NewJSONLogger creates a new SAVM tracer that prints execution steps as JSON objects
+// NewJSONLogger creates a new EVM tracer that prints execution steps as JSON objects
 // into the provided stream.
 func NewJSONLogger(cfg *LogConfig, writer io.Writer) *JSONLogger {
 	l := &JSONLogger{json.NewEncoder(writer), cfg, nil}

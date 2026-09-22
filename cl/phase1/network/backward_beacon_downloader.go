@@ -23,6 +23,7 @@ import (
 	"io"
 	"math"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -140,13 +141,13 @@ func (b *BackwardBeaconDownloader) SetHTTPFallbackURL(checkpointSyncURL string) 
 	if checkpointSyncURL == "" {
 		return
 	}
-	idx := strings.Index(checkpointSyncURL, "/sil/")
-	if idx < 0 {
+	before, _, found := strings.Cut(checkpointSyncURL, "/sila/")
+	if !found {
 		// URL is already a base URL without path (e.g. https://beacon.example.io).
 		b.httpFallbackURL = strings.TrimRight(checkpointSyncURL, "/")
 		return
 	}
-	b.httpFallbackURL = checkpointSyncURL[:idx]
+	b.httpFallbackURL = before
 }
 
 // SetShouldStopAtFn sets the stop condition.
@@ -297,12 +298,11 @@ func (b *BackwardBeaconDownloader) processResponses(ctx context.Context, respons
 	// when a retry causes the same batch to be re-fetched.
 	advanced := false
 	matched := false
-	for i := len(responses) - 1; i >= 0; i-- {
+	for _, block := range slices.Backward(responses) {
 		if b.finished.Load() {
 			return nil
 		}
 
-		block := responses[i]
 		blockRoot, err := block.Block.HashSSZ()
 		if err != nil {
 			log.Debug("Could not compute block root", "err", err)
@@ -313,7 +313,6 @@ func (b *BackwardBeaconDownloader) processResponses(ctx context.Context, respons
 			log.Trace("[BackwardBeaconDownloader] root mismatch", "slot", block.Block.Slot, "got", common.Hash(blockRoot), "expected", b.expectedRoot)
 			continue
 		}
-		log.Debug("[BackwardBeaconDownloader] block matched", "slot", block.Block.Slot, "root", common.Hash(blockRoot))
 		matched = true
 
 		var envelope *cltypes.SignedExecutionPayloadEnvelope
@@ -666,7 +665,7 @@ func (b *BackwardBeaconDownloader) canSkipSlot(ctx context.Context, tx kv.Tx, el
 // slot-based queries return HEAD-chain blocks, but root-based queries work regardless.
 func fetchBlockFromBeaconAPIByRoot(ctx context.Context, baseURL string, root common.Hash, beaconCfg *clparams.BeaconChainConfig) (*cltypes.SignedBeaconBlock, error) {
 	client := &http.Client{Timeout: 10 * time.Second}
-	reqURL := fmt.Sprintf("%s/sil/v2/beacon/blocks/0x%x", baseURL, root)
+	reqURL := fmt.Sprintf("%s/sila/v2/beacon/blocks/0x%x", baseURL, root)
 	req, err := http.NewRequestWithContext(ctx, "GET", reqURL, nil)
 	if err != nil {
 		return nil, err
@@ -706,7 +705,7 @@ func (b *BackwardBeaconDownloader) fetchSingleEnvelope(ctx context.Context, bloc
 	}
 
 	client := &http.Client{Timeout: 10 * time.Second}
-	reqURL := fmt.Sprintf("%s/sil/v1/beacon/execution_payload_envelope/%d", b.httpFallbackURL, block.Block.Slot)
+	reqURL := fmt.Sprintf("%s/sila/v1/beacon/execution_payload_envelope/%d", b.httpFallbackURL, block.Block.Slot)
 	req, err := http.NewRequestWithContext(ctx, "GET", reqURL, nil)
 	if err != nil {
 		return nil, err

@@ -104,7 +104,7 @@ func TestCheckCompatible(t *testing.T) {
 	}
 }
 
-func TestSilaMainnetBlobSchedule(t *testing.T) {
+func TestMainnetBlobSchedule(t *testing.T) {
 	c := SilaMainnet.Config
 	// Original SIP-4844 values
 	time := *c.SilaCancunTime

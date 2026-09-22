@@ -51,11 +51,11 @@ import (
 	"github.com/sila-chain/sila-erigon/common/log/v3"
 	"github.com/sila-chain/sila-erigon/db/config3"
 	"github.com/sila-chain/sila-erigon/db/datadir"
-	"github.com/sila-chain/sila-erigon/db/downloader/downloadsrcfg"
+	"github.com/sila-chain/sila-erigon/db/downloader/downloadercfg"
 	"github.com/sila-chain/sila-erigon/db/snapcfg"
 	"github.com/sila-chain/sila-erigon/db/version"
 	"github.com/sila-chain/sila-erigon/diagnostics/metrics"
-	"github.com/sila-chain/sila-erigon/execution/builder/buildsrcfg"
+	"github.com/sila-chain/sila-erigon/execution/builder/buildercfg"
 	"github.com/sila-chain/sila-erigon/execution/chain/networkname"
 	chainspec "github.com/sila-chain/sila-erigon/execution/chain/spec"
 	"github.com/sila-chain/sila-erigon/execution/protocol/params"
@@ -74,7 +74,7 @@ import (
 	"github.com/sila-chain/sila-erigon/polygon/heimdall"
 	"github.com/sila-chain/sila-erigon/rpc/gasprice/gaspricecfg"
 	"github.com/sila-chain/sila-erigon/rpc/rpccfg"
-	"github.com/sila-chain/sila-erigon/txnprovider/shutter/shuttsrcfg"
+	"github.com/sila-chain/sila-erigon/txnprovider/shutter/shuttercfg"
 	"github.com/sila-chain/sila-erigon/txnprovider/txpool/txpoolcfg"
 
 	_ "github.com/sila-chain/sila-erigon/polygon/chain" // Register Polygon chains
@@ -135,11 +135,11 @@ var (
 		Name:  "whitelist",
 		Usage: "Comma separated block number-to-hash mappings to enforce (<number>=<hash>)",
 	}
-	OverrideSilaOsakaFlag = cli.Uint64Flag{
+	OverrideOsakaFlag = cli.Uint64Flag{
 		Name:  "override.osaka",
 		Usage: "Manually specify the SilaOsaka fork time, overriding the bundled setting",
 	}
-	OverrideSilaAmsterdamFlag = cli.Uint64Flag{
+	OverrideAmsterdamFlag = cli.Uint64Flag{
 		Name:  "override.amsterdam",
 		Usage: "Manually specify the SilaAmsterdam fork time, overriding the bundled setting",
 	}
@@ -151,22 +151,22 @@ var (
 		Name:  "trusted-setup-file",
 		Usage: "Absolute path to trusted_setup.json file",
 	}
-	// Silash settings
-	SilashCachesInMemoryFlag = cli.IntFlag{
+	// Ethash settings
+	EthashCachesInMemoryFlag = cli.IntFlag{
 		Name:  "silash.cachesinmem",
 		Usage: "Number of recent silash caches to keep in memory (16MB each)",
-		Value: silconfig.Defaults.Silash.CachesInMem,
+		Value: silconfig.Defaults.Ethash.CachesInMem,
 	}
-	SilashCachesLockMmapFlag = cli.BoolFlag{
+	EthashCachesLockMmapFlag = cli.BoolFlag{
 		Name:  "silash.cacheslockmmap",
 		Usage: "Lock memory maps of recent silash caches",
 	}
-	SilashDatasetDirFlag = flags.DirectoryFlag{
+	EthashDatasetDirFlag = flags.DirectoryFlag{
 		Name:  "silash.dagdir",
 		Usage: "Directory to store the silash mining DAGs",
-		Value: silconfig.Defaults.Silash.DatasetDir,
+		Value: silconfig.Defaults.Ethash.DatasetDir,
 	}
-	SilashDatasetsLockMmapFlag = cli.BoolFlag{
+	EthashDatasetsLockMmapFlag = cli.BoolFlag{
 		Name:  "silash.dagslockmmap",
 		Usage: "Lock memory maps for recent silash mining DAGs",
 	}
@@ -255,8 +255,8 @@ var (
 		Name:  "miner.gaslimit",
 		Usage: "Target gas limit for mined blocks",
 	}
-	MinerSilerbaseFlag = cli.StringFlag{
-		Name:  "miner.silerbase",
+	MinerEtherbaseFlag = cli.StringFlag{
+		Name:  "miner.etherbase",
 		Usage: "Public address for block mining rewards",
 		Value: "0",
 	}
@@ -279,7 +279,7 @@ var (
 	}
 	RPCGlobalTxFeeCapFlag = cli.Float64Flag{
 		Name:  "rpc.txfeecap",
-		Usage: "Sets a cap on transaction fee (in siler) that can be sent via the RPC APIs (0 = no cap)",
+		Usage: "Sets a cap on transaction fee (in sila) that can be sent via the RPC APIs (0 = no cap)",
 		Value: silconfig.Defaults.RPCTxFeeCap,
 	}
 	// Logging and debug settings
@@ -943,12 +943,12 @@ var (
 	}
 	SentinelBootnodes = cli.StringSliceFlag{
 		Name:  "sentinel.bootnodes",
-		Usage: "Comma separated enode URLs for P2P discovery bootstrap",
+		Usage: "Comma-separated Consensus bootstrap nodes provided as ENRs or direct TCP libp2p multiaddrs",
 		Value: []string{},
 	}
 	SentinelStaticPeers = cli.StringSliceFlag{
 		Name:  "sentinel.staticpeers",
-		Usage: "connect to comma-separated Consensus static peers",
+		Usage: "connect to comma-separated Consensus static peers provided as ENRs or direct TCP libp2p multiaddrs",
 		Value: []string{},
 	}
 
@@ -1024,8 +1024,8 @@ var (
 	}
 	CaplinColumnKeepSlotsFlag = cli.Uint64Flag{
 		Name:  "caplin.columns-keep-slots",
-		Usage: "number of slots to retain SilaPeerDAS data column sidecars (default: MIN_EPOCHS_FOR_DATA_COLUMN_SIDECARS_REQUESTS * SLOTS_PER_EPOCH = 131072, ~18 days); increase for DA oracle or rollup nodes that need longer column history",
-		Value: 131072,
+		Usage: "number of slots to retain SilaPeerDAS data column sidecars; 0 uses the chain's spec window (MIN_EPOCHS_FOR_DATA_COLUMN_SIDECARS_REQUESTS * SLOTS_PER_EPOCH), increase for DA oracle or rollup nodes that need longer column history",
+		Value: 0,
 	}
 	CaplinDisableCheckpointSyncFlag = cli.BoolFlag{
 		Name:  "caplin.checkpoint-sync.disable",
@@ -1209,7 +1209,7 @@ var (
 
 var MetricFlags = []cli.Flag{&MetricsEnabledFlag, &MetricsHTTPFlag, &MetricsPortFlag}
 
-var devnetSilerbase = common.HexToAddress("67b1d87101671b127f5f8714789c7192f7ad340e")
+var devnetEtherbase = common.HexToAddress("67b1d87101671b127f5f8714789c7192f7ad340e")
 
 // setNodeKey loads a node key from command line flags if provided,
 // otherwise it tries to load it from datadir,
@@ -1268,7 +1268,7 @@ func setBootstrapNodesV5(ctx *cli.Command, cfg *p2p.Config) {
 
 // resolveChainName returns the effective chain name from --chain and --networkid.
 // It is used for bootnodes, DNS discovery URLs, static peers, and the
-// chain-derived configuration in SetSilConfig (snapshot chain name,
+// chain-derived configuration in SetEthConfig (snapshot chain name,
 // chain-specific branches, etc.).
 //
 // It mirrors go-sila's behavior: when --networkid is explicitly set to a
@@ -1365,12 +1365,12 @@ func NewP2PConfig(
 ) (*p2p.Config, error) {
 	var enodeDBPath string
 	switch protocol {
-	case direct.SIL68:
-		enodeDBPath = filepath.Join(dirs.Nodes, "sil68")
-	case direct.SIL69:
-		enodeDBPath = filepath.Join(dirs.Nodes, "sil69")
-	case direct.SIL70:
-		enodeDBPath = filepath.Join(dirs.Nodes, "sil70")
+	case direct.ETH68:
+		enodeDBPath = filepath.Join(dirs.Nodes, "eth68")
+	case direct.ETH69:
+		enodeDBPath = filepath.Join(dirs.Nodes, "eth69")
+	case direct.ETH70:
+		enodeDBPath = filepath.Join(dirs.Nodes, "eth70")
 	default:
 		return nil, fmt.Errorf("unknown protocol: %v", protocol)
 	}
@@ -1456,20 +1456,20 @@ func setNAT(ctx *cli.Command, cfg *p2p.Config) {
 	}
 }
 
-// setSilerbase retrieves the silerbase from the directly specified
+// setEtherbase retrieves the etherbase from the directly specified
 // command line flags.
-func setSilerbase(ctx *cli.Command, cfg *silconfig.Config) {
-	var silerbase string
-	if ctx.IsSet(MinerSilerbaseFlag.Name) {
-		silerbase = ctx.String(MinerSilerbaseFlag.Name)
-		if silerbase != "" {
-			cfg.Builder.Silerbase = common.HexToAddress(silerbase)
+func setEtherbase(ctx *cli.Command, cfg *silconfig.Config) {
+	var etherbase string
+	if ctx.IsSet(MinerEtherbaseFlag.Name) {
+		etherbase = ctx.String(MinerEtherbaseFlag.Name)
+		if etherbase != "" {
+			cfg.Builder.Etherbase = common.HexToAddress(etherbase)
 		}
 	}
 
 	if chainName := ctx.String(ChainFlag.Name); chainName == networkname.Dev || chainName == networkname.BorDevnet {
-		if silerbase == "" {
-			cfg.Builder.Silerbase = devnetSilerbase
+		if etherbase == "" {
+			cfg.Builder.Etherbase = devnetEtherbase
 		}
 	}
 }
@@ -1665,7 +1665,7 @@ func setShutter(ctx *cli.Command, chainName string, nodeConfig *nodecfg.Config, 
 		return
 	}
 
-	config := shuttsrcfg.ConfigByChainName(chainName)
+	config := shuttercfg.ConfigByChainName(chainName)
 	config.PrivateKey = nodeConfig.P2P.PrivateKey
 	// check for cli overrides
 	if ctx.IsSet(ShutterP2pBootstrapNodesFlag.Name) {
@@ -1678,27 +1678,27 @@ func setShutter(ctx *cli.Command, chainName string, nodeConfig *nodecfg.Config, 
 	silConfig.Shutter = config
 }
 
-func setSilash(ctx *cli.Command, datadir string, cfg *silconfig.Config) {
-	if ctx.IsSet(SilashDatasetDirFlag.Name) {
-		cfg.Silash.DatasetDir = ctx.String(SilashDatasetDirFlag.Name)
+func setEthash(ctx *cli.Command, datadir string, cfg *silconfig.Config) {
+	if ctx.IsSet(EthashDatasetDirFlag.Name) {
+		cfg.Ethash.DatasetDir = ctx.String(EthashDatasetDirFlag.Name)
 	} else {
-		cfg.Silash.DatasetDir = filepath.Join(datadir, "silash-dags")
+		cfg.Ethash.DatasetDir = filepath.Join(datadir, "silash-dags")
 	}
-	if ctx.IsSet(SilashCachesInMemoryFlag.Name) {
-		cfg.Silash.CachesInMem = ctx.Int(SilashCachesInMemoryFlag.Name)
+	if ctx.IsSet(EthashCachesInMemoryFlag.Name) {
+		cfg.Ethash.CachesInMem = ctx.Int(EthashCachesInMemoryFlag.Name)
 	}
-	if ctx.IsSet(SilashCachesLockMmapFlag.Name) {
-		cfg.Silash.CachesLockMmap = ctx.Bool(SilashCachesLockMmapFlag.Name)
+	if ctx.IsSet(EthashCachesLockMmapFlag.Name) {
+		cfg.Ethash.CachesLockMmap = ctx.Bool(EthashCachesLockMmapFlag.Name)
 	}
 	if ctx.IsSet(FakePoWFlag.Name) {
-		cfg.Silash.PowMode = silashcfg.ModeFake
+		cfg.Ethash.PowMode = silashcfg.ModeFake
 	}
-	if ctx.IsSet(SilashDatasetsLockMmapFlag.Name) {
-		cfg.Silash.DatasetsLockMmap = ctx.Bool(SilashDatasetsLockMmapFlag.Name)
+	if ctx.IsSet(EthashDatasetsLockMmapFlag.Name) {
+		cfg.Ethash.DatasetsLockMmap = ctx.Bool(EthashDatasetsLockMmapFlag.Name)
 	}
 }
 
-func SetupMinerCobra(cmd *cobra.Command, cfg *buildsrcfg.BuilderConfig) {
+func SetupMinerCobra(cmd *cobra.Command, cfg *buildercfg.BuilderConfig) {
 	flags := cmd.Flags()
 	var err error
 	extraDataStr, err := flags.GetString(MinerExtraDataFlag.Name)
@@ -1714,18 +1714,18 @@ func SetupMinerCobra(cmd *cobra.Command, cfg *buildsrcfg.BuilderConfig) {
 		cfg.GasLimit = &gasLimit
 	}
 
-	// Extract the current silerbase, new flag overriding legacy one
-	var silerbase string
-	silerbase, err = flags.GetString(MinerSilerbaseFlag.Name)
+	// Extract the current etherbase, new flag overriding legacy one
+	var etherbase string
+	etherbase, err = flags.GetString(MinerEtherbaseFlag.Name)
 	if err != nil {
 		panic(err)
 	}
 
-	// Convert the silerbase into an address and configure it
-	if silerbase == "" {
-		Fatalf("No silerbase configured")
+	// Convert the etherbase into an address and configure it
+	if etherbase == "" {
+		Fatalf("No etherbase configured")
 	}
-	cfg.Silerbase = common.HexToAddress(silerbase)
+	cfg.Etherbase = common.HexToAddress(etherbase)
 }
 
 func setBorConfig(ctx *cli.Command, cfg *silconfig.Config, nodeConfig *nodecfg.Config, logger log.Logger) {
@@ -1747,7 +1747,7 @@ func setBorConfig(ctx *cli.Command, cfg *silconfig.Config, nodeConfig *nodecfg.C
 	cfg.PolygonPosSingleSlotFinalityBlockAt = ctx.Uint64(PolygonPosSingleSlotFinalityBlockAtFlag.Name)
 }
 
-func setBuilder(ctx *cli.Command, cfg *buildsrcfg.BuilderConfig) {
+func setBuilder(ctx *cli.Command, cfg *buildercfg.BuilderConfig) {
 	cfg.EnabledPOS = !ctx.IsSet(ProposingDisableFlag.Name)
 
 	if ctx.IsSet(MinerExtraDataFlag.Name) {
@@ -1781,17 +1781,17 @@ func setWhitelist(ctx *cli.Command, cfg *silconfig.Config) {
 	}
 	cfg.Whitelist = make(map[uint64]common.Hash)
 	for _, entry := range common.CliString2Array(whitelist) {
-		parts := strings.Split(entry, "=")
-		if len(parts) != 2 {
+		numberStr, hashStr, ok := strings.Cut(entry, "=")
+		if !ok || strings.Contains(hashStr, "=") {
 			Fatalf("Invalid whitelist entry: %s", entry)
 		}
-		number, err := strconv.ParseUint(parts[0], 0, 64)
+		number, err := strconv.ParseUint(numberStr, 0, 64)
 		if err != nil {
-			Fatalf("Invalid whitelist block number %s: %v", parts[0], err)
+			Fatalf("Invalid whitelist block number %s: %v", numberStr, err)
 		}
 		var hash common.Hash
-		if err = hash.UnmarshalText([]byte(parts[1])); err != nil {
-			Fatalf("Invalid whitelist hash %s: %v", parts[1], err)
+		if err = hash.UnmarshalText([]byte(hashStr)); err != nil {
+			Fatalf("Invalid whitelist hash %s: %v", hashStr, err)
 		}
 		cfg.Whitelist[number] = hash
 	}
@@ -1905,8 +1905,8 @@ func RpcGasCap(ctx *cli.Command) uint64 {
 	return uint64(ctx.Uint(RpcGasCapFlag.Name))
 }
 
-// SetSilConfig applies sil-related command line flags to the config.
-func SetSilConfig(nodeCtx context.Context, ctx *cli.Command, nodeConfig *nodecfg.Config, cfg *silconfig.Config, logger log.Logger) {
+// SetEthConfig applies sil-related command line flags to the config.
+func SetEthConfig(nodeCtx context.Context, ctx *cli.Command, nodeConfig *nodecfg.Config, cfg *silconfig.Config, logger log.Logger) {
 	if !ctx.Bool(MCPDisableFlag.Name) && ctx.String(MCPAddrFlag.Name) != "" {
 		cfg.MCPAddress = fmt.Sprintf("%s:%d", ctx.String(MCPAddrFlag.Name), ctx.Uint(MCPPortFlag.Name))
 	}
@@ -1944,7 +1944,14 @@ func SetSilConfig(nodeCtx context.Context, ctx *cli.Command, nodeConfig *nodecfg
 	cfg.CaplinConfig.SentinelAddr = ctx.String(SentinelAddrFlag.Name)
 	cfg.CaplinConfig.SentinelPort = ctx.Uint64(SentinelPortFlag.Name)
 	cfg.CaplinConfig.BootstrapNodes = ctx.StringSlice(SentinelBootnodes.Name)
-	cfg.CaplinConfig.StaticPeers = ctx.StringSlice(SentinelStaticPeers.Name)
+	if ctx.IsSet(SentinelStaticPeers.Name) {
+		cfg.CaplinConfig.StaticPeers = []string{}
+		for _, staticPeer := range ctx.StringSlice(SentinelStaticPeers.Name) {
+			if staticPeer != "" {
+				cfg.CaplinConfig.StaticPeers = append(cfg.CaplinConfig.StaticPeers, staticPeer)
+			}
+		}
+	}
 
 	chain := resolveChainName(ctx)
 	if ctx.IsSet(NetworkIdFlag.Name) {
@@ -1975,13 +1982,13 @@ func SetSilConfig(nodeCtx context.Context, ctx *cli.Command, nodeConfig *nodecfg
 	cfg.Snapshot.ChainName = chain
 	nodeConfig.Http.Snap = cfg.Snapshot
 
-	setSilerbase(ctx, cfg)
+	setEtherbase(ctx, cfg)
 	setGPO(ctx, &cfg.GPO)
 
 	setTxPool(ctx, nodeConfig.Dirs.TxPool, cfg)
 	setShutter(ctx, chain, nodeConfig, cfg)
 
-	setSilash(ctx, nodeConfig.Dirs.DataDir, cfg)
+	setEthash(ctx, nodeConfig.Dirs.DataDir, cfg)
 	setBuilder(ctx, &cfg.Builder)
 	setWhitelist(ctx, cfg)
 	setBorConfig(ctx, cfg, nodeConfig, logger)
@@ -1991,7 +1998,7 @@ func SetSilConfig(nodeCtx context.Context, ctx *cli.Command, nodeConfig *nodecfg
 	setCaplin(ctx, cfg)
 
 	cfg.AllowAA = ctx.Bool(AAFlag.Name)
-	cfg.Silstats = ctx.String(SilStatsURLFlag.Name)
+	cfg.Ethstats = ctx.String(SilStatsURLFlag.Name)
 
 	if ctx.Bool(ExperimentalParallelCommitmentFlag.Name) {
 		cfg.ExperimentalParallelCommitment = true
@@ -2077,16 +2084,16 @@ func SetSilConfig(nodeCtx context.Context, ctx *cli.Command, nodeConfig *nodecfg
 			SetDNSDiscoveryDefaults(cfg, chainspec.SilaMainnet)
 		}
 	case networkname.Dev:
-		setDevnetSilConfig(ctx, cfg, logger)
+		setDevnetEthConfig(ctx, cfg, logger)
 	}
 
-	if ctx.IsSet(OverrideSilaOsakaFlag.Name) {
-		v := ctx.Uint64(OverrideSilaOsakaFlag.Name)
-		cfg.OverrideSilaOsakaTime = &v
+	if ctx.IsSet(OverrideOsakaFlag.Name) {
+		v := ctx.Uint64(OverrideOsakaFlag.Name)
+		cfg.OverrideOsakaTime = &v
 	}
-	if ctx.IsSet(OverrideSilaAmsterdamFlag.Name) {
-		v := ctx.Uint64(OverrideSilaAmsterdamFlag.Name)
-		cfg.OverrideSilaAmsterdamTime = &v
+	if ctx.IsSet(OverrideAmsterdamFlag.Name) {
+		v := ctx.Uint64(OverrideAmsterdamFlag.Name)
+		cfg.OverrideAmsterdamTime = &v
 	}
 	cfg.KeepStoredChainConfig = ctx.Bool(KeepStoredChainConfigFlag.Name)
 
@@ -2101,7 +2108,7 @@ func SetSilConfig(nodeCtx context.Context, ctx *cli.Command, nodeConfig *nodecfg
 	// Do this after chain config as there are chain type registration
 	// dependencies for know config which need to be set-up
 	if cfg.Snapshot.DownloaderAddr == "" {
-		lvl, err := downloadsrcfg.Int2LogLevel(ctx.Int(TorrentVerbosityFlag.Name))
+		lvl, err := downloadercfg.Int2LogLevel(ctx.Int(TorrentVerbosityFlag.Name))
 		if err != nil {
 			panic(err)
 		}
@@ -2115,7 +2122,7 @@ func SetSilConfig(nodeCtx context.Context, ctx *cli.Command, nodeConfig *nodecfg
 				webseedsList = append(webseedsList, known...)
 			}
 		}
-		cfg.Downloader, err = downloadsrcfg.New(
+		cfg.Downloader, err = downloadercfg.New(
 			nodeCtx,
 			cfg.Dirs,
 			version,
@@ -2125,7 +2132,7 @@ func SetSilConfig(nodeCtx context.Context, ctx *cli.Command, nodeConfig *nodecfg
 			webseedsList,
 			chain,
 			ctx.Bool(DbWriteMapFlag.Name),
-			downloadsrcfg.NewCfgOpts{
+			downloadercfg.NewCfgOpts{
 				DisableTrackers:          boolFlagOpt(ctx, &TorrentDisableTrackers),
 				Verify:                   ctx.Bool(DownloaderVerifyFlag.Name),
 				DownloadRateLimit:        MustGetStringFlagDownloaderRateLimit(ctx.String(TorrentDownloadRateFlag.Name)),
@@ -2169,9 +2176,9 @@ func CommitmentPlainValuesFromCtx(ctx *cli.Command) *bool {
 	return &v
 }
 
-// setDevnetSilConfig configures PoS dev mode (--chain dev): embedded Caplin with
+// setDevnetEthConfig configures PoS dev mode (--chain dev): embedded Caplin with
 // dev validators producing Fusaka blocks from genesis.
-func setDevnetSilConfig(ctx *cli.Command, cfg *silconfig.Config, logger log.Logger) {
+func setDevnetEthConfig(ctx *cli.Command, cfg *silconfig.Config, logger log.Logger) {
 	seed := ctx.String(DevValidatorSeedFlag.Name)
 	validatorCount := ctx.Int(DevValidatorCountFlag.Name)
 	if validatorCount == 0 {
@@ -2194,7 +2201,7 @@ func setDevnetSilConfig(ctx *cli.Command, cfg *silconfig.Config, logger log.Logg
 	// Ensure the derived signer address is pre-funded.
 	if _, ok := cfg.Genesis.Alloc[signerAddr]; !ok {
 		cfg.Genesis.Alloc[signerAddr] = types.GenesisAccount{
-			Balance: big.NewInt(0).Mul(big.NewInt(1000), big.NewInt(common.Siler)),
+			Balance: big.NewInt(0).Mul(big.NewInt(1000), big.NewInt(common.Sila)),
 		}
 	}
 
@@ -2203,7 +2210,7 @@ func setDevnetSilConfig(ctx *cli.Command, cfg *silconfig.Config, logger log.Logg
 	cfg.CaplinConfig.DevValidatorSeed = seed
 	cfg.CaplinConfig.DevValidatorCount = validatorCount
 	// Enable Beacon API for dev mode — the embedded dev validator
-	// calls /sil/v1/beacon/genesis, /sil/v1/validator/duties/*, etc.
+	// calls /sila/v1/beacon/genesis, /sila/v1/validator/duties/*, etc.
 	cfg.CaplinConfig.BeaconAPIRouter.Active = true
 	cfg.CaplinConfig.BeaconAPIRouter.Beacon = true
 	cfg.CaplinConfig.BeaconAPIRouter.Node = true
@@ -2228,7 +2235,7 @@ func setDevnetSilConfig(ctx *cli.Command, cfg *silconfig.Config, logger log.Logg
 	beaconCfg.SecondsPerSlot = slotTime
 	beaconCfg.InitializeForkSchedule()
 	genesisTime := uint64(time.Now().Unix())
-	// Compute the EL genesis block hash so the beacon state's Sil1Data
+	// Compute the EL genesis block hash so the beacon state's Eth1Data
 	// matches the actual chain genesis.
 	elGenesisBlock, _, err := genesiswrite.GenesisToBlock(nil, cfg.Genesis, cfg.Dirs, logger)
 	if err != nil {
@@ -2335,10 +2342,8 @@ func SplitTagsFlag(tagsFlag string) map[string]string {
 
 	for _, t := range tags {
 		if t != "" {
-			kv := strings.Split(t, "=")
-
-			if len(kv) == 2 {
-				tagsMap[kv[0]] = kv[1]
+			if k, v, ok := strings.Cut(t, "="); ok && !strings.Contains(v, "=") {
+				tagsMap[k] = v
 			}
 		}
 	}

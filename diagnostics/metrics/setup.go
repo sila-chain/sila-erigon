@@ -22,8 +22,8 @@ import (
 	"time"
 
 	"github.com/sila-chain/sila-erigon/common/log/v3"
-	"github.com/promsileus/client_golang/promsileus"
-	"github.com/promsileus/client_golang/promsileus/promhttp"
+	"github.com/prometheus/client_golang/prometheus"
+	"github.com/prometheus/client_golang/prometheus/promhttp"
 )
 
 var EnabledExpensive = false
@@ -31,23 +31,23 @@ var EnabledExpensive = false
 // Setup starts a dedicated metrics server at the given address.
 // This function enables metrics reporting separate from pprof.
 func Setup(address string, logger log.Logger) *http.ServeMux {
-	promsileus.DefaultRegisterer.MustRegister(defaultSet)
+	prometheus.DefaultRegisterer.MustRegister(defaultSet)
 
-	promsileusMux := http.NewServeMux()
-	promsileusMux.Handle("/debug/metrics/promsileus", promhttp.Handler())
+	prometheusMux := http.NewServeMux()
+	prometheusMux.Handle("/debug/metrics/prometheus", promhttp.Handler())
 
 	promServer := &http.Server{
 		Addr:              address,
-		Handler:           promsileusMux,
+		Handler:           prometheusMux,
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 
 	go func() {
 		if err := promServer.ListenAndServe(); err != nil {
-			logger.Error("Failure in running Promsileus server", "err", err)
+			logger.Error("Failure in running Prometheus server", "err", err)
 		}
 	}()
 
-	logger.Info("Enabling metrics export to promsileus", "path", fmt.Sprintf("http://%s/debug/metrics/promsileus", address))
-	return promsileusMux
+	logger.Info("Enabling metrics export to prometheus", "path", fmt.Sprintf("http://%s/debug/metrics/prometheus", address))
+	return prometheusMux
 }

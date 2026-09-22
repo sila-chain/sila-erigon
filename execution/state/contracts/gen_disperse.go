@@ -29,7 +29,7 @@ var (
 )
 
 // DisperseABI is the input ABI used to generate the binding from.
-const DisperseABI = "[{\"inputs\":[{\"internalType\":\"address[]\",\"name\":\"recipients\",\"type\":\"address[]\"},{\"internalType\":\"uint256[]\",\"name\":\"values\",\"type\":\"uint256[]\"}],\"name\":\"disperseSiler\",\"outputs\":[],\"stateMutability\":\"payable\",\"type\":\"function\"}]"
+const DisperseABI = "[{\"inputs\":[{\"internalType\":\"address[]\",\"name\":\"recipients\",\"type\":\"address[]\"},{\"internalType\":\"uint256[]\",\"name\":\"values\",\"type\":\"uint256[]\"}],\"name\":\"disperseEther\",\"outputs\":[],\"stateMutability\":\"payable\",\"type\":\"function\"}]"
 
 // DisperseBin is the compiled bytecode used for deploying new contracts.
 var DisperseBin = "0x6080604052348015600e575f5ffd5b506102238061001c5f395ff3fe60806040526004361061001d575f3560e01c8063e63d38ed14610021575b5f5ffd5b61003461002f366004610140565b610036565b005b5f5b838110156100bd57848482818110610052576100526101ac565b905060200201602081019061006791906101c0565b6001600160a01b03166108fc848484818110610085576100856101ac565b9050602002013590811502906040515f60405180830381858888f193505050501580156100b4573d5f5f3e3d5ffd5b50600101610038565b504780156100f157604051339082156108fc029083905f818181858888f193505050501580156100ef573d5f5f3e3d5ffd5b505b5050505050565b5f5f83601f840112610108575f5ffd5b50813567ffffffffffffffff81111561011f575f5ffd5b6020830191508360208260051b8501011115610139575f5ffd5b9250929050565b5f5f5f5f60408587031215610153575f5ffd5b843567ffffffffffffffff811115610169575f5ffd5b610175878288016100f8565b909550935050602085013567ffffffffffffffff811115610194575f5ffd5b6101a0878288016100f8565b95989497509550505050565b634e487b7160e01b5f52603260045260245ffd5b5f602082840312156101d0575f5ffd5b81356001600160a01b03811681146101e6575f5ffd5b939250505056fea2646970667358221220bc225555db7d1bbba50718967aff6a3d87aca4b4ccf147d5a6dccc3a49cee4fa64736f6c634300081e0033"
@@ -190,37 +190,37 @@ func (_Disperse *DisperseTransactorRaw) Transact(opts *bind.TransactOpts, method
 	return _Disperse.Contract.contract.Transact(opts, method, params...)
 }
 
-// DisperseSiler is a paid mutator transaction binding the contract method 0xe63d38ed.
+// DisperseEther is a paid mutator transaction binding the contract method 0xe63d38ed.
 //
-// Solidity: function disperseSiler(address[] recipients, uint256[] values) payable returns()
-func (_Disperse *DisperseTransactor) DisperseSiler(opts *bind.TransactOpts, recipients []common.Address, values []*big.Int) (types.Transaction, error) {
-	return _Disperse.contract.Transact(opts, "disperseSiler", recipients, values)
+// Solidity: function disperseEther(address[] recipients, uint256[] values) payable returns()
+func (_Disperse *DisperseTransactor) DisperseEther(opts *bind.TransactOpts, recipients []common.Address, values []*big.Int) (types.Transaction, error) {
+	return _Disperse.contract.Transact(opts, "disperseEther", recipients, values)
 }
 
-// DisperseSiler is a paid mutator transaction binding the contract method 0xe63d38ed.
+// DisperseEther is a paid mutator transaction binding the contract method 0xe63d38ed.
 //
-// Solidity: function disperseSiler(address[] recipients, uint256[] values) payable returns()
-func (_Disperse *DisperseSession) DisperseSiler(recipients []common.Address, values []*big.Int) (types.Transaction, error) {
-	return _Disperse.Contract.DisperseSiler(&_Disperse.TransactOpts, recipients, values)
+// Solidity: function disperseEther(address[] recipients, uint256[] values) payable returns()
+func (_Disperse *DisperseSession) DisperseEther(recipients []common.Address, values []*big.Int) (types.Transaction, error) {
+	return _Disperse.Contract.DisperseEther(&_Disperse.TransactOpts, recipients, values)
 }
 
-// DisperseSiler is a paid mutator transaction binding the contract method 0xe63d38ed.
+// DisperseEther is a paid mutator transaction binding the contract method 0xe63d38ed.
 //
-// Solidity: function disperseSiler(address[] recipients, uint256[] values) payable returns()
-func (_Disperse *DisperseTransactorSession) DisperseSiler(recipients []common.Address, values []*big.Int) (types.Transaction, error) {
-	return _Disperse.Contract.DisperseSiler(&_Disperse.TransactOpts, recipients, values)
+// Solidity: function disperseEther(address[] recipients, uint256[] values) payable returns()
+func (_Disperse *DisperseTransactorSession) DisperseEther(recipients []common.Address, values []*big.Int) (types.Transaction, error) {
+	return _Disperse.Contract.DisperseEther(&_Disperse.TransactOpts, recipients, values)
 }
 
-// DisperseDisperseSilerParams is an auto generated read-only Go binding of transcaction calldata params
-type DisperseDisperseSilerParams struct {
+// DisperseDisperseEtherParams is an auto generated read-only Go binding of transcaction calldata params
+type DisperseDisperseEtherParams struct {
 	Param_recipients []common.Address
 	Param_values     []*big.Int
 }
 
-// Parse DisperseSiler method from calldata of a transaction
+// Parse DisperseEther method from calldata of a transaction
 //
-// Solidity: function disperseSiler(address[] recipients, uint256[] values) payable returns()
-func ParseDisperseDisperseSilerParams(calldata []byte) (*DisperseDisperseSilerParams, error) {
+// Solidity: function disperseEther(address[] recipients, uint256[] values) payable returns()
+func ParseDisperseDisperseEtherParams(calldata []byte) (*DisperseDisperseEtherParams, error) {
 	if len(calldata) <= 4 {
 		return nil, fmt.Errorf("invalid calldata input")
 	}
@@ -230,12 +230,12 @@ func ParseDisperseDisperseSilerParams(calldata []byte) (*DisperseDisperseSilerPa
 		return nil, fmt.Errorf("failed to get abi of registry metadata: %w", err)
 	}
 
-	out, err := _abi.Methods["disperseSiler"].Inputs.Unpack(calldata[4:])
+	out, err := _abi.Methods["disperseEther"].Inputs.Unpack(calldata[4:])
 	if err != nil {
-		return nil, fmt.Errorf("failed to unpack disperseSiler params data: %w", err)
+		return nil, fmt.Errorf("failed to unpack disperseEther params data: %w", err)
 	}
 
-	var paramsResult = new(DisperseDisperseSilerParams)
+	var paramsResult = new(DisperseDisperseEtherParams)
 	value := reflect.ValueOf(paramsResult).Elem()
 
 	if value.NumField() != len(out) {
@@ -245,7 +245,7 @@ func ParseDisperseDisperseSilerParams(calldata []byte) (*DisperseDisperseSilerPa
 	out0 := *abi.ConvertType(out[0], new([]common.Address)).(*[]common.Address)
 	out1 := *abi.ConvertType(out[1], new([]*big.Int)).(*[]*big.Int)
 
-	return &DisperseDisperseSilerParams{
+	return &DisperseDisperseEtherParams{
 		Param_recipients: out0, Param_values: out1,
 	}, nil
 }

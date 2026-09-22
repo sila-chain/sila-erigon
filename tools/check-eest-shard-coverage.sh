@@ -8,7 +8,7 @@
 #   1. partition (stable): the fork-split families each run every fork exactly
 #      once — spec race shards (eest-spec-shards.yml `run` regexes) over
 #      blockchain_test, and hive consume-enginex (test-hive-eest.yml sim-limit)
-#      over blockchain_test_engine_x. A gap silently never runs a fork; an overlap
+#      over blockchain_test_silaEngine_x. A gap silently never runs a fork; an overlap
 #      runs it twice.
 #   2. SIP-filter liveness + completeness (devnet): the hive glamsterdam-devnet
 #      sim-limit hand-picks the target fork's SIPs. Liveness — every token still
@@ -161,7 +161,7 @@ check_partition "spec race shards (blocktest --run)"  "$stable_index" blockchain
 echo
 check_race_mode_parity || rc=1
 echo
-check_partition "hive consume-enginex (sim-limit)"    "$stable_index" blockchain_test_engine_x "eels/consume-enginex/" "$(hive_consume_enginex_regexes)" || rc=1
+check_partition "hive consume-enginex (sim-limit)"    "$stable_index" blockchain_test_silaEngine_x "eels/consume-enginex/" "$(hive_consume_enginex_regexes)" || rc=1
 echo
 if [[ -f "$devnet_index" ]]; then
 	check_hive_sip_filter "$devnet_index" || rc=1

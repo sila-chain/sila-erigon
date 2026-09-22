@@ -1,10 +1,11 @@
 package stages
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
-	"sort"
+	"slices"
 	"sync/atomic"
 	"time"
 
@@ -19,6 +20,7 @@ import (
 	"github.com/sila-chain/sila-erigon/cl/phase1/execution_client"
 	"github.com/sila-chain/sila-erigon/cl/phase1/forkchoice"
 	network2 "github.com/sila-chain/sila-erigon/cl/phase1/network"
+	"github.com/sila-chain/sila-erigon/cl/utils"
 	"github.com/sila-chain/sila-erigon/cl/utils/bls"
 	"github.com/sila-chain/sila-erigon/common"
 	"github.com/sila-chain/sila-erigon/common/hexutil"
@@ -50,7 +52,7 @@ func shouldProcessBlobs(blocks []*cltypes.SignedBeaconBlock, cfg *Cfg) bool {
 		}
 	}
 	// Check if the requested blocks are too old to request blobs
-	// https://github.com/sila-chain/consensus-specs/blob/dev/specs/deneb/p2p-interface.md#the-reqresp-domain
+	// https://github.com/ethereum/consensus-specs/blob/dev/specs/deneb/p2p-interface.md#the-reqresp-domain
 
 	// this is bad
 	// highestEpoch := highestSlot / cfg.beaconCfg.SlotsPerEpoch
@@ -67,10 +69,10 @@ func shouldProcessBlobs(blocks []*cltypes.SignedBeaconBlock, cfg *Cfg) bool {
 	return blobsExist
 }
 
-// downloadAndProcessSip4844DA handles downloading and processing of SIP-4844 data availability blobs.
+// downloadAndProcessEip4844DA handles downloading and processing of SIP-4844 data availability blobs.
 // It takes highest slot processed, and a list of signed beacon blocks as input.
 // It returns the highest blob slot processed and an error if any.
-func downloadAndProcessSip4844DA(ctx context.Context, logger log.Logger, cfg *Cfg, highestSlotProcessed uint64, blocks []*cltypes.SignedBeaconBlock) (highestBlobSlotProcessed uint64, err error) {
+func downloadAndProcessEip4844DA(ctx context.Context, logger log.Logger, cfg *Cfg, highestSlotProcessed uint64, blocks []*cltypes.SignedBeaconBlock) (highestBlobSlotProcessed uint64, err error) {
 	var (
 		ids   *solid.ListSSZ[*cltypes.BlobIdentifier]
 		blobs *network2.PeerAndSidecars
@@ -125,8 +127,8 @@ func downloadAndProcessSip4844DA(ctx context.Context, logger log.Logger, cfg *Cf
 // It returns the new highest block processed and an error if any.
 func processDownloadedBlockBatches(ctx context.Context, logger log.Logger, cfg *Cfg, highestBlockProcessed uint64, shouldInsert bool, blocks []*cltypes.SignedBeaconBlock, envelopes map[common.Hash]*cltypes.SignedExecutionPayloadEnvelope) (newHighestBlockProcessed uint64, err error) {
 	// Pre-process the block batch to ensure that the blocks are sorted by slot in ascending order
-	sort.Slice(blocks, func(i, j int) bool {
-		return blocks[i].Block.Slot < blocks[j].Block.Slot
+	slices.SortFunc(blocks, func(a, b *cltypes.SignedBeaconBlock) int {
+		return cmp.Compare(a.Block.Slot, b.Block.Slot)
 	})
 
 	var blockRoot common.Hash
@@ -153,7 +155,7 @@ func processDownloadedBlockBatches(ctx context.Context, logger log.Logger, cfg *
 
 		// Process the block
 		if err = processBlock(ctx, cfg, cfg.indiciesDB, block, false, true, false); err != nil {
-			if errors.Is(err, forkchoice.ErrSIP4844DataNotAvailable) || errors.Is(err, forkchoice.ErrSIP7594ColumnDataNotAvailable) {
+			if errors.Is(err, forkchoice.ErrEIP4844DataNotAvailable) || errors.Is(err, forkchoice.ErrEIP7594ColumnDataNotAvailable) {
 				logger.Trace("[Caplin] forward sync data not available", "blockSlot", block.Block.Slot, "err", err)
 				if newHighestBlockProcessed == 0 {
 					return 0, nil
@@ -207,7 +209,7 @@ func processDownloadedBlockBatches(ctx context.Context, logger log.Logger, cfg *
 		// the payload is delivered separately via a SignedExecutionPayloadEnvelope.
 		if block.Version() >= clparams.GloasVersion {
 			if env, ok := envelopes[blockRoot]; ok {
-				// FULL block: update forkchoice with the envelope (updates sil2Roots, persists to disk).
+				// FULL block: update forkchoice with the envelope (updates eth2Roots, persists to disk).
 				if fceErr := cfg.forkChoice.OnExecutionPayload(ctx, env, false, false); fceErr != nil {
 					logger.Warn("[Caplin] forward sync: failed to process GLOAS envelope", "slot", block.Block.Slot, "err", fceErr)
 				} else if shouldInsert {
@@ -261,6 +263,20 @@ func processDownloadedBlockBatches(ctx context.Context, logger log.Logger, cfg *
 			err = fmt.Errorf("failed to add block to collector: %w", err)
 			return
 		}
+	}
+	return
+}
+
+// forwardSyncProgress returns the slots still to sync and the observed sync rate
+// in slots/sec. currentSlot can overshoot chainTipSlot and dip below prevProgress
+// on reorgs, so both differences are clamped to keep the unsigned math from
+// underflowing.
+func forwardSyncProgress(chainTipSlot, currentSlot, prevProgress uint64, secsPerLog int) (slotsRemaining uint64, ratePerSec float64) {
+	if chainTipSlot > currentSlot {
+		slotsRemaining = chainTipSlot - currentSlot
+	}
+	if currentSlot > prevProgress && secsPerLog > 0 {
+		ratePerSec = float64(currentSlot-prevProgress) / float64(secsPerLog)
 	}
 	return
 }
@@ -369,19 +385,18 @@ func forwardSync(ctx context.Context, logger log.Logger, cfg *Cfg, args Args) er
 			// Return if the context is done
 			return ctx.Err()
 		case <-logTicker.C:
-			// Log progress at regular intervals
-			progressMade := chainTipSlot - currentSlot.Load()
-			distFromChainTip := time.Duration(progressMade*cfg.beaconCfg.SecondsPerSlot) * time.Second
-			timeProgress := currentSlot.Load() - prevProgress
-			estimatedTimeRemaining := 999 * time.Hour
-			if timeProgress > 0 {
-				estimatedTimeRemaining = time.Duration(float64(progressMade)/(float64(currentSlot.Load()-prevProgress)/float64(secsPerLog))) * time.Second
-			}
-			if distFromChainTip < 0 || estimatedTimeRemaining < 0 {
-				continue
-			}
-			prevProgress = currentSlot.Load()
-			logger.Info("[Caplin] Forward Sync", "progress", currentSlot.Load(), "distance-from-chain-tip", distFromChainTip, "estimated-time-remaining", estimatedTimeRemaining)
+			// Log progress at regular intervals. Read the tip live rather than reusing
+			// the loop's captured chainTipSlot: near the head the loop can run for
+			// minutes, so a frozen tip would pin the reported distance to a stale gap.
+			cur := currentSlot.Load()
+			slotsRemaining, ratePerSec := forwardSyncProgress(cfg.silClock.GetCurrentSlot(), cur, prevProgress, secsPerLog)
+			prevProgress = cur
+			// distance-from-chain-tip is the ETA at the chain's own production rate
+			// (one slot per SecondsPerSlot), which also saturates instead of overflowing.
+			chainRatePerSec := 1.0 / float64(cfg.beaconCfg.SecondsPerSlot)
+			logger.Info("[Caplin] Forward Sync", "progress", cur,
+				"distance-from-chain-tip", utils.ETA(slotsRemaining, chainRatePerSec),
+				"estimated-time-remaining", utils.ETA(slotsRemaining, ratePerSec))
 		default:
 		}
 	}

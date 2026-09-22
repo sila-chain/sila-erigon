@@ -317,8 +317,8 @@ func TestReceiptUnmarshalBinary(t *testing.T) {
 
 // TestReceiptEncodeRLP69_AllTypesAreList verifies that EncodeRLP69 produces a flat RLP
 // list [tx-type, post-state-or-status, cumulative-gas, logs] for every transaction type,
-// conforming to the SIL69 spec. In particular, typed receipts must NOT use the old
-// type_byte || rlp(data) byte-string envelope from SIL68.
+// conforming to the ETH69 spec. In particular, typed receipts must NOT use the old
+// type_byte || rlp(data) byte-string envelope from ETH68.
 func TestReceiptEncodeRLP69_AllTypesAreList(t *testing.T) {
 	t.Parallel()
 
@@ -377,7 +377,7 @@ func TestReceiptEncodeRLP69_AllTypesAreList(t *testing.T) {
 	}
 }
 
-// TestReceiptEncodeRLP69_NoBloom confirms that the SIL69 encoding omits the bloom filter.
+// TestReceiptEncodeRLP69_NoBloom confirms that the ETH69 encoding omits the bloom filter.
 func TestReceiptEncodeRLP69_NoBloom(t *testing.T) {
 	t.Parallel()
 
@@ -457,9 +457,9 @@ func TestReceiptsEncodeRLP69_MixedTypes(t *testing.T) {
 	assert.Equal(t, uint64(84000), decodedList[3].CumulativeGasUsed)
 }
 
-// TestReceiptEncodeRLP69_DiffersFromSIL68 ensures that the SIL69 encoding
-// is structurally different from the SIL68 encoding for typed receipts.
-func TestReceiptEncodeRLP69_DiffersFromSIL68(t *testing.T) {
+// TestReceiptEncodeRLP69_DiffersFromETH68 ensures that the ETH69 encoding
+// is structurally different from the ETH68 encoding for typed receipts.
+func TestReceiptEncodeRLP69_DiffersFromETH68(t *testing.T) {
 	t.Parallel()
 
 	receipt := &Receipt{
@@ -470,27 +470,27 @@ func TestReceiptEncodeRLP69_DiffersFromSIL68(t *testing.T) {
 		Logs:              []*Log{},
 	}
 
-	// SIL68 encoding
+	// ETH68 encoding
 	var buf68 bytes.Buffer
 	err := receipt.EncodeRLP(&buf68)
 	require.NoError(t, err)
 
-	// SIL69 encoding
+	// ETH69 encoding
 	var buf69 bytes.Buffer
 	err = receipt.EncodeRLP69(&buf69)
 	require.NoError(t, err)
 
-	// They must differ: SIL68 wraps typed receipts as byte strings; SIL69 uses flat lists.
+	// They must differ: ETH68 wraps typed receipts as byte strings; ETH69 uses flat lists.
 	assert.False(t, bytes.Equal(buf68.Bytes(), buf69.Bytes()),
-		"SIL68 and SIL69 typed receipt encodings should differ")
+		"ETH68 and ETH69 typed receipt encodings should differ")
 
-	// SIL69 result must be a list (first byte >= 0xc0).
+	// ETH69 result must be a list (first byte >= 0xc0).
 	assert.True(t, buf69.Bytes()[0] >= 0xc0,
-		"SIL69 encoding should be an RLP list, got first byte 0x%02x", buf69.Bytes()[0])
+		"ETH69 encoding should be an RLP list, got first byte 0x%02x", buf69.Bytes()[0])
 
-	// SIL68 result for typed receipt is a byte string (first byte < 0xc0).
+	// ETH68 result for typed receipt is a byte string (first byte < 0xc0).
 	assert.True(t, buf68.Bytes()[0] < 0xc0,
-		"SIL68 typed receipt encoding should be an RLP byte string, got first byte 0x%02x", buf68.Bytes()[0])
+		"ETH68 typed receipt encoding should be an RLP byte string, got first byte 0x%02x", buf68.Bytes()[0])
 }
 
 func TestReceiptEncode(t *testing.T) {
@@ -531,7 +531,7 @@ func TestReceiptEncode(t *testing.T) {
 	})
 	t.Run("Enc.List", func(t *testing.T) {
 		r1 := &ReceiptForStorage{FirstLogIndexWithinBlock: 1}
-		for i := 0; i < 13; i++ {
+		for range 13 {
 			r1.Logs = append(r1.Logs, &Log{Topics: make([]common.Hash, 300)})
 		}
 

@@ -20,6 +20,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/ecdsa"
+	"encoding/binary"
 	"fmt"
 	"io"
 	"math/big"
@@ -57,6 +58,7 @@ import (
 	"github.com/sila-chain/sila-erigon/node/gointerfaces/txpoolproto"
 	"github.com/sila-chain/sila-erigon/rpc"
 	"github.com/sila-chain/sila-erigon/rpc/silapi"
+	"github.com/sila-chain/sila-erigon/rpc/rpccfg"
 	"github.com/sila-chain/sila-erigon/rpc/rpchelper"
 )
 
@@ -65,7 +67,7 @@ func TestEstimateGas(t *testing.T) {
 		t.Skip("slow test")
 	}
 	m, _, _ := rpcdaemontest.CreateTestExecModule(t)
-	api := newTestSilAPIWithFilters(t, m)
+	api := newTestEthAPIWithFilters(t, m)
 	var from = common.HexToAddress("0x71562b71999873db5b286df957af199ec94617f7")
 	var to = common.HexToAddress("0x0d3ab14bbad3d99f4203bd7a11acb94882050e7e")
 	_, err := api.EstimateGas(context.Background(), &silapi.CallArgs{
@@ -83,7 +85,7 @@ func TestEstimateGasBlockOverridesGasLimit(t *testing.T) {
 		t.Skip("slow test")
 	}
 	m, bankAddr, contractAddr, _ := chainWithDeployedContract(t)
-	api := newTestSilAPIWithFilters(t, m)
+	api := newTestEthAPIWithFilters(t, m)
 
 	callData := hexutil.Bytes(contractInvocationData(1))
 
@@ -111,7 +113,7 @@ func TestEstimateGasBlockOverridesBlobBaseFee(t *testing.T) {
 		t.Skip("slow test")
 	}
 	m, bankAddr, contractAddr, _ := chainWithDeployedContractAndConfig(t, chain.AllProtocolChanges)
-	api := newTestSilAPIWithFilters(t, m)
+	api := newTestEthAPIWithFilters(t, m)
 
 	callData := hexutil.Bytes(contractInvocationData(1))
 	blobFeeCap := (*hexutil.Big)(big.NewInt(10))
@@ -137,7 +139,7 @@ func TestEstimateGasBlockOverridesBlobBaseFeeSkipsZeroBlobFeeCap(t *testing.T) {
 	}
 
 	m, bankAddr, contractAddr, _ := chainWithDeployedContractAndConfig(t, chain.AllProtocolChanges)
-	api := newTestSilAPIWithFilters(t, m)
+	api := newTestEthAPIWithFilters(t, m)
 
 	callData := hexutil.Bytes(contractInvocationData(1))
 	_, err := api.EstimateGas(context.Background(), &silapi.CallArgs{
@@ -151,18 +153,18 @@ func TestEstimateGasBlockOverridesBlobBaseFeeSkipsZeroBlobFeeCap(t *testing.T) {
 	require.NoError(t, err)
 }
 
-// TestEstimateGasSIP2780SubTxGasTransfers verifies that sil_estimateGas returns
+// TestEstimateGasEIP2780SubTxGasTransfers verifies that sil_estimateGas returns
 // the true SIP-2780 cost for transfers that are cheaper than the legacy 21000,
 // rather than clamping up to it: a self-transfer costs only TX_BASE (12000), and
 // a zero-value no-data call to a distinct existing account costs TX_BASE +
 // COLD_ACCOUNT_ACCESS (15000).
-func TestEstimateGasSIP2780SubTxGasTransfers(t *testing.T) {
+func TestEstimateGasEIP2780SubTxGasTransfers(t *testing.T) {
 	if testing.Short() {
 		t.Skip("slow test")
 	}
 
 	m, bankAddr, _, receiverAddr := chainWithDeployedContractAndConfig(t, chain.AllProtocolChanges)
-	api := newTestSilAPIWithFilters(t, m)
+	api := newTestEthAPIWithFilters(t, m)
 
 	// Self-transfer: TX_BASE only (12000), not clamped up to the legacy 21000.
 	selfGas, err := api.EstimateGas(context.Background(), &silapi.CallArgs{
@@ -182,13 +184,13 @@ func TestEstimateGasSIP2780SubTxGasTransfers(t *testing.T) {
 	require.Equal(t, hexutil.Uint64(15_000), distinctGas)
 }
 
-func TestSilCallBlockOverridesBaseFeeAffectsGasPrice(t *testing.T) {
+func TestEthCallBlockOverridesBaseFeeAffectsGasPrice(t *testing.T) {
 	if testing.Short() {
 		t.Skip("slow test")
 	}
 
 	m, bankAddr, contractAddr, _ := chainWithDeployedContractAndConfig(t, chain.AllProtocolChanges)
-	api := newTestSilAPIWithFilters(t, m)
+	api := newTestEthAPIWithFilters(t, m)
 
 	callData := hexutil.Bytes{0x3a, 0x60, 0x00, 0x52, 0x60, 0x20, 0x60, 0x00, 0xf3}
 	result, err := api.Call(context.Background(), silapi.CallArgs{
@@ -208,14 +210,14 @@ func TestSilCallBlockOverridesBaseFeeAffectsGasPrice(t *testing.T) {
 	require.Equal(t, "0x000000000000000000000000000000000000000000000000000000000000000c", result.String())
 }
 
-func newTestSilAPIWithFilters(t *testing.T, m *execmoduletester.ExecModuleTester) *APIImpl {
+func newTestEthAPIWithFilters(t *testing.T, m *execmoduletester.ExecModuleTester) *APIImpl {
 	t.Helper()
 
 	stateCache := kvcache.New(kvcache.DefaultCoherentConfig)
 	ctx, conn := rpcdaemontest.CreateTestGrpcConn(t, execmoduletester.New(t))
 	mining := txpoolproto.NewMiningClient(conn)
 	filters := rpchelper.New(ctx, rpchelper.DefaultFiltersConfig, nil, nil, mining, func() {}, m.Log, nil)
-	return newSilApiForTest(newBaseApiWithFiltersForTest(filters, stateCache, m), m.DB, nil, nil)
+	return newEthApiForTest(newBaseApiWithFiltersForTest(filters, stateCache, m), m.DB, nil, nil)
 }
 
 type stubTxPoolClient struct{ txpoolproto.TxpoolClient }
@@ -226,7 +228,7 @@ func (stubTxPoolClient) Nonce(context.Context, *txpoolproto.NonceRequest, ...grp
 
 func TestCreateAccessListContractCreationWithoutFromDoesNotPanic(t *testing.T) {
 	m, _, _ := rpcdaemontest.CreateTestExecModule(t)
-	api := newSilApiForTest(newBaseApiForTest(m), m.DB, stubTxPoolClient{}, nil)
+	api := newEthApiForTest(newBaseApiForTest(m), m.DB, stubTxPoolClient{}, nil)
 
 	var (
 		res *accessListResult
@@ -239,10 +241,10 @@ func TestCreateAccessListContractCreationWithoutFromDoesNotPanic(t *testing.T) {
 	require.NotNil(t, res)
 }
 
-func TestSilCallNonCanonical(t *testing.T) {
+func TestEthCallNonCanonical(t *testing.T) {
 	m, _, _ := rpcdaemontest.CreateTestExecModule(t)
 	stateCache := kvcache.New(kvcache.DefaultCoherentConfig)
-	api := newSilApiForTest(newBaseApiWithFiltersForTest(nil, stateCache, m), m.DB, nil, nil)
+	api := newEthApiForTest(newBaseApiWithFiltersForTest(nil, stateCache, m), m.DB, nil, nil)
 	var from = common.HexToAddress("0x71562b71999873db5b286df957af199ec94617f7")
 	var to = common.HexToAddress("0x0d3ab14bbad3d99f4203bd7a11acb94882050e7e")
 	blockNumberOrHash := rpc.BlockNumberOrHashWithHash(common.HexToHash("0x3fcb7c0d4569fddc89cbea54b42f163e0c789351d98810a513895ab44b47020b"), true)
@@ -255,13 +257,13 @@ func TestSilCallNonCanonical(t *testing.T) {
 	require.EqualError(t, err, "hash 3fcb7c0d4569fddc89cbea54b42f163e0c789351d98810a513895ab44b47020b is not currently canonical")
 }
 
-func TestSilCallToPrunedBlock(t *testing.T) {
+func TestEthCallToPrunedBlock(t *testing.T) {
 	pruneTo := uint64(3)
 	silCallBlockNumber := rpc.BlockNumber(2)
 
 	m, bankAddress, contractAddress, _ := chainWithDeployedContract(t)
 	doPrune(t, m.DB, pruneTo)
-	api := newSilApiForTest(newBaseApiForTest(m), m.DB, nil, nil)
+	api := newEthApiForTest(newBaseApiForTest(m), m.DB, nil, nil)
 
 	callData := hexutil.MustDecode("0x2e64cec1")
 	callDataBytes := hexutil.Bytes(callData)
@@ -281,7 +283,7 @@ func TestGetProof(t *testing.T) {
 	var maxGetProofRewindBlockCount = 1   // Note, this is unsafe for parallel tests, but, this test is the only consumer for now
 	statecfg.EnableHistoricalCommitment() // enable commitment history to test historical proofs
 	m, bankAddr, contractAddr, receiverAddress := chainWithDeployedContract(t)
-	cfg := &SilApiConfig{
+	cfg := &rpccfg.SilApiConfig{
 		GasCap:                      5000000,
 		FeeCap:                      silconfig.Defaults.RPCTxFeeCap,
 		ReturnDataLimit:             100_000,
@@ -291,7 +293,7 @@ func TestGetProof(t *testing.T) {
 		RpcTxSyncDefaultTimeout:     20 * time.Second,
 		RpcTxSyncMaxTimeout:         1 * time.Minute,
 	}
-	api := NewSilAPI(newBaseApiForTest(m), m.DB, nil, nil, nil, cfg, log.New())
+	api := NewEthAPI(newBaseApiForTest(m), m.DB, nil, nil, nil, cfg, log.New())
 
 	key := func(b byte) hexutil.Bytes {
 		result := common.Hash{}
@@ -308,6 +310,16 @@ func TestGetProof(t *testing.T) {
 		stateVal    uint64
 		expectedErr string
 	}{
+		{
+			name:     "genesisBlockEOA",
+			addr:     bankAddr,
+			blockNum: 0,
+		},
+		{
+			name:     "genesisBlockNoAccount",
+			addr:     common.HexToAddress("0xdeaddeaddeaddeaddeaddeaddeaddeaddeaddead0"),
+			blockNum: 0,
+		},
 		{
 			name:     "currentBlockNoState",
 			addr:     contractAddr,
@@ -427,6 +439,36 @@ func TestGetProof(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestGetProofGenesisPrunedCommitmentHistory(t *testing.T) {
+	statecfg.EnableHistoricalCommitment()
+	m, bankAddr, _, _ := chainWithDeployedContract(t)
+
+	ctx := context.Background()
+	tx, err := m.DB.BeginRw(ctx)
+	require.NoError(t, err)
+	defer tx.Rollback()
+	pruneTo, err := m.BlockReader.TxnumReader().Min(ctx, tx, 3)
+	require.NoError(t, err)
+	c, err := tx.RwCursorDupSort(kv.TblCommitmentHistoryKeys)
+	require.NoError(t, err)
+	defer c.Close()
+	for {
+		k, _, err := c.First()
+		require.NoError(t, err)
+		if k == nil || binary.BigEndian.Uint64(k) >= pruneTo {
+			break
+		}
+		require.NoError(t, c.DeleteCurrentDuplicates())
+	}
+	c.Close()
+	require.NoError(t, tx.Commit())
+
+	api := newEthApiForTest(newBaseApiForTest(m), m.DB, nil, nil)
+	proof, err := api.GetProof(ctx, bankAddr, nil, bnhPtr(rpc.BlockNumberOrHashWithNumber(0)))
+	require.ErrorIs(t, err, state.PrunedError)
+	require.Nil(t, proof)
 }
 
 func TestGetBlockByTimestampLatestTime(t *testing.T) {
@@ -654,7 +696,7 @@ func generatePseudoRandomECDSAKeyPairs(rand io.Reader, n int) ([]*ecdsa.PrivateK
 	privateKeys := make([]*ecdsa.PrivateKey, n)
 	publicKeys := make([]*ecdsa.PublicKey, n)
 	var err error
-	for i := 0; i < n; i++ {
+	for i := range n {
 		privateKeys[i], err = generatePseudoRandomECDSAKey(rand)
 		if err != nil {
 			return nil, nil, err
@@ -841,6 +883,7 @@ func chainWithDeployedContractAndConfig(t *testing.T, cfg *chain.Config) (*execm
 	stateReader, err := rpchelper.CreateHistoryStateReader(ctx, tx, 1, 0, rawdbv3.TxNums)
 	require.NoError(t, err)
 	st := state.New(stateReader)
+	defer st.Release(false)
 	exist, err := st.Exist(accounts.InternAddress(contractAddr))
 	require.NoError(t, err)
 	assert.False(t, exist, "Contract should not exist at block #1")
@@ -848,6 +891,7 @@ func chainWithDeployedContractAndConfig(t *testing.T, cfg *chain.Config) (*execm
 	stateReader, err = rpchelper.CreateHistoryStateReader(ctx, tx, 2, 0, rawdbv3.TxNums)
 	require.NoError(t, err)
 	st = state.New(stateReader)
+	defer st.Release(false)
 	exist, err = st.Exist(accounts.InternAddress(contractAddr))
 	require.NoError(t, err)
 	assert.True(t, exist, "Contract should exist at block #2")
@@ -858,6 +902,7 @@ func chainWithDeployedContractAndConfig(t *testing.T, cfg *chain.Config) (*execm
 	stateReader, err = rpchelper.CreateHistoryStateReader(ctx, tx, 6, 0, rawdbv3.TxNums)
 	require.NoError(t, err)
 	st = state.New(stateReader)
+	defer st.Release(false)
 	createdFillers := 0
 	for _, pk := range fillerPublicKeys {
 		exist, err := st.Exist(accounts.InternAddress(crypto.PubkeyToAddress(*pk)))

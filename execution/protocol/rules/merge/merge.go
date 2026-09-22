@@ -36,7 +36,7 @@ import (
 	"github.com/sila-chain/sila-erigon/execution/tracing"
 	"github.com/sila-chain/sila-erigon/execution/types"
 	"github.com/sila-chain/sila-erigon/execution/types/accounts"
-	"github.com/sila-chain/sila-erigon/execution/vm/savmtypes"
+	"github.com/sila-chain/sila-erigon/execution/vm/evmtypes"
 	"github.com/sila-chain/sila-erigon/rpc"
 )
 
@@ -60,35 +60,35 @@ var (
 )
 
 // Merge rules engine for the Execution Layer.
-// Merge is a rules engine that combines the sil1 consensus and proof-of-stake
-// algorithm. The transition rule is described in the sil1/2 merge spec:
+// Merge is a rules engine that combines the eth1 consensus and proof-of-stake
+// algorithm. The transition rule is described in the eth1/2 merge spec:
 // https://sips.sila.org/SIPS/sip-3675
 //
 // Note: After the Merge the work is mostly done on the Consensus Layer, so nothing much is to be added on this side.
 type Merge struct {
-	sil1Engine rules.Engine // Original rules engine used in sil1, e.g. silash
+	eth1Engine rules.Engine // Original rules engine used in eth1, e.g. silash
 
 	// Reusable buffer for collecting logs in Finalize - protected by logsBufMu
 	logsBufMu sync.Mutex
 	logsBuf   types.Logs
 }
 
-// New creates a new instance of the Merge Engine with the given embedded sil1 engine.
-func New(sil1Engine rules.Engine) *Merge {
-	if _, ok := sil1Engine.(*Merge); ok {
+// New creates a new instance of the Merge Engine with the given embedded eth1 engine.
+func New(eth1Engine rules.Engine) *Merge {
+	if _, ok := eth1Engine.(*Merge); ok {
 		panic("nested rules engine")
 	}
-	return &Merge{sil1Engine: sil1Engine}
+	return &Merge{eth1Engine: eth1Engine}
 }
 
-// InnerEngine returns the embedded sil1 rules engine.
+// InnerEngine returns the embedded eth1 rules engine.
 func (s *Merge) InnerEngine() rules.Engine {
-	return s.sil1Engine
+	return s.eth1Engine
 }
 
 // Type returns the type of the underlying rules engine.
 func (s *Merge) Type() chain.RulesName {
-	return s.sil1Engine.Type()
+	return s.eth1Engine.Type()
 }
 
 // Author implements rules.Engine, returning the header's coinbase as the
@@ -96,7 +96,7 @@ func (s *Merge) Type() chain.RulesName {
 // This is thread-safe (only access the header.Coinbase or the underlying engine's thread-safe method)
 func (s *Merge) Author(header *types.Header) (accounts.Address, error) {
 	if !misc.IsPoSHeader(header) {
-		return s.sil1Engine.Author(header)
+		return s.eth1Engine.Author(header)
 	}
 	return accounts.InternAddress(header.Coinbase), nil
 }
@@ -108,7 +108,7 @@ func (s *Merge) VerifyHeader(chain rules.ChainHeaderReader, header *types.Header
 	}
 	if !reached {
 		// Not verifying seals if the TTD is passed
-		return s.sil1Engine.VerifyHeader(chain, header, !chain.Config().TerminalTotalDifficultyPassed)
+		return s.eth1Engine.VerifyHeader(chain, header, !chain.Config().TerminalTotalDifficultyPassed)
 	}
 	// Short circuit if the parent is not known
 	parent := chain.GetHeader(header.ParentHash, header.Number.Uint64()-1)
@@ -123,7 +123,7 @@ func (s *Merge) VerifyHeader(chain rules.ChainHeaderReader, header *types.Header
 // uncles as this consensus mechanism doesn't permit uncles.
 func (s *Merge) VerifyUncles(chain rules.ChainReader, header *types.Header, uncles []*types.Header) error {
 	if !misc.IsPoSHeader(header) {
-		return s.sil1Engine.VerifyUncles(chain, header, uncles)
+		return s.eth1Engine.VerifyUncles(chain, header, uncles)
 	}
 	if len(uncles) > 0 {
 		return errors.New("uncles not allowed")
@@ -138,7 +138,7 @@ func (s *Merge) Prepare(chain rules.ChainHeaderReader, header *types.Header, sta
 		return err
 	}
 	if !reached {
-		return s.sil1Engine.Prepare(chain, header, state)
+		return s.eth1Engine.Prepare(chain, header, state)
 	}
 	header.Difficulty = *ProofOfStakeDifficulty
 	header.Nonce = ProofOfStakeNonce
@@ -147,9 +147,9 @@ func (s *Merge) Prepare(chain rules.ChainHeaderReader, header *types.Header, sta
 
 func (s *Merge) CalculateRewards(config *chain.Config, header *types.Header, uncles []*types.Header, syscall rules.SystemCall,
 ) ([]rules.Reward, error) {
-	_, isAura := s.sil1Engine.(*aura.AuRa)
+	_, isAura := s.eth1Engine.(*aura.AuRa)
 	if !misc.IsPoSHeader(header) || isAura {
-		return s.sil1Engine.CalculateRewards(config, header, uncles, syscall)
+		return s.eth1Engine.CalculateRewards(config, header, uncles, syscall)
 	}
 	return []rules.Reward{}, nil
 }
@@ -159,7 +159,7 @@ func (s *Merge) Finalize(config *chain.Config, header *types.Header, state *stat
 	chain rules.ChainReader, syscall rules.SystemCall, skipReceiptsEval bool, logger log.Logger,
 ) (types.FlatRequests, error) {
 	if !misc.IsPoSHeader(header) {
-		return s.sil1Engine.Finalize(config, header, state, uncles, receipts, withdrawals, chain, syscall, skipReceiptsEval, logger)
+		return s.eth1Engine.Finalize(config, header, state, uncles, receipts, withdrawals, chain, syscall, skipReceiptsEval, logger)
 	}
 
 	rewards, err := s.CalculateRewards(config, header, uncles, syscall)
@@ -167,33 +167,39 @@ func (s *Merge) Finalize(config *chain.Config, header *types.Header, state *stat
 		return nil, err
 	}
 	for _, r := range rewards {
+		var err error
 		switch r.Kind {
 		case rules.RewardAuthor:
-			state.AddBalance(r.Beneficiary, r.Amount, tracing.BalanceIncreaseRewardMineBlock)
+			err = state.AddBalance(r.Beneficiary, r.Amount, tracing.BalanceIncreaseRewardMineBlock)
 		case rules.RewardUncle:
-			state.AddBalance(r.Beneficiary, r.Amount, tracing.BalanceIncreaseRewardMineUncle)
+			err = state.AddBalance(r.Beneficiary, r.Amount, tracing.BalanceIncreaseRewardMineUncle)
 		default:
-			state.AddBalance(r.Beneficiary, r.Amount, tracing.BalanceChangeUnspecified)
+			err = state.AddBalance(r.Beneficiary, r.Amount, tracing.BalanceChangeUnspecified)
+		}
+		if err != nil {
+			return nil, fmt.Errorf("applying reward kind %d to %x: %w", r.Kind, r.Beneficiary, err)
 		}
 	}
 
 	if withdrawals != nil {
-		if auraEngine, ok := s.sil1Engine.(*aura.AuRa); ok {
+		if auraEngine, ok := s.eth1Engine.(*aura.AuRa); ok {
 			if err := auraEngine.ExecuteSystemWithdrawals(withdrawals, syscall); err != nil {
 				return nil, err
 			}
 		} else {
 			for _, w := range withdrawals {
 				amountInWei := new(uint256.Int).Mul(uint256.NewInt(w.Amount), uint256.NewInt(common.GWei))
-				state.AddBalance(accounts.InternAddress(w.Address), *amountInWei, tracing.BalanceIncreaseWithdrawal)
+				if err := state.AddBalance(accounts.InternAddress(w.Address), *amountInWei, tracing.BalanceIncreaseWithdrawal); err != nil {
+					return nil, fmt.Errorf("crediting withdrawal %d to %x: %w", w.Index, w.Address, err)
+				}
 			}
 		}
 	}
 
 	var rs types.FlatRequests
-	if config.IsSilaPrague(header.Time) && !skipReceiptsEval {
+	if config.IsPrague(header.Time) && !skipReceiptsEval {
 		reqCap := 3
-		if config.IsSilaAmsterdam(header.Time) {
+		if config.IsAmsterdam(header.Time) {
 			reqCap = 5
 		}
 		rs = make(types.FlatRequests, 0, reqCap) // deposit, withdrawal, consolidation, plus builder_deposit, builder_exit if SilaAmsterdam is active
@@ -243,7 +249,7 @@ func (s *Merge) Finalize(config *chain.Config, header *types.Header, state *stat
 			rs = append(rs, *consolidations)
 		}
 
-		if config.IsSilaAmsterdam(header.Time) {
+		if config.IsAmsterdam(header.Time) {
 			// SIP-8282
 			builderDepositReq, err := misc.DequeueBuilderDepositRequests(syscall, state, config.GetBuilderDepositContract())
 			if err != nil {
@@ -277,21 +283,21 @@ func (s *Merge) FinalizeAndAssemble(config *chain.Config, header *types.Header, 
 	txs types.Transactions, uncles []*types.Header, receipts types.Receipts, withdrawals []*types.Withdrawal, chain rules.ChainReader, syscall rules.SystemCall, call rules.Call, logger log.Logger,
 ) (*types.Block, types.FlatRequests, error) {
 	if !misc.IsPoSHeader(header) {
-		return s.sil1Engine.FinalizeAndAssemble(config, header, state, txs, uncles, receipts, withdrawals, chain, syscall, call, logger)
+		return s.eth1Engine.FinalizeAndAssemble(config, header, state, txs, uncles, receipts, withdrawals, chain, syscall, call, logger)
 	}
 	header.RequestsHash = nil
 	outRequests, err := s.Finalize(config, header, state, uncles, receipts, withdrawals, chain, syscall, false, logger)
 	if err != nil {
 		return nil, nil, err
 	}
-	if config.IsSilaPrague(header.Time) {
+	if config.IsPrague(header.Time) {
 		header.RequestsHash = outRequests.Hash()
 	}
 	return types.NewBlockForAsembling(header, txs, uncles, receipts, withdrawals), outRequests, nil
 }
 
 func (s *Merge) SealHash(header *types.Header) (hash common.Hash) {
-	return s.sil1Engine.SealHash(header)
+	return s.eth1Engine.SealHash(header)
 }
 
 func (s *Merge) CalcDifficulty(chain rules.ChainHeaderReader, time, parentTime uint64, parentDifficulty uint256.Int, parentNumber uint64, parentHash, parentUncleHash common.Hash, parentAuRaStep uint64) uint256.Int {
@@ -300,7 +306,7 @@ func (s *Merge) CalcDifficulty(chain rules.ChainHeaderReader, time, parentTime u
 		return *ProofOfStakeDifficulty
 	}
 	if !reached {
-		return s.sil1Engine.CalcDifficulty(chain, time, parentTime, parentDifficulty, parentNumber, parentHash, parentUncleHash, parentAuRaStep)
+		return s.eth1Engine.CalcDifficulty(chain, time, parentTime, parentDifficulty, parentNumber, parentHash, parentUncleHash, parentAuRaStep)
 	}
 	return *ProofOfStakeDifficulty
 }
@@ -347,7 +353,7 @@ func (s *Merge) verifyHeader(chain rules.ChainHeaderReader, header, parent *type
 		return errInvalidUncleHash
 	}
 
-	if err := misc.VerifySip1559Header(chain.Config(), parent, header); err != nil {
+	if err := misc.VerifyEip1559Header(chain.Config(), parent, header); err != nil {
 		return err
 	}
 	if err := misc.VerifyParentGasLimit(chain.Config(), parent, header); err != nil {
@@ -355,7 +361,7 @@ func (s *Merge) verifyHeader(chain rules.ChainHeaderReader, header, parent *type
 	}
 
 	// Verify existence / non-existence of withdrawalsHash
-	shanghai := chain.Config().IsSilaShanghai(header.Time)
+	shanghai := chain.Config().IsShanghai(header.Time)
 	if shanghai && header.WithdrawalsHash == nil {
 		return errors.New("missing withdrawalsHash")
 	}
@@ -363,10 +369,10 @@ func (s *Merge) verifyHeader(chain rules.ChainHeaderReader, header, parent *type
 		return rules.ErrUnexpectedWithdrawals
 	}
 
-	if !chain.Config().IsSilaCancun(header.Time) {
-		return misc.VerifyAbsenceOfSilaCancunHeaderFields(header)
+	if !chain.Config().IsCancun(header.Time) {
+		return misc.VerifyAbsenceOfCancunHeaderFields(header)
 	}
-	if err := misc.VerifyPresenceOfSilaCancunHeaderFields(header); err != nil {
+	if err := misc.VerifyPresenceOfCancunHeaderFields(header); err != nil {
 		return err
 	}
 	expectedExcessBlobGas := misc.CalcExcessBlobGas(chain.Config(), parent, header.Time)
@@ -375,7 +381,7 @@ func (s *Merge) verifyHeader(chain rules.ChainHeaderReader, header, parent *type
 	}
 
 	// Verify existence / non-existence of requestsHash
-	prague := chain.Config().IsSilaPrague(header.Time)
+	prague := chain.Config().IsPrague(header.Time)
 	if prague && header.RequestsHash == nil {
 		return errors.New("missing requestsHash")
 	}
@@ -384,13 +390,13 @@ func (s *Merge) verifyHeader(chain rules.ChainHeaderReader, header, parent *type
 	}
 
 	// Verify existence / non-existence of slotNumber & blockAccessListHash
-	amsterdam := chain.Config().IsSilaAmsterdam(header.Time)
+	amsterdam := chain.Config().IsAmsterdam(header.Time)
 	if amsterdam {
 		if header.SlotNumber == nil {
 			// TODO: No Slot Error Yet - Treat it as optional for hive testing
 			//return rules.ErrMissingSlotNumber
 		}
-		if !chain.Config().IsSIPDisabled(7928) {
+		if !chain.Config().IsEIPDisabled(7928) {
 			if header.BlockAccessListHash == nil {
 				return rules.ErrMissingBlockAccessListHash
 			}
@@ -412,7 +418,7 @@ func (s *Merge) Seal(chain rules.ChainHeaderReader, blockWithReceipts *types.Blo
 	requests := blockWithReceipts.Requests
 	blockAccessList := blockWithReceipts.BlockAccessList
 	if !misc.IsPoSHeader(block.HeaderNoCopy()) {
-		return s.sil1Engine.Seal(chain, blockWithReceipts, results, stop)
+		return s.eth1Engine.Seal(chain, blockWithReceipts, results, stop)
 	}
 
 	header := block.Header()
@@ -428,14 +434,14 @@ func (s *Merge) Seal(chain rules.ChainHeaderReader, blockWithReceipts *types.Blo
 }
 
 func (s *Merge) IsServiceTransaction(sender accounts.Address, syscall rules.SystemCall) bool {
-	return s.sil1Engine.IsServiceTransaction(sender, syscall)
+	return s.eth1Engine.IsServiceTransaction(sender, syscall)
 }
 
 func (s *Merge) Initialize(config *chain.Config, chain rules.ChainHeaderReader, header *types.Header,
 	state *state.IntraBlockState, syscall rules.SysCallCustom, logger log.Logger, tracer *tracing.Hooks,
 ) error {
 	if !misc.IsPoSHeader(header) {
-		return s.sil1Engine.Initialize(config, chain, header, state, syscall, logger, tracer)
+		return s.eth1Engine.Initialize(config, chain, header, state, syscall, logger, tracer)
 	}
 
 	// See https://hackmd.io/@filoozom/rycoQITlWl
@@ -451,7 +457,7 @@ func (s *Merge) Initialize(config *chain.Config, chain rules.ChainHeaderReader, 
 		}
 	}
 
-	if config.IsSilaCancun(header.Time) && header.ParentBeaconBlockRoot != nil {
+	if config.IsCancun(header.Time) && header.ParentBeaconBlockRoot != nil {
 		// Only allocate VMContext when a tracer is attached; this avoids a
 		// heap allocation on every SilaCancun block during normal (un-traced) import.
 		var vmContext *tracing.VMContext
@@ -467,12 +473,12 @@ func (s *Merge) Initialize(config *chain.Config, chain rules.ChainHeaderReader, 
 				IntraBlockState: state,
 			}
 		}
-		misc.ApplyBeaconRootSip4788(header.ParentBeaconBlockRoot, func(addr accounts.Address, data []byte) ([]byte, error) {
+		misc.ApplyBeaconRootEip4788(header.ParentBeaconBlockRoot, func(addr accounts.Address, data []byte) ([]byte, error) {
 			return syscall(addr, data, state, header, false /* constCall */)
 		}, tracer, vmContext)
 	}
-	if config.IsSilaPrague(header.Time) {
-		if err := misc.StoreBlockHashesSip2935(header, state); err != nil {
+	if config.IsPrague(header.Time) {
+		if err := misc.StoreBlockHashesEip2935(header, state); err != nil {
 			return err
 		}
 	}
@@ -480,15 +486,15 @@ func (s *Merge) Initialize(config *chain.Config, chain rules.ChainHeaderReader, 
 }
 
 func (s *Merge) APIs(chain rules.ChainHeaderReader) []rpc.API {
-	return s.sil1Engine.APIs(chain)
+	return s.eth1Engine.APIs(chain)
 }
 
-func (s *Merge) GetTransferFunc() savmtypes.TransferFunc {
-	return s.sil1Engine.GetTransferFunc()
+func (s *Merge) GetTransferFunc() evmtypes.TransferFunc {
+	return s.eth1Engine.GetTransferFunc()
 }
 
-func (s *Merge) GetPostApplyMessageFunc() savmtypes.PostApplyMessageFunc {
-	return misc.LogSelfDestructedAccounts // SIP-7708
+func (s *Merge) GetPostApplyMessageFunc() evmtypes.PostApplyMessageFunc {
+	return s.eth1Engine.GetPostApplyMessageFunc()
 }
 
 func (s *Merge) ValidateBlockPostExecution(chainConfig *chain.Config, header *types.Header,
@@ -498,7 +504,7 @@ func (s *Merge) ValidateBlockPostExecution(chainConfig *chain.Config, header *ty
 }
 
 func (s *Merge) Close() error {
-	return s.sil1Engine.Close()
+	return s.eth1Engine.Close()
 }
 
 // IsTTDReached checks if the TotalTerminalDifficulty has been surpassed on the `parentHash` block.

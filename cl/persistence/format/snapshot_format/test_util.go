@@ -25,7 +25,7 @@ import (
 )
 
 type MockBlockReader struct {
-	Block *cltypes.Sil1Block
+	Block *cltypes.Eth1Block
 }
 
 func (t *MockBlockReader) Withdrawals(number uint64, hash common.Hash) (*solid.ListSSZ[*cltypes.Withdrawal], error) {

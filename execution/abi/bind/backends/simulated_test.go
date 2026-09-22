@@ -437,7 +437,7 @@ func TestSimulatedBackend_EstimateGas(t *testing.T) {
 	addr := crypto.PubkeyToAddress(key.PublicKey)
 	opts, _ := bind.NewKeyedTransactorWithChainID(key, uint256.NewInt(1337))
 
-	sim := NewSimulatedBackend(t, types.GenesisAlloc{addr: {Balance: big.NewInt(common.Siler)}}, 10000000)
+	sim := NewSimulatedBackend(t, types.GenesisAlloc{addr: {Balance: big.NewInt(common.Sila)}}, 10000000)
 
 	parsed, _ := abi.JSON(strings.NewReader(contractAbi))
 	contractAddr, _, _, _ := bind.DeployContract(opts, parsed, common.FromHex(contractBin), sim)
@@ -541,7 +541,7 @@ func TestSimulatedBackend_EstimateGasWithPrice(t *testing.T) {
 	key, _ := crypto.GenerateKey()
 	addr := crypto.PubkeyToAddress(key.PublicKey)
 
-	sim := NewSimulatedBackend(t, types.GenesisAlloc{addr: {Balance: big.NewInt(common.Siler*2 + 2e17)}}, 10000000)
+	sim := NewSimulatedBackend(t, types.GenesisAlloc{addr: {Balance: big.NewInt(common.Sila*2 + 2e17)}}, 10000000)
 
 	recipient := common.HexToAddress("deadbeef")
 	var cases = []struct {
@@ -572,8 +572,8 @@ func TestSimulatedBackend_EstimateGasWithPrice(t *testing.T) {
 			From:     addr,
 			To:       &recipient,
 			Gas:      0,
-			GasPrice: uint256.NewInt(1e14), // gascost = 2.1siler
-			Value:    uint256.NewInt(1e17), // the remaining balance for fee is 2.1siler
+			GasPrice: uint256.NewInt(1e14), // gascost = 2.1ether
+			Value:    uint256.NewInt(1e17), // the remaining balance for fee is 2.1ether
 			Data:     nil,
 		}, 21000, nil},
 
@@ -581,10 +581,10 @@ func TestSimulatedBackend_EstimateGasWithPrice(t *testing.T) {
 			From:     addr,
 			To:       &recipient,
 			Gas:      0,
-			GasPrice: uint256.NewInt(2e14), // gascost = 4.2siler
+			GasPrice: uint256.NewInt(2e14), // gascost = 4.2ether
 			Value:    uint256.NewInt(1000),
 			Data:     nil,
-		}, 21000, errors.New("gas required exceeds allowance (10999)")}, // 10999=(2.2siler-1000wei)/(2e14)
+		}, 21000, errors.New("gas required exceeds allowance (10999)")}, // 10999=(2.2ether-1000wei)/(2e14)
 	}
 	for _, c := range cases {
 		got, err := sim.EstimateGas(context.Background(), c.message)
@@ -1021,12 +1021,12 @@ func TestSimulatedBackend_PendingAndCallContract(t *testing.T) {
 	}
 }
 
-func TestSimulatedBackend_PendingAndCallContractSilaOsakaDefaultGas(t *testing.T) {
+func TestSimulatedBackend_PendingAndCallContractOsakaDefaultGas(t *testing.T) {
 	testAddr := crypto.PubkeyToAddress(testKey.PublicKey)
 	sim := NewSimulatedBackendWithConfig(
 		t,
-		types.GenesisAlloc{testAddr: {Balance: big.NewInt(common.Siler)}},
-		chain.TestChainSilaOsakaConfig,
+		types.GenesisAlloc{testAddr: {Balance: big.NewInt(common.Sila)}},
+		chain.TestChainOsakaConfig,
 		50000000,
 	)
 	bgCtx := context.Background()
@@ -1062,11 +1062,11 @@ func TestSimulatedBackend_PendingAndCallContractSilaOsakaDefaultGas(t *testing.T
 	require.Equal(t, expectedReturn, res)
 }
 
-func TestSimulatedBackend_PendingAndCallContractSilaAmsterdamDefaultGas(t *testing.T) {
+func TestSimulatedBackend_PendingAndCallContractAmsterdamDefaultGas(t *testing.T) {
 	testAddr := crypto.PubkeyToAddress(testKey.PublicKey)
 	sim := NewSimulatedBackendWithConfig(
 		t,
-		types.GenesisAlloc{testAddr: {Balance: big.NewInt(common.Siler)}},
+		types.GenesisAlloc{testAddr: {Balance: big.NewInt(common.Sila)}},
 		chain.AllProtocolChanges,
 		50000000,
 	)
@@ -1075,7 +1075,7 @@ func TestSimulatedBackend_PendingAndCallContractSilaAmsterdamDefaultGas(t *testi
 	const sstoresPerCall = 448
 
 	runtime := program.New()
-	for i := 0; i < sstoresPerCall; i++ {
+	for i := range sstoresPerCall {
 		runtime.Sstore(i, 1)
 	}
 	runtime.Op(vm.STOP)

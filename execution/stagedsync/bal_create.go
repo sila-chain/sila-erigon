@@ -39,8 +39,8 @@ func writeBALToFile(bal types.BlockAccessList, dataDir string, name string, logg
 	}
 }
 
-func ProcessBAL(tx kv.TemporalRwTx, h *types.Header, vio *state.VersionedIO, isSIP7928 bool, experimental bool, dataDir string, logger log.Logger) error {
-	if !isSIP7928 && !experimental {
+func ProcessBAL(tx kv.TemporalRwTx, h *types.Header, vio *state.VersionedIO, isEIP7928 bool, experimental bool, dataDir string, logger log.Logger) error {
+	if !isEIP7928 && !experimental {
 		return nil
 	}
 	if h == nil {
@@ -53,7 +53,7 @@ func ProcessBAL(tx kv.TemporalRwTx, h *types.Header, vio *state.VersionedIO, isS
 	if err != nil {
 		return fmt.Errorf("block %d: invalid computed block access list: %w", blockNum, err)
 	}
-	if !isSIP7928 {
+	if !isEIP7928 {
 		return nil
 	}
 	// SIP-7928 size bound is only consensus-binding once SilaAmsterdam activates.

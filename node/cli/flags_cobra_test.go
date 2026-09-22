@@ -26,18 +26,18 @@ import (
 	"github.com/sila-chain/sila-erigon/node/silconfig"
 )
 
-func TestApplyFlagsForSilConfigCobra_Defaults(t *testing.T) {
+func TestApplyFlagsForEthConfigCobra_Defaults(t *testing.T) {
 	flags := pflag.NewFlagSet("test", pflag.ContinueOnError)
 	cfg := &silconfig.Config{}
 
-	ApplyFlagsForSilConfigCobra(flags, cfg)
+	ApplyFlagsForEthConfigCobra(flags, cfg)
 
 	require.Equal(t, prune.FullMode, cfg.Prune)
 	require.True(t, cfg.StateStream)
 	require.False(t, cfg.ExperimentalBAL)
 }
 
-func TestApplyFlagsForSilConfigCobra_UsesProvidedFlags(t *testing.T) {
+func TestApplyFlagsForEthConfigCobra_UsesProvidedFlags(t *testing.T) {
 	flags := pflag.NewFlagSet("test", pflag.ContinueOnError)
 	flags.String(PruneModeFlag.Name, PruneModeFlag.Value, PruneModeFlag.Usage)
 	flags.Bool(StateStreamDisableFlag.Name, StateStreamDisableFlag.Value, StateStreamDisableFlag.Usage)
@@ -48,14 +48,14 @@ func TestApplyFlagsForSilConfigCobra_UsesProvidedFlags(t *testing.T) {
 	require.NoError(t, flags.Set(ExperimentalBALFlag.Name, "true"))
 
 	cfg := &silconfig.Config{}
-	ApplyFlagsForSilConfigCobra(flags, cfg)
+	ApplyFlagsForEthConfigCobra(flags, cfg)
 
 	require.Equal(t, prune.ArchiveMode, cfg.Prune)
 	require.False(t, cfg.StateStream)
 	require.True(t, cfg.ExperimentalBAL)
 }
 
-func TestApplyFlagsForSilConfigCobra_BlocksDistanceValues(t *testing.T) {
+func TestApplyFlagsForEthConfigCobra_BlocksDistanceValues(t *testing.T) {
 	cases := []struct {
 		name       string
 		blocksFlag string
@@ -75,7 +75,7 @@ func TestApplyFlagsForSilConfigCobra_BlocksDistanceValues(t *testing.T) {
 			require.NoError(t, flags.Set(PruneBlocksDistanceFlag.Name, tc.blocksFlag))
 
 			cfg := &silconfig.Config{}
-			ApplyFlagsForSilConfigCobra(flags, cfg)
+			ApplyFlagsForEthConfigCobra(flags, cfg)
 			require.Equal(t, tc.want, cfg.Prune.Blocks)
 		})
 	}

@@ -17,12 +17,13 @@
 package solid
 
 import (
+	"bytes"
 	"encoding/json"
 
 	"github.com/sila-chain/sila-erigon/cl/merkle_tree"
-	"github.com/sila-chain/sila-erigon/cl/utils"
 	"github.com/sila-chain/sila-erigon/common"
 	"github.com/sila-chain/sila-erigon/common/clonable"
+	"github.com/sila-chain/sila-erigon/common/crypto"
 	"github.com/sila-chain/sila-erigon/common/length"
 	"github.com/sila-chain/sila-erigon/common/ssz"
 )
@@ -127,7 +128,7 @@ func (h *hashList) DecodeSSZ(buf []byte, _ int) error {
 		return ssz.ErrBadDynamicLength
 	}
 	h.MerkleTree = nil
-	h.u = common.Copy(buf)
+	h.u = bytes.Clone(buf)
 	h.l = len(h.u) / length.Hash
 	return nil
 }
@@ -175,7 +176,7 @@ func (h *hashList) HashSSZ() ([32]byte, error) {
 	if err != nil {
 		return [32]byte{}, err
 	}
-	return utils.Sha256(coreRoot[:], lengthRoot[:]), nil
+	return crypto.Sha256(coreRoot[:], lengthRoot[:]), nil
 }
 
 func (h *hashList) Range(fn func(int, common.Hash, int) bool) {

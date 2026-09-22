@@ -23,7 +23,7 @@ Instead of the complex Merkle Patricia Trie (MPT), Erigon uses an efficient flat
 
 ### **Immutable, Decentralized Data Storage**
 
-Most of Erigon's data resides in immutable files. This design significantly lowers the cost of "Silereal historical data availability"—making it up to 10x cheaper to backup, distribute, repair, and upgrade your node. Critically, Erigon uses a unique implementation of the BitTorrent protocol to distribute these same files. This creates a decentralized network for re-sync and repair that avoids double-disk usage and complex serialization.
+Most of Erigon's data resides in immutable files. This design significantly lowers the cost of "Ethereal historical data availability"—making it up to 10x cheaper to backup, distribute, repair, and upgrade your node. Critically, Erigon uses a unique implementation of the BitTorrent protocol to distribute these same files. This creates a decentralized network for re-sync and repair that avoids double-disk usage and complex serialization.
 
 ### **Staged Sync**
 
@@ -68,6 +68,6 @@ Erigon supports minimal pruning (`--prune.mode=minimal`), which is smaller than 
 
 ### Developers
 
-* **Robust Tracing and Historical Data**: Erigon offers full support for the `trace_` RPC namespace from OpenSila, as well as optional historical `sil_getProof` and historical blobs, providing essential tools for analytics and debugging.
+* **Robust Tracing and Historical Data**: Erigon offers full support for the `trace_` RPC namespace from OpenEthereum, as well as optional historical `sil_getProof` and historical blobs, providing essential tools for analytics and debugging.
 * **Flexible Environment**: The modular design simplifies development, allowing teams to integrate new features or fix bugs within a specific component.
 * **Comprehensive Access**: Full node capabilities by default, fast sync, a gRPC API for low-level data access, and rich debugging features make Erigon the ideal base for building dApps, analytics platforms, and L2 solutions.

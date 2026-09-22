@@ -1,7 +1,7 @@
 Staged Sync (Erigon)
 ---
 
-Staged Sync is a version of [Go-Sila](https://github.com/sila-chain/go-sila)'s [[Full Sync]] that was rearchitected for better performance.
+Staged Sync is a version of [Go-Sila](https://github.com/ethereum/go-sila)'s [[Full Sync]] that was rearchitected for better performance.
 
 ## How The Sync Works
 

@@ -230,7 +230,7 @@ type BeaconBody struct {
 	// A byte array used for randomness in the beacon chain
 	RandaoReveal common.Bytes96 `json:"randao_reveal"`
 	// Data related to the Sila 1.0 chain
-	Sil1Data *Sil1Data `json:"sil1_data"`
+	Eth1Data *Eth1Data `json:"eth1_data"`
 	// A byte array used to customize validators' behavior
 	Graffiti common.Hash `json:"graffiti"`
 	// A list of slashing events for validators who included invalid blocks in the chain
@@ -246,7 +246,7 @@ type BeaconBody struct {
 	// A summary of the current state of the beacon chain
 	SyncAggregate *SyncAggregate `json:"sync_aggregate,omitempty"`
 	// Data related to crosslink records and executing operations on the Sila 2.0 chain
-	ExecutionPayload *Sil1Block `json:"execution_payload,omitempty"` // will be removed after Gloas fork for EPBS
+	ExecutionPayload *Eth1Block `json:"execution_payload,omitempty"` // will be removed after Gloas fork for EPBS
 	// Withdrawals Diffs for Execution Layer
 	ExecutionChanges *solid.ListSSZ[*SignedBLSToExecutionChange] `json:"bls_to_execution_changes,omitempty"`
 	// The commitments for beacon chain blobs
@@ -273,7 +273,7 @@ func NewBeaconBody(beaconCfg *clparams.BeaconChainConfig, version clparams.State
 
 	body := &BeaconBody{
 		beaconCfg:         beaconCfg,
-		Sil1Data:          &Sil1Data{},
+		Eth1Data:          &Eth1Data{},
 		ProposerSlashings: solid.NewStaticListSSZ[*ProposerSlashing](MaxProposerSlashings, 416),
 		AttesterSlashings: solid.NewDynamicListSSZ[*AttesterSlashing](maxAttSlashing),
 		Attestations:      solid.NewDynamicListSSZ[*solid.Attestation](maxAttestation),
@@ -286,7 +286,7 @@ func NewBeaconBody(beaconCfg *clparams.BeaconChainConfig, version clparams.State
 	// [Modified in Gloas:SIP7732] Version-specific fields
 	if version < clparams.GloasVersion {
 		// Pre-GLOAS: ExecutionPayload, BlobKzgCommitments in BeaconBody
-		body.ExecutionPayload = NewSil1Block(version, beaconCfg)
+		body.ExecutionPayload = NewEth1Block(version, beaconCfg)
 		maxBlobCommitments := MaxBlobsCommittmentsPerBlock
 		if beaconCfg != nil && beaconCfg.MaxBlobCommittmentsPerBlock > 0 {
 			maxBlobCommitments = int(beaconCfg.MaxBlobCommittmentsPerBlock)
@@ -324,8 +324,8 @@ func (b *BeaconBody) ensureNilFields() {
 		maxAttSlashing = MaxAttesterSlashingsElectra
 		maxAttestation = MaxAttestationsElectra
 	}
-	if b.Sil1Data == nil {
-		b.Sil1Data = &Sil1Data{}
+	if b.Eth1Data == nil {
+		b.Eth1Data = &Eth1Data{}
 	}
 	if b.SyncAggregate == nil {
 		bitsSize := defaultSyncCommitteeBitsSize
@@ -351,7 +351,7 @@ func (b *BeaconBody) ensureNilFields() {
 	}
 	// [Modified in Gloas:SIP7732] ExecutionPayload removed in GLOAS
 	if b.ExecutionPayload == nil && b.Version < clparams.GloasVersion {
-		b.ExecutionPayload = NewSil1Block(b.Version, b.beaconCfg)
+		b.ExecutionPayload = NewEth1Block(b.Version, b.beaconCfg)
 	}
 	if b.ExecutionChanges == nil {
 		b.ExecutionChanges = solid.NewStaticListSSZ[*SignedBLSToExecutionChange](MaxExecutionChanges, 172)
@@ -441,7 +441,7 @@ func (b *BeaconBody) DecodeSSZ(buf []byte, version int) error {
 
 	// [Modified in Gloas:SIP7732] ExecutionPayload removed in GLOAS
 	if b.Version < clparams.GloasVersion {
-		b.ExecutionPayload = NewSil1Block(b.Version, b.beaconCfg)
+		b.ExecutionPayload = NewEth1Block(b.Version, b.beaconCfg)
 	}
 	// [New in Gloas:SIP7732] Initialize GLOAS fields for decoding
 	if b.Version >= clparams.GloasVersion {
@@ -490,7 +490,7 @@ func (b *BeaconBody) Blinded() (*BlindedBeaconBody, error) {
 	}
 	return &BlindedBeaconBody{
 		RandaoReveal:       b.RandaoReveal,
-		Sil1Data:           b.Sil1Data,
+		Eth1Data:           b.Eth1Data,
 		Graffiti:           b.Graffiti,
 		ProposerSlashings:  b.ProposerSlashings,
 		AttesterSlashings:  b.AttesterSlashings,
@@ -513,7 +513,7 @@ func (b *BeaconBody) HashSSZ() ([32]byte, error) {
 }
 
 func (b *BeaconBody) getSchema(storage bool) []any {
-	s := []any{b.RandaoReveal[:], b.Sil1Data, b.Graffiti[:], b.ProposerSlashings, b.AttesterSlashings, b.Attestations, b.Deposits, b.VoluntaryExits}
+	s := []any{b.RandaoReveal[:], b.Eth1Data, b.Graffiti[:], b.ProposerSlashings, b.AttesterSlashings, b.Attestations, b.Deposits, b.VoluntaryExits}
 	if b.Version >= clparams.AltairVersion {
 		s = append(s, b.SyncAggregate)
 	}
@@ -587,7 +587,7 @@ func (b *BeaconBody) UnmarshalJSON(buf []byte) error {
 
 	var tmp struct {
 		RandaoReveal       common.Bytes96                              `json:"randao_reveal"`
-		Sil1Data           *Sil1Data                                   `json:"sil1_data"`
+		Eth1Data           *Eth1Data                                   `json:"eth1_data"`
 		Graffiti           common.Hash                                 `json:"graffiti"`
 		ProposerSlashings  *solid.ListSSZ[*ProposerSlashing]           `json:"proposer_slashings"`
 		AttesterSlashings  *solid.ListSSZ[*AttesterSlashing]           `json:"attester_slashings"`
@@ -595,7 +595,7 @@ func (b *BeaconBody) UnmarshalJSON(buf []byte) error {
 		Deposits           *solid.ListSSZ[*Deposit]                    `json:"deposits"`
 		VoluntaryExits     *solid.ListSSZ[*SignedVoluntaryExit]        `json:"voluntary_exits"`
 		SyncAggregate      *SyncAggregate                              `json:"sync_aggregate,omitempty"`
-		ExecutionPayload   *Sil1Block                                  `json:"execution_payload,omitempty"`
+		ExecutionPayload   *Eth1Block                                  `json:"execution_payload,omitempty"`
 		ExecutionChanges   *solid.ListSSZ[*SignedBLSToExecutionChange] `json:"bls_to_execution_changes,omitempty"`
 		BlobKzgCommitments *solid.ListSSZ[*KZGCommitment]              `json:"blob_kzg_commitments,omitempty"`
 		ExecutionRequests  *ExecutionRequests                          `json:"execution_requests,omitempty"`
@@ -618,7 +618,7 @@ func (b *BeaconBody) UnmarshalJSON(buf []byte) error {
 		}
 		tmp.BlobKzgCommitments = solid.NewStaticListSSZ[*KZGCommitment](maxBlobCommitments, 48)
 		tmp.ExecutionRequests = NewExecutionRequestsWithVersion(b.beaconCfg, b.Version)
-		tmp.ExecutionPayload = NewSil1Block(b.Version, b.beaconCfg)
+		tmp.ExecutionPayload = NewEth1Block(b.Version, b.beaconCfg)
 	}
 	// [New in Gloas:SIP7732] Initialize GLOAS fields
 	if b.Version >= clparams.GloasVersion {
@@ -651,7 +651,7 @@ func (b *BeaconBody) UnmarshalJSON(buf []byte) error {
 	}
 
 	b.RandaoReveal = tmp.RandaoReveal
-	b.Sil1Data = tmp.Sil1Data
+	b.Eth1Data = tmp.Eth1Data
 	b.Graffiti = tmp.Graffiti
 	b.ProposerSlashings = tmp.ProposerSlashings
 	b.AttesterSlashings = tmp.AttesterSlashings
@@ -678,7 +678,7 @@ func (b *BeaconBody) UnmarshalJSON(buf []byte) error {
 	return nil
 }
 
-func (b *BeaconBody) GetPayloadHeader() (*Sil1Header, error) {
+func (b *BeaconBody) GetPayloadHeader() (*Eth1Header, error) {
 	// [Modified in Gloas:SIP7732] ExecutionPayload not present in GLOAS blocks
 	if b.Version >= clparams.GloasVersion || b.ExecutionPayload == nil {
 		return nil, errors.New("execution payload not available for GLOAS blocks")
@@ -690,8 +690,8 @@ func (b *BeaconBody) GetRandaoReveal() common.Bytes96 {
 	return b.RandaoReveal
 }
 
-func (b *BeaconBody) GetSil1Data() *Sil1Data {
-	return b.Sil1Data
+func (b *BeaconBody) GetEth1Data() *Eth1Data {
+	return b.Eth1Data
 }
 
 func (b *BeaconBody) GetSyncAggregate() *SyncAggregate {
@@ -802,7 +802,7 @@ type SilaDenebBeaconBlock struct {
 	Blobs     *solid.ListSSZ[*Blob]     `json:"blobs"`
 }
 
-func NewSilaDenebBeaconBlock(beaconCfg *clparams.BeaconChainConfig, version clparams.StateVersion, slot uint64) *SilaDenebBeaconBlock {
+func NewDenebBeaconBlock(beaconCfg *clparams.BeaconChainConfig, version clparams.StateVersion, slot uint64) *SilaDenebBeaconBlock {
 	maxBlobsPerBlock := int(beaconCfg.MaxBlobsPerBlockByVersion(version))
 	if version >= clparams.SilaFuluVersion {
 		maxBlobsPerBlock = int(beaconCfg.GetBlobParameters(slot / beaconCfg.SlotsPerEpoch).MaxBlobsPerBlock)
@@ -861,12 +861,12 @@ type SilaDenebSignedBeaconBlock struct {
 	KZGProofs   *solid.ListSSZ[*KZGProof] `json:"kzg_proofs"`
 	Blobs       *solid.ListSSZ[*Blob]     `json:"blobs"`
 	// SignedExecutionPayloadEnvelope is the validator-signed envelope for GLOAS self-build blocks.
-	// Present only on POST /sil/v2/beacon/blocks when the validator client submits a signed
+	// Present only on POST /sila/v2/beacon/blocks when the validator client submits a signed
 	// envelope alongside the signed block. [New in Gloas:SIP7732]
 	SignedExecutionPayloadEnvelope *SignedExecutionPayloadEnvelope `json:"signed_execution_payload_envelope,omitempty"`
 }
 
-func NewSilaDenebSignedBeaconBlock(beaconCfg *clparams.BeaconChainConfig, version clparams.StateVersion) *SilaDenebSignedBeaconBlock {
+func NewDenebSignedBeaconBlock(beaconCfg *clparams.BeaconChainConfig, version clparams.StateVersion) *SilaDenebSignedBeaconBlock {
 	if version < clparams.SilaDenebVersion {
 		log.Warn("SilaDenebSignedBeaconBlock: version is not after SilaDenebVersion")
 		return nil

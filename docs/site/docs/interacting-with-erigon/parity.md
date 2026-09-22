@@ -1,21 +1,21 @@
 ---
 title: "parity"
-description: "parity_ namespace: OpenSila-compatible API for cross-client tooling."
+description: "parity_ namespace: OpenEthereum-compatible API for cross-client tooling."
 sidebar_position: 15
 ---
 
 
 # parity
 
-The `parity` namespace provides a limited subset of the OpenSila (formerly Parity) JSON-RPC API for compatibility with tooling that targets the original Parity client.
+The `parity` namespace provides a limited subset of the OpenEthereum (formerly Parity) JSON-RPC API for compatibility with tooling that targets the original Parity client.
 
 :::warning
-Only **one** method from the original OpenSila `parity_*` specification is implemented in Erigon. All other `parity_*` methods (account management, vault, signing, transaction queue, etc.) are not supported. Use the equivalent `sil_*` methods instead.
+Only **one** method from the original OpenEthereum `parity_*` specification is implemented in Erigon. All other `parity_*` methods (account management, vault, signing, transaction queue, etc.) are not supported. Use the equivalent `sil_*` methods instead.
 :::
 
 Enable the namespace with `--http.api=...,parity`.
 
-For the full original OpenSila `parity_*` specification, see the [OpenSila JSON-RPC parity module documentation](https://opensila.github.io/JSONRPC-parity-module) (archived).
+For the full original OpenEthereum `parity_*` specification, see the [OpenEthereum JSON-RPC parity module documentation](https://openethereum.github.io/JSONRPC-parity-module) (archived).
 
 ---
 

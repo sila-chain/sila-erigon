@@ -30,7 +30,7 @@ import (
 	"github.com/sila-chain/sila-erigon/execution/tracing"
 	"github.com/sila-chain/sila-erigon/execution/types"
 	"github.com/sila-chain/sila-erigon/execution/vm"
-	"github.com/sila-chain/sila-erigon/execution/vm/savmtypes"
+	"github.com/sila-chain/sila-erigon/execution/vm/evmtypes"
 	"github.com/sila-chain/sila-erigon/rpc/transactions"
 )
 
@@ -52,13 +52,13 @@ type TraceWorker struct {
 	chainConfig  *chain.Config
 	tracer       GenericTracer
 	ibs          *state.IntraBlockState
-	savm          *vm.SAVM
+	evm          *vm.EVM
 
 	// calculated by .changeBlock()
 	blockHash common.Hash
 	blockNum  uint64
 	header    *types.Header
-	blockCtx  *savmtypes.BlockContext
+	blockCtx  *evmtypes.BlockContext
 	rules     *chain.Rules
 	signer    *types.Signer
 	vmConfig  *vm.Config
@@ -74,7 +74,7 @@ func NewTraceWorker(tx kv.TemporalTx, cc *chain.Config, engine rules.EngineReade
 		headerReader: br,
 		stateReader:  stateReader,
 		tracer:       tracer,
-		savm:          vm.NewSAVM(savmtypes.BlockContext{}, savmtypes.TxContext{}, nil, cc, vm.Config{}),
+		evm:          vm.NewEVM(evmtypes.BlockContext{}, evmtypes.TxContext{}, nil, cc, vm.Config{}),
 		vmConfig:     &vm.Config{NoBaseFee: true},
 		ibs:          state.New(stateReader),
 	}
@@ -88,7 +88,7 @@ func (e *TraceWorker) Close() {}
 
 func (e *TraceWorker) ChangeBlock(header *types.Header) {
 	e.blockNum = header.Number.Uint64()
-	blockCtx := transactions.NewSAVMBlockContext(e.engine, header, true /* requireCanonical */, e.tx, e.headerReader, e.savm.ChainConfig())
+	blockCtx := transactions.NewEVMBlockContext(e.engine, header, true /* requireCanonical */, e.tx, e.headerReader, e.evm.ChainConfig())
 	e.blockCtx = &blockCtx
 	e.blockHash = header.Hash()
 	e.header = header
@@ -112,28 +112,28 @@ func (e *TraceWorker) ExecTxn(txNum uint64, txIndex int, txn types.Transaction, 
 	}
 	msg.SetCheckNonce(!e.vmConfig.StatelessExec)
 
-	txContext := protocol.NewSAVMTxContext(msg)
+	txContext := protocol.NewEVMTxContext(msg)
 	if e.vmConfig.TraceJumpDest {
 		txContext.TxHash = txn.Hash()
 	}
-	e.savm.ResetBetweenBlocks(*e.blockCtx, txContext, e.ibs, *e.vmConfig, e.rules)
+	e.evm.ResetBetweenBlocks(*e.blockCtx, txContext, e.ibs, *e.vmConfig, e.rules)
 
 	gp := new(protocol.GasPool).AddGas(txn.GetGasLimit()).AddBlobGas(txn.GetBlobGas())
 
 	if txn.Type() == types.AccountAbstractionTxType {
 		aaTxn := txn.(*types.AccountAbstractionTransaction)
-		savm := vm.NewSAVM(*e.blockCtx, txContext, e.ibs, e.chainConfig, *e.vmConfig)
-		paymasterContext, validationGasUsed, err := aa.ValidateAATransaction(aaTxn, e.ibs, gp, e.header, savm, e.chainConfig)
+		evm := vm.NewEVM(*e.blockCtx, txContext, e.ibs, e.chainConfig, *e.vmConfig)
+		paymasterContext, validationGasUsed, err := aa.ValidateAATransaction(aaTxn, e.ibs, gp, e.header, evm, e.chainConfig)
 		if err != nil {
 			return err
 		}
 
-		_, _, err = aa.ExecuteAATransaction(aaTxn, paymasterContext, validationGasUsed, gp, savm, e.header, e.ibs)
+		_, _, err = aa.ExecuteAATransaction(aaTxn, paymasterContext, validationGasUsed, gp, evm, e.header, e.ibs)
 		if err != nil {
 			return err
 		}
 	} else {
-		result, err := protocol.ApplyMessage(e.savm, msg, gp, true /* refunds */, gasBailout /* gasBailout */, e.engine)
+		result, err := protocol.ApplyMessage(e.evm, msg, gp, true /* refunds */, gasBailout /* gasBailout */, e.engine)
 		if err != nil {
 			if result == nil {
 				return fmt.Errorf("%w: blockNum=%d, txNum=%d", err, e.blockNum, txNum)

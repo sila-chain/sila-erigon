@@ -46,7 +46,7 @@ import (
 	"github.com/sila-chain/sila-erigon/execution/types"
 	"github.com/sila-chain/sila-erigon/execution/types/accounts"
 	"github.com/sila-chain/sila-erigon/execution/vm"
-	"github.com/sila-chain/sila-erigon/execution/vm/savmtypes"
+	"github.com/sila-chain/sila-erigon/execution/vm/evmtypes"
 )
 
 type HistoricalTraceWorker struct {
@@ -56,7 +56,7 @@ type HistoricalTraceWorker struct {
 
 	stateReader *state.HistoryReaderV3
 	ibs         *state.IntraBlockState
-	savm         *vm.SAVM
+	evm         *vm.EVM
 
 	chainTx     kv.TemporalTx
 	background  bool
@@ -73,7 +73,7 @@ type HistoricalTraceWorker struct {
 	blockHash common.Hash
 	blockNum  uint64
 	header    *types.Header
-	blockCtx  *savmtypes.BlockContext
+	blockCtx  *evmtypes.BlockContext
 	rules     *chain.Rules
 	signer    *types.Signer
 	vmCfg     *vm.Config
@@ -114,7 +114,7 @@ func NewHistoricalTraceWorker(
 		taskGasPool: new(protocol.GasPool),
 		vmCfg:       &vm.Config{},
 	}
-	ie.savm = vm.NewSAVM(savmtypes.BlockContext{}, savmtypes.TxContext{}, nil, execArgs.ChainConfig, *ie.vmCfg)
+	ie.evm = vm.NewEVM(evmtypes.BlockContext{}, evmtypes.TxContext{}, nil, execArgs.ChainConfig, *ie.vmCfg)
 	ie.ibs = state.New(ie.stateReader)
 	return ie
 }
@@ -216,7 +216,7 @@ func (rw *HistoricalTraceWorker) RunTxTask(txTask *TxTask) *TxResult {
 					return err
 				}
 
-				rw.savm.ResetBetweenBlocks(txTask.SavmBlockContext, protocol.NewSAVMTxContext(msg), ibs, *rw.vmCfg, rules)
+				rw.evm.ResetBetweenBlocks(txTask.EvmBlockContext, protocol.NewEVMTxContext(msg), ibs, *rw.vmCfg, rules)
 				result := rw.execAATxn(txTask, tracer)
 				return result.Err
 			}
@@ -225,17 +225,17 @@ func (rw *HistoricalTraceWorker) RunTxTask(txTask *TxTask) *TxResult {
 			if err != nil {
 				return err
 			}
-			txContext := protocol.NewSAVMTxContext(msg)
+			txContext := protocol.NewEVMTxContext(msg)
 			if rw.vmCfg.TraceJumpDest {
 				txContext.TxHash = txn.Hash()
 			}
-			rw.savm.ResetBetweenBlocks(txTask.SavmBlockContext, txContext, ibs, *rw.vmCfg, rules)
+			rw.evm.ResetBetweenBlocks(txTask.EvmBlockContext, txContext, ibs, *rw.vmCfg, rules)
 			if hooks != nil && hooks.OnTxStart != nil {
-				hooks.OnTxStart(rw.savm.GetVMContext(), txn, msg.From())
+				hooks.OnTxStart(rw.evm.GetVMContext(), txn, msg.From())
 			}
 
 			// MA applytx
-			applyRes, err := protocol.ApplyMessage(rw.savm, msg, rw.taskGasPool, true /* refunds */, false /* gasBailout */, rw.execArgs.Engine)
+			applyRes, err := protocol.ApplyMessage(rw.evm, msg, rw.taskGasPool, true /* refunds */, false /* gasBailout */, rw.execArgs.Engine)
 			if err != nil {
 				return err
 			} else {
@@ -275,7 +275,7 @@ func (rw *HistoricalTraceWorker) execAATxn(txTask *TxTask, tracer *calltracer.Ca
 					break
 				}
 
-				paymasterContext, validationGasUsed, err := aa.ValidateAATransaction(aaTxn, rw.ibs, rw.taskGasPool, txTask.Header, rw.savm, rw.execArgs.ChainConfig)
+				paymasterContext, validationGasUsed, err := aa.ValidateAATransaction(aaTxn, rw.ibs, rw.taskGasPool, txTask.Header, rw.evm, rw.execArgs.ChainConfig)
 				if err != nil {
 					outerErr = err
 					break
@@ -309,7 +309,7 @@ func (rw *HistoricalTraceWorker) execAATxn(txTask *TxTask, tracer *calltracer.Ca
 	validationRes := result.ValidationResults[0]
 	result.ValidationResults = result.ValidationResults[1:]
 
-	status, gasUsed, err := aa.ExecuteAATransaction(aaTxn, validationRes.PaymasterContext, validationRes.GasUsed, rw.taskGasPool, rw.savm, txTask.Header, rw.ibs)
+	status, gasUsed, err := aa.ExecuteAATransaction(aaTxn, validationRes.PaymasterContext, validationRes.GasUsed, rw.taskGasPool, rw.evm, txTask.Header, rw.ibs)
 	if err != nil {
 		result.Err = err
 		return result
@@ -424,8 +424,7 @@ func doHistoryMap(ctx context.Context, consumer TraceConsumer, cfg *ExecArgs, in
 	mapGroup, ctx := errgroup.WithContext(ctx)
 	// we all errors in background workers (except ctx.Cancel), because applyLoop will detect this error anyway.
 	// and in applyLoop all errors are critical
-	for i := 0; i < workerCount; i++ {
-		i := i
+	for i := range workerCount {
 		workers[i] = NewHistoricalTraceWorker(ctx, consumer, in, out, true, cfg, logger)
 		mapGroup.Go(func() error {
 			return workers[i].Run()
@@ -491,16 +490,16 @@ func (p *historicalResultProcessor) processResults(consumer TraceConsumer, cfg *
 				defer ibs.Release(false)
 				ibs.SetTxContext(txTask.BlockNumber(), txTask.TxIndex)
 				syscall := func(contract accounts.Address, data []byte) ([]byte, error) {
-					ret, err := protocol.SysCallContract(contract, data, cfg.ChainConfig, ibs, txTask.Header, txTask.Engine, false /* constCall */, vm.Config{
+					return protocol.SysCallContract(contract, data, cfg.ChainConfig, ibs, txTask.Header, txTask.Engine, false /* constCall */, vm.Config{
 						Tracer: result.TracingHooks(),
 					})
-					result.Logs = append(result.Logs, ibs.GetRawLogs(txTask.TxIndex)...)
-					return ret, err
 				}
 
 				_, err := cfg.Engine.Finalize(cfg.ChainConfig, types.CopyHeader(txTask.Header), ibs, txTask.Uncles, p.blockResult.Receipts, txTask.Withdrawals, chainReader, syscall, true /* skipReceiptsEval */, logger)
 				if err != nil {
 					result.Err = err
+				} else {
+					result.Logs = append(result.Logs, ibs.GetRawLogs(txTask.TxIndex)...)
 				}
 			}
 
@@ -627,7 +626,7 @@ func CustomTraceMapReduce(ctx context.Context, fromBlock, toBlock uint64, consum
 			defer getHashFnMute.Unlock()
 			return f(n)
 		}
-		blockContext := protocol.NewSAVMBlockContext(header, getHashFn, cfg.Engine, accounts.NilAddress /* author */, chainConfig)
+		blockContext := protocol.NewEVMBlockContext(header, getHashFn, cfg.Engine, accounts.NilAddress /* author */, chainConfig)
 		for txIndex := -1; txIndex <= len(txs); txIndex++ {
 			// Do not oversend, wait for the result heap to go under certain size
 			txTask := &TxTask{
@@ -636,7 +635,7 @@ func CustomTraceMapReduce(ctx context.Context, fromBlock, toBlock uint64, consum
 				Txs:             txs,
 				TxNum:           inputTxNum,
 				TxIndex:         txIndex,
-				SavmBlockContext: blockContext,
+				EvmBlockContext: blockContext,
 				Withdrawals:     b.Withdrawals(),
 				Config:          cfg.ChainConfig,
 				// use history reader instead of state reader to catch up to the tx where we left off

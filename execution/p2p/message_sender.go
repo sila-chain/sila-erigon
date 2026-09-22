@@ -76,7 +76,7 @@ func (ms *MessageSender) SupportsBlockRangeUpdate(ctx context.Context) (bool, er
 	if !ok {
 		return false, fmt.Errorf("unknown sentry protocol %q", reply.Protocol.String())
 	}
-	return version >= direct.SIL69, nil
+	return version >= direct.ETH69, nil
 }
 
 func (ms *MessageSender) sendMessageToPeer(ctx context.Context, messageId sentryproto.MessageId, data any, peerId *PeerId) error {

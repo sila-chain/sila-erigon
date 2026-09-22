@@ -39,7 +39,7 @@ type opNode struct {
 }
 
 func (impl *optimisticStoreImpl) AddOptimisticCandidate(blockRoot common.Hash, block *cltypes.BeaconBlock) error {
-	if block.Body.ExecutionPayload == nil || *block.Body.ExecutionPayload == (cltypes.Sil1Block{}) {
+	if block.Body.ExecutionPayload == nil || *block.Body.ExecutionPayload == (cltypes.Eth1Block{}) {
 		return nil
 	}
 
@@ -73,7 +73,7 @@ func (impl *optimisticStoreImpl) AddOptimisticCandidate(blockRoot common.Hash, b
 func (impl *optimisticStoreImpl) ValidateBlock(blockRoot common.Hash, block *cltypes.BeaconBlock) error {
 	// When a block transitions from NOT_VALIDATED -> VALID, all ancestors of the block MUST also transition
 	// from NOT_VALIDATED -> VALID. Such a block and any previously NOT_VALIDATED ancestors are no longer considered "optimistically imported".
-	if block.Body.ExecutionPayload == nil || *block.Body.ExecutionPayload == (cltypes.Sil1Block{}) {
+	if block.Body.ExecutionPayload == nil || *block.Body.ExecutionPayload == (cltypes.Eth1Block{}) {
 		return nil
 	}
 	blockNum := block.Body.ExecutionPayload.BlockNumber
@@ -115,7 +115,7 @@ func (impl *optimisticStoreImpl) ValidateBlock(blockRoot common.Hash, block *clt
 func (impl *optimisticStoreImpl) InvalidateBlock(blockRoot common.Hash, block *cltypes.BeaconBlock) error {
 	// When a block transitions from NOT_VALIDATED -> INVALIDATED, all descendants of the block MUST also transition
 	// from NOT_VALIDATED -> INVALIDATED.
-	if block.Body.ExecutionPayload == nil || *block.Body.ExecutionPayload == (cltypes.Sil1Block{}) {
+	if block.Body.ExecutionPayload == nil || *block.Body.ExecutionPayload == (cltypes.Eth1Block{}) {
 		return nil
 	}
 	impl.opMutex.Lock()

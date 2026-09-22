@@ -67,7 +67,7 @@ func (b *BlindOrExecutionBeaconBlock) ToExecution() *SilaDenebBeaconBlock {
 		StateRoot:     b.StateRoot,
 		Body:          b.BeaconBody,
 	}
-	SilaDenebBeaconBlock := NewSilaDenebBeaconBlock(b.Cfg, b.Version(), b.Slot)
+	SilaDenebBeaconBlock := NewDenebBeaconBlock(b.Cfg, b.Version(), b.Slot)
 	SilaDenebBeaconBlock.Block = beaconBlock
 	for _, kzgProof := range b.KzgProofs {
 		proof := KZGProof{}

@@ -4,7 +4,7 @@
 ## 
 ##   2. docker build \
 ##        --build-arg BUILD_DBTOOLS="true" \
-##        --build-arg BINARIES="erigon savm downloader"
+##        --build-arg BINARIES="erigon evm downloader"
 ##        --progress plain \
 ##        -t ${my-local-image-name}:${my-tag} .
 ##

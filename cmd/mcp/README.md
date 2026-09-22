@@ -23,7 +23,7 @@ It is **enabled by default** on `127.0.0.1:8553` (TCP).
 ```
 
 This mode uses SSE transport and provides full access to all tools including
-in-process Promsileus metrics.
+in-process Prometheus metrics.
 
 ### 2. Standalone (`cmd/mcp`)
 

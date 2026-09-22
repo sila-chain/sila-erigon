@@ -24,7 +24,7 @@ import (
 	"github.com/sila-chain/sila-erigon/execution/tracing"
 )
 
-func ApplyBeaconRootSip4788(
+func ApplyBeaconRootEip4788(
 	parentBeaconBlockRoot *common.Hash,
 	syscall rules.SystemCall,
 	tracer *tracing.Hooks,

@@ -5,7 +5,7 @@ the upstream Sila consensus specifications, not only against local tests.
 
 Primary references:
 
-- Consensus specs repository: https://github.com/sila-chain/consensus-specs
+- Consensus specs repository: https://github.com/ethereum/consensus-specs
 - Phase0 fork choice: https://sila.github.io/consensus-specs/phase0/fork-choice/
 - Bellatrix fork choice: https://sila.github.io/consensus-specs/bellatrix/fork-choice/
 - SilaDeneb fork choice: https://sila.github.io/consensus-specs/deneb/fork-choice/
@@ -65,7 +65,7 @@ verified against the Go code in this repository.
   `is_data_available(hash_tree_root(block))` before `state_transition` and store
   mutation. Do not reintroduce a SilaFulu dependency on `block.body.blob_kzg_commitments`
   in fork choice.
-- SilaDeneb and SilaFulu data availability paths are not intsrchangeable. SilaDeneb
+- SilaDeneb and SilaFulu data availability paths are not interchangeable. SilaDeneb
   `isDataAvailable(ctx, slot, blockRoot, blobKzgCommitments)` verifies blob
   sidecars against commitments; SilaFulu uses SilaPeerDAS/data-column availability and
   may schedule deferred column-data sync.

@@ -36,14 +36,14 @@ import (
 	"github.com/sila-chain/sila-erigon/common"
 	"github.com/sila-chain/sila-erigon/common/dbg"
 	"github.com/sila-chain/sila-erigon/db/datadir"
-	"github.com/sila-chain/sila-erigon/db/downloader/downloadsrcfg"
+	"github.com/sila-chain/sila-erigon/db/downloader/downloadercfg"
 	"github.com/sila-chain/sila-erigon/db/kv/prune"
-	"github.com/sila-chain/sila-erigon/execution/builder/buildsrcfg"
+	"github.com/sila-chain/sila-erigon/execution/builder/buildercfg"
 	"github.com/sila-chain/sila-erigon/execution/chain"
 	"github.com/sila-chain/sila-erigon/execution/protocol/rules/silash/silashcfg"
 	"github.com/sila-chain/sila-erigon/execution/types"
 	"github.com/sila-chain/sila-erigon/rpc/gasprice/gaspricecfg"
-	"github.com/sila-chain/sila-erigon/txnprovider/shutter/shuttsrcfg"
+	"github.com/sila-chain/sila-erigon/txnprovider/shutter/shuttercfg"
 	"github.com/sila-chain/sila-erigon/txnprovider/txpool/txpoolcfg"
 )
 
@@ -93,7 +93,7 @@ var Defaults = Config{
 		AlwaysGenerateChangesets: !dbg.BatchCommitments,
 		MaxReorgDepth:            dbg.MaxReorgDepth,
 	},
-	Silash: silashcfg.Config{
+	Ethash: silashcfg.Config{
 		CachesInMem:      2,
 		CachesLockMmap:   false,
 		DatasetsInMem:    1,
@@ -105,7 +105,7 @@ var Defaults = Config{
 	TxPool:      txpoolcfg.DefaultConfig,
 	RPCGasCap:   50000000,
 	GPO:         FullNodeGPO,
-	RPCTxFeeCap: 1, // 1 siler
+	RPCTxFeeCap: 1, // 1 sila
 	Snapshot: BlocksFreezing{
 		KeepBlocks: false,
 		ProduceE2:  true,
@@ -128,19 +128,19 @@ func init() {
 		}
 	}
 	if runtime.GOOS == "darwin" {
-		Defaults.Silash.DatasetDir = filepath.Join(home, "Library", "erigon-silash")
+		Defaults.Ethash.DatasetDir = filepath.Join(home, "Library", "erigon-silash")
 	} else if runtime.GOOS == "windows" {
 		localappdata := os.Getenv("LOCALAPPDATA")
 		if localappdata != "" {
-			Defaults.Silash.DatasetDir = filepath.Join(localappdata, "erigon-thash")
+			Defaults.Ethash.DatasetDir = filepath.Join(localappdata, "erigon-thash")
 		} else {
-			Defaults.Silash.DatasetDir = filepath.Join(home, "AppData", "Local", "erigon-silash")
+			Defaults.Ethash.DatasetDir = filepath.Join(home, "AppData", "Local", "erigon-silash")
 		}
 	} else {
 		if xdgDataDir := os.Getenv("XDG_DATA_HOME"); xdgDataDir != "" {
-			Defaults.Silash.DatasetDir = filepath.Join(xdgDataDir, "erigon-silash")
+			Defaults.Ethash.DatasetDir = filepath.Join(xdgDataDir, "erigon-silash")
 		}
-		Defaults.Silash.DatasetDir = filepath.Join(home, ".local/share/erigon-silash") //nolint:gocritic
+		Defaults.Ethash.DatasetDir = filepath.Join(home, ".local/share/erigon-silash") //nolint:gocritic
 	}
 }
 
@@ -212,7 +212,7 @@ type Config struct {
 	BadBlockHash common.Hash // hash of the block marked as bad
 
 	Snapshot     BlocksFreezing
-	Downloader   *downloadsrcfg.Cfg
+	Downloader   *downloadercfg.Cfg
 	CaplinConfig clparams.CaplinConfig
 
 	Dirs datadir.Dirs
@@ -225,16 +225,16 @@ type Config struct {
 	Whitelist map[uint64]common.Hash `toml:"-"`
 
 	// Block builder options
-	Builder buildsrcfg.BuilderConfig
+	Builder buildercfg.BuilderConfig
 
-	// Silash options
-	Silash silashcfg.Config
+	// Ethash options
+	Ethash silashcfg.Config
 
 	Aura chain.AuRaConfig
 
 	// Transaction pool options
 	TxPool  txpoolcfg.Config
-	Shutter shuttsrcfg.Config
+	Shutter shuttercfg.Config
 
 	// Gas Price Oracle options
 	GPO gaspricecfg.Config
@@ -243,7 +243,7 @@ type Config struct {
 	RPCGasCap uint64 `toml:",omitempty"`
 
 	// RPCTxFeeCap is the global transaction fee(price * gaslimit) cap for
-	// send-transction variants. The unit is siler.
+	// send-transction variants. The unit is sila.
 	RPCTxFeeCap float64 `toml:",omitempty"`
 
 	StateStream bool
@@ -255,13 +255,13 @@ type Config struct {
 	// No heimdall service
 	WithoutHeimdall bool
 
-	// Silstats service
-	Silstats string
+	// Ethstats service
+	Ethstats string
 	// Consensus layer
 	InternalCL bool
 
-	OverrideSilaOsakaTime     *uint64 `toml:",omitempty"`
-	OverrideSilaAmsterdamTime *uint64 `toml:",omitempty"`
+	OverrideOsakaTime     *uint64 `toml:",omitempty"`
+	OverrideAmsterdamTime *uint64 `toml:",omitempty"`
 
 	// Whether to avoid overriding chain config already stored in the DB
 	KeepStoredChainConfig bool

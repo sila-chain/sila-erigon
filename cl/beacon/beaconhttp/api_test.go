@@ -20,12 +20,12 @@ func (testSSZResponse) EncodingSizeSSZ() int {
 	return 3
 }
 
-func TestHandleEndpoint_SetsSilConsensusVersionHeaderFromBodyVersion(t *testing.T) {
+func TestHandleEndpoint_SetsEthConsensusVersionHeaderFromBodyVersion(t *testing.T) {
 	h := HandleEndpointFunc(func(w http.ResponseWriter, r *http.Request) (*BeaconResponse, error) {
 		return NewBeaconResponse(map[string]any{"ok": true}).WithVersion(clparams.SilaDenebVersion), nil
 	})
 
-	req := httptest.NewRequest("GET", "/test", nil)
+	req := httptest.NewRequest("GET", "/test", http.NoBody)
 	rr := httptest.NewRecorder()
 	h(rr, req)
 
@@ -47,7 +47,7 @@ func TestHandleEndpoint_UsesSSZForPreferredWeightedAccept(t *testing.T) {
 		return NewBeaconResponse(testSSZResponse{}), nil
 	})
 
-	req := httptest.NewRequest("GET", "/test", nil)
+	req := httptest.NewRequest("GET", "/test", http.NoBody)
 	req.Header.Set("Accept", "application/octet-stream;q=1,application/json;q=0.9")
 	rr := httptest.NewRecorder()
 	h(rr, req)
@@ -65,7 +65,7 @@ func TestHandleEndpoint_UsesJSONForPreferredSSZAcceptWhenResponseDoesNotSupportS
 		return NewBeaconResponse(map[string]any{"ok": true}), nil
 	})
 
-	req := httptest.NewRequest("GET", "/test", nil)
+	req := httptest.NewRequest("GET", "/test", http.NoBody)
 	req.Header.Set("Accept", "application/octet-stream;q=1,application/json;q=0.9")
 	rr := httptest.NewRecorder()
 	h(rr, req)
@@ -91,7 +91,7 @@ func TestHandleEndpoint_RejectsSSZOnlyAcceptWhenResponseDoesNotSupportSSZ(t *tes
 		return NewBeaconResponse(map[string]any{"ok": true}), nil
 	})
 
-	req := httptest.NewRequest("GET", "/test", nil)
+	req := httptest.NewRequest("GET", "/test", http.NoBody)
 	req.Header.Set("Accept", "application/octet-stream")
 	rr := httptest.NewRecorder()
 	h(rr, req)
@@ -114,7 +114,7 @@ func TestHandleEndpoint_UsesSSZWhenExactTypeBeatsWildcard(t *testing.T) {
 		return NewBeaconResponse(testSSZResponse{}), nil
 	})
 
-	req := httptest.NewRequest("GET", "/test", nil)
+	req := httptest.NewRequest("GET", "/test", http.NoBody)
 	req.Header.Set("Accept", "application/octet-stream, */*")
 	rr := httptest.NewRecorder()
 	h(rr, req)
@@ -157,14 +157,14 @@ func TestWillEncodeSSZ(t *testing.T) {
 	}
 }
 
-func TestHandleEndpoint_DoesNotOverrideSilConsensusVersionHeader(t *testing.T) {
+func TestHandleEndpoint_DoesNotOverrideEthConsensusVersionHeader(t *testing.T) {
 	h := HandleEndpointFunc(func(w http.ResponseWriter, r *http.Request) (*BeaconResponse, error) {
 		return NewBeaconResponse(map[string]any{"ok": true}).
 			WithHeader("Sil-Consensus-Version", "capella").
 			WithVersion(clparams.SilaDenebVersion), nil
 	})
 
-	req := httptest.NewRequest("GET", "/test", nil)
+	req := httptest.NewRequest("GET", "/test", http.NoBody)
 	rr := httptest.NewRecorder()
 	h(rr, req)
 

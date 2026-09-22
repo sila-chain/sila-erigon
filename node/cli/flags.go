@@ -164,10 +164,10 @@ var (
 		Value: rpccfg.DefaultHTTPTimeouts.IdleTimeout,
 	}
 
-	SavmCallTimeoutFlag = cli.DurationFlag{
-		Name:  "rpc.savmtimeout",
-		Usage: "Maximum amount of time to wait for the answer from SAVM call.",
-		Value: rpccfg.DefaultSavmCallTimeout,
+	EvmCallTimeoutFlag = cli.DurationFlag{
+		Name:  "rpc.evmtimeout",
+		Usage: "Maximum amount of time to wait for the answer from EVM call.",
+		Value: rpccfg.DefaultEvmCallTimeout,
 	}
 
 	OverlayGetLogsFlag = cli.DurationFlag{
@@ -214,23 +214,23 @@ var (
 	}
 )
 
-// BuildSilConfig applies all CLI flags to the silconfig.Config. This is the single
-// entry point for flag-to-config mapping — it calls utils.SetSilConfig internally
+// BuildEthConfig applies all CLI flags to the silconfig.Config. This is the single
+// entry point for flag-to-config mapping — it calls utils.SetEthConfig internally
 // and then applies the remaining flags defined in this package.
 //
 // After this function returns, the config is fully populated from CLI flags.
-func BuildSilConfig(nodeCtx context.Context, ctx *cli.Command, nodeCfg *nodecfg.Config, cfg *silconfig.Config, logger log.Logger) {
-	utils.SetSilConfig(nodeCtx, ctx, nodeCfg, cfg, logger)
-	applyRemainingSilFlags(ctx, cfg, logger)
+func BuildEthConfig(nodeCtx context.Context, ctx *cli.Command, nodeCfg *nodecfg.Config, cfg *silconfig.Config, logger log.Logger) {
+	utils.SetEthConfig(nodeCtx, ctx, nodeCfg, cfg, logger)
+	applyRemainingEthFlags(ctx, cfg, logger)
 }
 
-// ApplyFlagsForSilConfig is kept for backward compatibility. New code should use BuildSilConfig.
-// Deprecated: use BuildSilConfig instead.
-func ApplyFlagsForSilConfig(ctx *cli.Command, cfg *silconfig.Config, logger log.Logger) {
-	applyRemainingSilFlags(ctx, cfg, logger)
+// ApplyFlagsForEthConfig is kept for backward compatibility. New code should use BuildEthConfig.
+// Deprecated: use BuildEthConfig instead.
+func ApplyFlagsForEthConfig(ctx *cli.Command, cfg *silconfig.Config, logger log.Logger) {
+	applyRemainingEthFlags(ctx, cfg, logger)
 }
 
-func applyRemainingSilFlags(ctx *cli.Command, cfg *silconfig.Config, logger log.Logger) {
+func applyRemainingEthFlags(ctx *cli.Command, cfg *silconfig.Config, logger log.Logger) {
 	chainId := cfg.NetworkID
 	if cfg.Genesis != nil {
 		chainId = cfg.Genesis.Config.ChainID.Uint64()
@@ -323,7 +323,7 @@ func applyRemainingSilFlags(ctx *cli.Command, cfg *silconfig.Config, logger log.
 	}
 }
 
-func ApplyFlagsForSilConfigCobra(f *pflag.FlagSet, cfg *silconfig.Config) {
+func ApplyFlagsForEthConfigCobra(f *pflag.FlagSet, cfg *silconfig.Config) {
 	pruneMode := cobraStringValueOrDefault(f, PruneModeFlag.Name, PruneModeFlag.Value)
 	pruneBlockDistance := mustDistance(prune.ParseBlocksDistance(cobraStringValueOrDefault(f, PruneBlocksDistanceFlag.Name, PruneBlocksDistanceFlag.Value), PruneBlocksDistanceFlag.Name))
 	pruneDistance := mustDistance(prune.ParseHistoryDistance(cobraStringValueOrDefault(f, PruneDistanceFlag.Name, PruneDistanceFlag.Value), PruneDistanceFlag.Name))
@@ -461,7 +461,7 @@ func setEmbeddedRpcDaemon(ctx *cli.Command, cfg *nodecfg.Config, logger log.Logg
 			WriteTimeout: ctx.Duration(AuthRpcWriteTimeoutFlag.Name),
 			IdleTimeout:  ctx.Duration(AuthRpcIdleTimeoutFlag.Name),
 		},
-		SavmCallTimeout:            ctx.Duration(SavmCallTimeoutFlag.Name),
+		EvmCallTimeout:            ctx.Duration(EvmCallTimeoutFlag.Name),
 		OverlayGetLogsTimeout:     ctx.Duration(OverlayGetLogsFlag.Name),
 		OverlayReplayBlockTimeout: ctx.Duration(OverlayReplayBlockFlag.Name),
 		WebsocketPort:             ctx.Int(utils.WSPortFlag.Name),

@@ -44,7 +44,7 @@ var (
 
 // Seal implements rules.Engine, attempting to find a nonce that satisfies
 // the block's difficulty requirements.
-func (silash *Silash) Seal(chain rules.ChainHeaderReader, block *types.BlockWithReceipts, results chan<- *types.BlockWithReceipts, stop <-chan struct{}) error {
+func (silash *Ethash) Seal(chain rules.ChainHeaderReader, block *types.BlockWithReceipts, results chan<- *types.BlockWithReceipts, stop <-chan struct{}) error {
 	// If we're running a shared PoW, delegate sealing to it
 	if silash.shared != nil {
 		return silash.shared.Seal(chain, block, results, stop)
@@ -70,7 +70,7 @@ type remoteSealer struct {
 	currentBlock *types.Block
 	currentWork  [4]string
 
-	silash       *Silash
+	silash       *Ethash
 	noverify     bool
 	results      chan<- *types.BlockWithReceipts
 	workCh       chan *sealTask   // Notification channel to push new work and relative result channel to remote sealer
@@ -112,7 +112,7 @@ type sealWork struct {
 	res  chan [4]string
 }
 
-func startRemoteSealer(silash *Silash, noverify bool) *remoteSealer {
+func startRemoteSealer(silash *Ethash, noverify bool) *remoteSealer {
 	s := &remoteSealer{
 		silash:       silash,
 		noverify:     noverify,
@@ -132,7 +132,7 @@ func startRemoteSealer(silash *Silash, noverify bool) *remoteSealer {
 
 func (s *remoteSealer) loop() {
 	defer func() {
-		s.silash.config.Log.Trace("Silash remote sealer is exiting")
+		s.silash.config.Log.Trace("Ethash remote sealer is exiting")
 		close(s.exitCh)
 	}()
 
@@ -250,7 +250,7 @@ func (s *remoteSealer) submitWork(nonce types.BlockNonce, mixDigest common.Hash,
 	}
 	// Make sure the result channel is assigned.
 	if s.results == nil {
-		s.silash.config.Log.Warn("Silash result channel is empty, submitted mining result is rejected")
+		s.silash.config.Log.Warn("Ethash result channel is empty, submitted mining result is rejected")
 		return false
 	}
 	s.silash.config.Log.Trace("Verified correct proof-of-work", "sealhash", sealhash, "elapsed", common.PrettyDuration(time.Since(start)))

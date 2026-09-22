@@ -76,10 +76,10 @@ func BenchOverlayGetLogs(erigonURL string, needCompare bool, blockFrom uint64, b
 			accountSet := extractAccountMap(&mag)
 			for account := range accountSet {
 
-				requestSil := reqGen.getLogs(prevBn, bn, account)
+				requestEth := reqGen.getLogs(prevBn, bn, account)
 				requestOverlay := reqGen.getOverlayLogs(prevBn, bn, account)
 				errCtx := fmt.Sprintf("account %x blocks %d-%d", account, prevBn, bn)
-				if err := requestAndCompareErigon(requestSil, requestOverlay, "sil_getLogs", "overlay_getLogs", errCtx, reqGen, needCompare, rec, errs, resultsCh,
+				if err := requestAndCompareErigon(requestEth, requestOverlay, "sil_getLogs", "overlay_getLogs", errCtx, reqGen, needCompare, rec, errs, resultsCh,
 					/* insertOnlyIfSuccess */ false); err != nil {
 					fmt.Println(err)
 					return err
@@ -88,10 +88,10 @@ func BenchOverlayGetLogs(erigonURL string, needCompare bool, blockFrom uint64, b
 				// All combination of account and one topic
 				for _, topic := range topics {
 
-					requestSil = reqGen.getLogs1(prevBn, bn+10000, account, topic)
+					requestEth = reqGen.getLogs1(prevBn, bn+10000, account, topic)
 					requestOverlay := reqGen.getOverlayLogs1(prevBn, bn+10000, account, topic)
 					errCtx := fmt.Sprintf("account %x topic %x blocks %d-%d", account, topic, prevBn, bn)
-					if err := requestAndCompareErigon(requestSil, requestOverlay, "sil_getLogs", "overlay_getLogs", errCtx, reqGen, needCompare, rec, errs, resultsCh,
+					if err := requestAndCompareErigon(requestEth, requestOverlay, "sil_getLogs", "overlay_getLogs", errCtx, reqGen, needCompare, rec, errs, resultsCh,
 						/* insertOnlyIfSuccess */ false); err != nil {
 						fmt.Println(err)
 						return err
@@ -105,10 +105,10 @@ func BenchOverlayGetLogs(erigonURL string, needCompare bool, blockFrom uint64, b
 						idx2++
 					}
 
-					requestSil = reqGen.getLogs2(prevBn, bn+100000, account, topics[idx1], topics[idx2])
+					requestEth = reqGen.getLogs2(prevBn, bn+100000, account, topics[idx1], topics[idx2])
 					requestOverlay := reqGen.getOverlayLogs2(prevBn, bn+100000, account, topics[idx1], topics[idx2])
 					errCtx := fmt.Sprintf("account %x topic1 %x topic2 %x blocks %d-%d", account, topics[idx1], topics[idx2], prevBn, bn)
-					if err := requestAndCompareErigon(requestSil, requestOverlay, "sil_getLogs", "overlay_getLogs", errCtx, reqGen, needCompare, rec, errs, resultsCh,
+					if err := requestAndCompareErigon(requestEth, requestOverlay, "sil_getLogs", "overlay_getLogs", errCtx, reqGen, needCompare, rec, errs, resultsCh,
 						/* insertOnlyIfSuccess */ false); err != nil {
 						fmt.Println(err)
 						return err

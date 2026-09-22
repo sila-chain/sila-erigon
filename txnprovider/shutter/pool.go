@@ -34,14 +34,14 @@ import (
 	"github.com/sila-chain/sila-erigon/execution/types"
 	"github.com/sila-chain/sila-erigon/txnprovider"
 	"github.com/sila-chain/sila-erigon/txnprovider/shutter/internal/proto"
-	"github.com/sila-chain/sila-erigon/txnprovider/shutter/shuttsrcfg"
+	"github.com/sila-chain/sila-erigon/txnprovider/shutter/shuttercfg"
 )
 
 var _ txnprovider.TxnProvider = (*Pool)(nil)
 
 type Pool struct {
 	logger                  log.Logger
-	config                  shuttsrcfg.Config
+	config                  shuttercfg.Config
 	chainConfig             *chain.Config
 	baseTxnProvider         txnprovider.TxnProvider
 	blockListener           *BlockListener
@@ -57,7 +57,7 @@ type Pool struct {
 
 func NewPool(
 	logger log.Logger,
-	config shuttsrcfg.Config,
+	config shuttercfg.Config,
 	chainConfig *chain.Config,
 	baseTxnProvider txnprovider.TxnProvider,
 	contractBackend bind.ContractBackend,
@@ -285,9 +285,9 @@ func (p *Pool) ProvideTxns(ctx context.Context, opts ...txnprovider.ProvideOptio
 		return p.baseTxnProvider.ProvideTxns(ctx, opts...)
 	}
 
-	isSilaAmsterdam := p.chainConfig.IsSilaAmsterdam(blockTime)
-	isSIP3860 := p.chainConfig.IsSilaShanghai(blockTime)
-	isSIP7623 := p.chainConfig.IsSilaPrague(blockTime)
+	isAmsterdam := p.chainConfig.IsAmsterdam(blockTime)
+	isEIP3860 := p.chainConfig.IsShanghai(blockTime)
+	isEIP7623 := p.chainConfig.IsPrague(blockTime)
 	availableGas := provideOpts.GasTarget
 	txnsIdFilter := provideOpts.TxnIdsFilter
 	txns := make([]types.Transaction, 0, len(decryptedTxns.Transactions))
@@ -308,14 +308,14 @@ func (p *Pool) ProvideTxns(ctx context.Context, opts ...txnprovider.ProvideOptio
 			IsContractCreation: txn.IsContractDeploy(),
 			IsSelfTransfer:     senderOk && to != nil && txnSender.Value() == *to,
 			HasValue:           !txn.GetValue().IsZero(),
-			IsSIP2:             true,
-			IsSIP2028:          true,
-			IsSIP3860:          isSIP3860,
-			IsSIP7623:          isSIP7623,
-			IsSIP7976:          isSilaAmsterdam,
-			IsSIP7981:          isSilaAmsterdam,
-			IsSIP8037:          isSilaAmsterdam,
-			IsSIP2780:          isSilaAmsterdam,
+			IsEIP2:             true,
+			IsEIP2028:          true,
+			IsEIP3860:          isEIP3860,
+			IsEIP7623:          isEIP7623,
+			IsEIP7976:          isAmsterdam,
+			IsEIP7981:          isAmsterdam,
+			IsEIP8037:          isAmsterdam,
+			IsEIP2780:          isAmsterdam,
 			IsAATxn:            isAATxn,
 		})
 		if overflow {
@@ -329,7 +329,7 @@ func (p *Pool) ProvideTxns(ctx context.Context, opts ...txnprovider.ProvideOptio
 			continue
 		}
 		intrinsicRegularGas := intrinsicGasResult.RegularGas
-		if isSIP7623 && intrinsicGasResult.FloorGasCost > intrinsicRegularGas {
+		if isEIP7623 && intrinsicGasResult.FloorGasCost > intrinsicRegularGas {
 			intrinsicRegularGas = intrinsicGasResult.FloorGasCost
 		}
 		blobGas := txn.GetBlobGas()

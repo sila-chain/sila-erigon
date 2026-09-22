@@ -18,9 +18,9 @@
 // along with Erigon. If not, see <http://www.gnu.org/licenses/>.
 
 // opcountTracer is a sample tracer that just counts the number of instructions
-// executed by the SAVM before the transaction terminated.
+// executed by the EVM before the transaction terminated.
 {
-	// count tracks the number of SAVM instructions executed.
+	// count tracks the number of EVM instructions executed.
 	count: 0,
 
 		// step is invoked for every opcode that the VM executes.

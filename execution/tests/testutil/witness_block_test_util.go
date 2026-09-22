@@ -25,7 +25,7 @@ import (
 )
 
 // ExpectedWitness is the per-block executionWitness as stored in the EEST
-// zksavm fixtures: three arrays of RLP-hex strings, no keys field.
+// zkevm fixtures: three arrays of RLP-hex strings, no keys field.
 type ExpectedWitness struct {
 	State   []hexutil.Bytes `json:"state"`
 	Codes   []hexutil.Bytes `json:"codes"`

@@ -28,7 +28,7 @@ import (
 	"sync"
 	"sync/atomic"
 
-	gosilkzg "github.com/crate-crypto/go-sil-kzg"
+	goethkzg "github.com/crate-crypto/go-eth-kzg"
 	"github.com/spf13/afero"
 
 	"github.com/sila-chain/sila-erigon/cl/clparams"
@@ -136,7 +136,7 @@ func (bs *BlobStore) ReadBlobSidecars(ctx context.Context, slot uint64, blockRoo
 	kzgCommitmentsLength := binary.LittleEndian.Uint32(val)
 
 	var blobSidecars []*cltypes.BlobSidecar
-	for i := uint32(0); i < kzgCommitmentsLength; i++ {
+	for i := range kzgCommitmentsLength {
 		_, filePath := blobSidecarFilePath(slot, uint64(i), blockRoot)
 		file, err := bs.fs.Open(filePath)
 		if err != nil {
@@ -226,7 +226,7 @@ func (bs *BlobStore) RemoveBlobSidecars(ctx context.Context, slot uint64, blockR
 		return nil
 	}
 	kzgCommitmentsLength := binary.LittleEndian.Uint32(val)
-	for i := uint32(0); i < kzgCommitmentsLength; i++ {
+	for i := range kzgCommitmentsLength {
 		_, filePath := blobSidecarFilePath(slot, uint64(i), blockRoot)
 		if err := bs.fs.Remove(filePath); err != nil {
 			return err
@@ -304,20 +304,18 @@ func VerifyAgainstIdentifiersAndInsertIntoTheBlobStore(ctx context.Context, stor
 	var errAtomic atomic.Value
 	var wg sync.WaitGroup
 	for _, sds := range storableSidecars {
-		wg.Add(1)
-		go func(sds *sidecarsPayload) {
-			defer wg.Done()
-			blobs := make([]*gosilkzg.Blob, len(sds.sidecars))
+		wg.Go(func() {
+			blobs := make([]*goethkzg.Blob, len(sds.sidecars))
 			for i, sidecar := range sds.sidecars {
-				blobs[i] = (*gosilkzg.Blob)(&sidecar.Blob)
+				blobs[i] = (*goethkzg.Blob)(&sidecar.Blob)
 			}
-			kzgCommitments := make([]gosilkzg.KZGCommitment, len(sds.sidecars))
+			kzgCommitments := make([]goethkzg.KZGCommitment, len(sds.sidecars))
 			for i, sidecar := range sds.sidecars {
-				kzgCommitments[i] = gosilkzg.KZGCommitment(sidecar.KzgCommitment)
+				kzgCommitments[i] = goethkzg.KZGCommitment(sidecar.KzgCommitment)
 			}
-			kzgProofs := make([]gosilkzg.KZGProof, len(sds.sidecars))
+			kzgProofs := make([]goethkzg.KZGProof, len(sds.sidecars))
 			for i, sidecar := range sds.sidecars {
-				kzgProofs[i] = gosilkzg.KZGProof(sidecar.KzgProof)
+				kzgProofs[i] = goethkzg.KZGProof(sidecar.KzgProof)
 			}
 			if err := kzgCtx.VerifyBlobKZGProofBatch(blobs, kzgCommitments, kzgProofs); err != nil {
 				errAtomic.Store(errors.New("sidecar is wrong"))
@@ -329,7 +327,7 @@ func VerifyAgainstIdentifiersAndInsertIntoTheBlobStore(ctx context.Context, stor
 				inserted.Add(uint64(len(sds.sidecars)))
 			}
 
-		}(sds)
+		})
 	}
 	wg.Wait()
 	if err := errAtomic.Load(); err != nil {

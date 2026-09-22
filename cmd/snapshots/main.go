@@ -74,7 +74,7 @@ func main() {
 
 			ctx, cancel := context.WithCancel(ctx)
 
-			// setup periodic logging and promsileus updates
+			// setup periodic logging and prometheus updates
 			go mem.LogMemStats(ctx, logger)
 			go disk.UpdateDiskStats(ctx, logger)
 

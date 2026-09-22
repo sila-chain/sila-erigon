@@ -85,7 +85,7 @@ func LogMemStats(ctx context.Context, logger log.Logger) {
 			l = append(l, "alloc", common.ByteCount(m.Alloc), "sys", common.ByteCount(m.Sys))
 
 			logger.Info("[mem] memory stats", l...)
-			UpdatePromsileusVirtualMemStats(vm)
+			UpdatePrometheusVirtualMemStats(vm)
 		}
 	}
 }

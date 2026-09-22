@@ -35,9 +35,9 @@ type BeaconStateUpgradable interface {
 	UpgradeToAltair() error
 	UpgradeToBellatrix() error
 	UpgradeToCapella() error
-	UpgradeToSilaDeneb() error
+	UpgradeToDeneb() error
 	UpgradeToElectra() error
-	UpgradeToSilaFulu() error
+	UpgradeToFulu() error
 	UpgradeToGloas() error
 }
 
@@ -119,8 +119,8 @@ type BeaconStateMutator interface {
 	SetEffectiveBalanceForValidatorAtIndex(index int, balance uint64)
 	SetActivationEpochForValidatorAtIndex(index int, epoch uint64)
 	SetActivationEligibilityEpochForValidatorAtIndex(index int, epoch uint64)
-	SetSil1Data(sil1Data *cltypes.Sil1Data)
-	SetSil1DepositIndex(sil1DepositIndex uint64)
+	SetEth1Data(eth1Data *cltypes.Eth1Data)
+	SetEth1DepositIndex(eth1DepositIndex uint64)
 	SetValidatorSlashed(index int, slashed bool) error
 	SetValidatorMinCurrentInclusionDelayAttestation(index int, value *solid.PendingAttestation) error
 	SetValidatorIsCurrentMatchingSourceAttester(index int, value bool) error
@@ -142,7 +142,7 @@ type BeaconStateMutator interface {
 	SetFinalizedCheckpoint(finalizedCheckpoint solid.Checkpoint)
 	SetCurrentSyncCommittee(currentSyncCommittee *solid.SyncCommittee)
 	SetNextSyncCommittee(nextSyncCommittee *solid.SyncCommittee)
-	SetLatestExecutionPayloadHeader(header *cltypes.Sil1Header)
+	SetLatestExecutionPayloadHeader(header *cltypes.Eth1Header)
 	SetNextWithdrawalIndex(index uint64)
 	SetNextWithdrawalValidatorIndex(index uint64)
 	SetInactivityScores(scores []uint64)
@@ -168,7 +168,7 @@ type BeaconStateMutator interface {
 	SetLatestExecutionPayloadBid(bid *cltypes.ExecutionPayloadBid)
 	SetPtcWindow(ptcWindow *solid.VectorSSZ[solid.Uint64VectorSSZ])
 
-	AddSil1DataVote(vote *cltypes.Sil1Data)
+	AddEth1DataVote(vote *cltypes.Eth1Data)
 	AddValidator(validator solid.Validator, balance uint64)
 	AddHistoricalSummary(summary *cltypes.HistoricalSummary)
 	AddHistoricalRoot(root common.Hash)
@@ -184,7 +184,7 @@ type BeaconStateMutator interface {
 	AppendPendingPartialWithdrawal(withdrawal *solid.PendingPartialWithdrawal)
 	AppendPendingConsolidation(consolidation *solid.PendingConsolidation)
 
-	ResetSil1DataVotes()
+	ResetEth1DataVotes()
 	ResetEpochParticipation()
 	ResetHistoricalSummaries()
 	ResetCurrentEpochAttestations()
@@ -225,9 +225,9 @@ type BeaconStateMinimal interface {
 	LatestBlockHeader() cltypes.BeaconBlockHeader
 	BlockRoots() solid.HashVectorSSZ
 	StateRoots() solid.HashVectorSSZ
-	Sil1Data() *cltypes.Sil1Data
-	Sil1DataVotes() *solid.ListSSZ[*cltypes.Sil1Data]
-	Sil1DepositIndex() uint64
+	Eth1Data() *cltypes.Eth1Data
+	Eth1DataVotes() *solid.ListSSZ[*cltypes.Eth1Data]
+	Eth1DepositIndex() uint64
 	ValidatorSet() *solid.ValidatorSet
 	PreviousEpochParticipation() *solid.ParticipationBitList
 
@@ -246,7 +246,7 @@ type BeaconStateMinimal interface {
 	ValidatorInactivityScore(index int) (uint64, error)
 	CurrentSyncCommittee() *solid.SyncCommittee
 	NextSyncCommittee() *solid.SyncCommittee
-	LatestExecutionPayloadHeader() *cltypes.Sil1Header
+	LatestExecutionPayloadHeader() *cltypes.Eth1Header
 	NextWithdrawalIndex() uint64
 	NextWithdrawalValidatorIndex() uint64
 	// HistoricalSummary has no accessor yet.

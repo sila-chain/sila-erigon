@@ -35,10 +35,10 @@ import (
 )
 
 var ProtocolToString = map[uint]string{
-	direct.SIL68: "sil68",
-	direct.SIL69: "sil69",
-	direct.SIL70: "sil70",
-	direct.SIL71: "sil71",
+	direct.ETH68: "eth68",
+	direct.ETH69: "eth69",
+	direct.ETH70: "eth70",
+	direct.ETH71: "eth71",
 }
 
 // ProtocolName is the official short name of the `sil` protocol used during
@@ -49,7 +49,7 @@ const ProtocolName = "sil"
 const maxMessageSize = 10 * 1024 * 1024
 const ProtocolMaxMsgSize = maxMessageSize
 
-var ProtocolLengths = map[uint]uint64{direct.SIL68: 17, direct.SIL69: 18, direct.SIL70: 18, direct.SIL71: 20}
+var ProtocolLengths = map[uint]uint64{direct.ETH68: 17, direct.ETH69: 18, direct.ETH70: 18, direct.ETH71: 20}
 
 const (
 	// Protocol messages in sil/64
@@ -76,7 +76,7 @@ const (
 )
 
 var ToProto = map[uint]map[uint64]sentryproto.MessageId{
-	direct.SIL68: {
+	direct.ETH68: {
 		GetBlockHeadersMsg:            sentryproto.MessageId_GET_BLOCK_HEADERS_66,
 		BlockHeadersMsg:               sentryproto.MessageId_BLOCK_HEADERS_66,
 		GetBlockBodiesMsg:             sentryproto.MessageId_GET_BLOCK_BODIES_66,
@@ -90,7 +90,7 @@ var ToProto = map[uint]map[uint64]sentryproto.MessageId{
 		GetPooledTransactionsMsg:      sentryproto.MessageId_GET_POOLED_TRANSACTIONS_66,
 		PooledTransactionsMsg:         sentryproto.MessageId_POOLED_TRANSACTIONS_66,
 	},
-	direct.SIL69: {
+	direct.ETH69: {
 		StatusMsg:                     sentryproto.MessageId_STATUS_69,
 		GetBlockHeadersMsg:            sentryproto.MessageId_GET_BLOCK_HEADERS_66,
 		BlockHeadersMsg:               sentryproto.MessageId_BLOCK_HEADERS_66,
@@ -106,7 +106,7 @@ var ToProto = map[uint]map[uint64]sentryproto.MessageId{
 		PooledTransactionsMsg:         sentryproto.MessageId_POOLED_TRANSACTIONS_66,
 		BlockRangeUpdateMsg:           sentryproto.MessageId_BLOCK_RANGE_UPDATE_69, // Modified in sil/69
 	},
-	direct.SIL70: {
+	direct.ETH70: {
 		StatusMsg:                     sentryproto.MessageId_STATUS_69,
 		GetBlockHeadersMsg:            sentryproto.MessageId_GET_BLOCK_HEADERS_66,
 		BlockHeadersMsg:               sentryproto.MessageId_BLOCK_HEADERS_66,
@@ -122,7 +122,7 @@ var ToProto = map[uint]map[uint64]sentryproto.MessageId{
 		PooledTransactionsMsg:         sentryproto.MessageId_POOLED_TRANSACTIONS_66,
 		BlockRangeUpdateMsg:           sentryproto.MessageId_BLOCK_RANGE_UPDATE_69,
 	},
-	direct.SIL71: {
+	direct.ETH71: {
 		StatusMsg:                     sentryproto.MessageId_STATUS_69,
 		GetBlockHeadersMsg:            sentryproto.MessageId_GET_BLOCK_HEADERS_66,
 		BlockHeadersMsg:               sentryproto.MessageId_BLOCK_HEADERS_66,
@@ -144,7 +144,7 @@ var ToProto = map[uint]map[uint64]sentryproto.MessageId{
 }
 
 var FromProto = map[uint]map[sentryproto.MessageId]uint64{
-	direct.SIL68: {
+	direct.ETH68: {
 		sentryproto.MessageId_GET_BLOCK_HEADERS_66:             GetBlockHeadersMsg,
 		sentryproto.MessageId_BLOCK_HEADERS_66:                 BlockHeadersMsg,
 		sentryproto.MessageId_GET_BLOCK_BODIES_66:              GetBlockBodiesMsg,
@@ -158,7 +158,7 @@ var FromProto = map[uint]map[sentryproto.MessageId]uint64{
 		sentryproto.MessageId_GET_POOLED_TRANSACTIONS_66:       GetPooledTransactionsMsg,
 		sentryproto.MessageId_POOLED_TRANSACTIONS_66:           PooledTransactionsMsg,
 	},
-	direct.SIL69: {
+	direct.ETH69: {
 		sentryproto.MessageId_GET_BLOCK_HEADERS_66:             GetBlockHeadersMsg,
 		sentryproto.MessageId_BLOCK_HEADERS_66:                 BlockHeadersMsg,
 		sentryproto.MessageId_GET_BLOCK_BODIES_66:              GetBlockBodiesMsg,
@@ -173,7 +173,7 @@ var FromProto = map[uint]map[sentryproto.MessageId]uint64{
 		sentryproto.MessageId_POOLED_TRANSACTIONS_66:           PooledTransactionsMsg,
 		sentryproto.MessageId_BLOCK_RANGE_UPDATE_69:            BlockRangeUpdateMsg,
 	},
-	direct.SIL70: {
+	direct.ETH70: {
 		sentryproto.MessageId_GET_BLOCK_HEADERS_66:             GetBlockHeadersMsg,
 		sentryproto.MessageId_BLOCK_HEADERS_66:                 BlockHeadersMsg,
 		sentryproto.MessageId_GET_BLOCK_BODIES_66:              GetBlockBodiesMsg,
@@ -188,7 +188,7 @@ var FromProto = map[uint]map[sentryproto.MessageId]uint64{
 		sentryproto.MessageId_POOLED_TRANSACTIONS_66:           PooledTransactionsMsg,
 		sentryproto.MessageId_BLOCK_RANGE_UPDATE_69:            BlockRangeUpdateMsg,
 	},
-	direct.SIL71: {
+	direct.ETH71: {
 		sentryproto.MessageId_GET_BLOCK_HEADERS_66:             GetBlockHeadersMsg,
 		sentryproto.MessageId_BLOCK_HEADERS_66:                 BlockHeadersMsg,
 		sentryproto.MessageId_GET_BLOCK_BODIES_66:              GetBlockBodiesMsg,

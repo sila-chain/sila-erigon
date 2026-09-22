@@ -29,7 +29,7 @@ func TestBuildAttestationSubmission_Electra(t *testing.T) {
 	sig := common.Bytes96{0x01, 0x02, 0x03}
 	sub := buildAttestationSubmission(clparams.ElectraVersion, 3, 7, testAttData(), sig, 4, 1)
 
-	require.Equal(t, "/sil/v2/beacon/pool/attestations", sub.path)
+	require.Equal(t, "/sila/v2/beacon/pool/attestations", sub.path)
 	require.Equal(t, clparams.ElectraVersion.String(), sub.version)
 
 	raw, err := json.Marshal(sub.body)
@@ -53,7 +53,7 @@ func TestBuildAttestationSubmission_PreElectra(t *testing.T) {
 	sig := common.Bytes96{0x09}
 	sub := buildAttestationSubmission(clparams.SilaDenebVersion, 0, 7, testAttData(), sig, 4, 1)
 
-	require.Equal(t, "/sil/v1/beacon/pool/attestations", sub.path)
+	require.Equal(t, "/sila/v1/beacon/pool/attestations", sub.path)
 	require.Empty(t, sub.version)
 
 	raw, err := json.Marshal(sub.body)

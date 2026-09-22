@@ -16,23 +16,23 @@
 
 package metrics
 
-import "github.com/promsileus/client_golang/promsileus"
+import "github.com/prometheus/client_golang/prometheus"
 
-// Since we wrapped promsileus.Counter into a custom interface, we need to wrap promsileus.CounterVec into a custom struct
+// Since we wrapped prometheus.Counter into a custom interface, we need to wrap prometheus.CounterVec into a custom struct
 type CounterVec struct {
-	*promsileus.CounterVec
+	*prometheus.CounterVec
 }
 
-func (cv *CounterVec) Collect(ch chan<- promsileus.Metric) {
+func (cv *CounterVec) Collect(ch chan<- prometheus.Metric) {
 	cv.MetricVec.Collect(ch)
 }
 
-func (cv *CounterVec) CurryWith(labels promsileus.Labels) (*CounterVec, error) {
+func (cv *CounterVec) CurryWith(labels prometheus.Labels) (*CounterVec, error) {
 	cv2, err := cv.CounterVec.CurryWith(labels)
 	return &CounterVec{cv2}, err
 }
 
-func (cv *CounterVec) Delete(labels promsileus.Labels) bool {
+func (cv *CounterVec) Delete(labels prometheus.Labels) bool {
 	return cv.CounterVec.MetricVec.Delete(labels)
 }
 
@@ -40,15 +40,15 @@ func (cv *CounterVec) DeleteLabelValues(lvs ...string) bool {
 	return cv.CounterVec.MetricVec.DeleteLabelValues(lvs...)
 }
 
-func (cv *CounterVec) DeletePartialMatch(labels promsileus.Labels) int {
+func (cv *CounterVec) DeletePartialMatch(labels prometheus.Labels) int {
 	return cv.CounterVec.MetricVec.DeletePartialMatch(labels)
 }
 
-func (cv *CounterVec) Describe(ch chan<- *promsileus.Desc) {
+func (cv *CounterVec) Describe(ch chan<- *prometheus.Desc) {
 	cv.CounterVec.MetricVec.Describe(ch)
 }
 
-func (cv *CounterVec) GetMetricWith(labels promsileus.Labels) (Counter, error) {
+func (cv *CounterVec) GetMetricWith(labels prometheus.Labels) (Counter, error) {
 	c, err := cv.CounterVec.GetMetricWith(labels)
 	return &counter{c}, err
 }
@@ -58,7 +58,7 @@ func (cv *CounterVec) GetMetricWithLabelValues(lvs ...string) (Counter, error) {
 	return &counter{c}, err
 }
 
-func (cv *CounterVec) MustCurryWith(labels promsileus.Labels) *CounterVec {
+func (cv *CounterVec) MustCurryWith(labels prometheus.Labels) *CounterVec {
 	return &CounterVec{cv.CounterVec.MustCurryWith(labels)}
 }
 
@@ -66,7 +66,7 @@ func (cv *CounterVec) Reset() {
 	cv.CounterVec.MetricVec.Reset()
 }
 
-func (cv *CounterVec) With(labels promsileus.Labels) Counter {
+func (cv *CounterVec) With(labels prometheus.Labels) Counter {
 	return &counter{cv.CounterVec.With(labels)}
 }
 

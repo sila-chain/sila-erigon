@@ -17,6 +17,7 @@
 package builder
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -31,7 +32,7 @@ import (
 	"github.com/sila-chain/sila-erigon/db/kv"
 	"github.com/sila-chain/sila-erigon/db/rawdb"
 	"github.com/sila-chain/sila-erigon/db/state/execctx"
-	"github.com/sila-chain/sila-erigon/execution/builder/buildsrcfg"
+	"github.com/sila-chain/sila-erigon/execution/builder/buildercfg"
 	"github.com/sila-chain/sila-erigon/execution/chain"
 	"github.com/sila-chain/sila-erigon/execution/exec"
 	"github.com/sila-chain/sila-erigon/execution/protocol/misc"
@@ -43,13 +44,13 @@ import (
 )
 
 type BuilderState struct {
-	BuilderConfig   *buildsrcfg.BuilderConfig
+	BuilderConfig   *buildercfg.BuilderConfig
 	PendingResultCh chan *types.Block
 	BuilderResultCh chan *types.BlockWithReceipts
 	BuiltBlock      *exec.AssembledBlock
 }
 
-func NewBuilderState(cfg *buildsrcfg.BuilderConfig) BuilderState {
+func NewBuilderState(cfg *buildercfg.BuilderConfig) BuilderState {
 	return BuilderState{
 		BuilderConfig:   cfg,
 		PendingResultCh: make(chan *types.Block, 1),
@@ -91,7 +92,7 @@ func createBlock(ctx context.Context, sd *execctx.SharedDomains, tx kv.TemporalT
 	current := cfg.builder.BuiltBlock
 	*current = exec.AssembledBlock{}    // always start with a clean state
 	var txPoolLocals []accounts.Address //txPoolV2 has no concept of local addresses (yet?)
-	coinbase := accounts.InternAddress(cfg.builder.BuilderConfig.Silerbase)
+	coinbase := accounts.InternAddress(cfg.builder.BuilderConfig.Etherbase)
 
 	const (
 		// staleThreshold is the maximum depth of the acceptable stale block.
@@ -107,11 +108,11 @@ func createBlock(ctx context.Context, sd *execctx.SharedDomains, tx kv.TemporalT
 		return fmt.Errorf("wrong head block: %x (current) vs %x (requested)", parent.Hash(), cfg.blockBuilderParameters.ParentHash)
 	}
 
-	if cfg.builder.BuilderConfig.Silerbase == (common.Address{}) {
+	if cfg.builder.BuilderConfig.Etherbase == (common.Address{}) {
 		if cfg.blockBuilderParameters == nil {
-			return errors.New("refusing to build without silerbase")
+			return errors.New("refusing to build without etherbase")
 		}
-		// If we do not have an silerbase, let's use the suggested one
+		// If we do not have an etherbase, let's use the suggested one
 		coinbase = accounts.InternAddress(cfg.blockBuilderParameters.SuggestedFeeRecipient)
 	}
 
@@ -127,7 +128,7 @@ func createBlock(ctx context.Context, sd *execctx.SharedDomains, tx kv.TemporalT
 		if number == nil {
 			return nil
 		}
-		for i := 0; i < n; i++ {
+		for range n {
 			block, _, _ := cfg.blockReader.BlockWithSenders(context.Background(), tx, hash, *number)
 			if block == nil {
 				break
@@ -213,7 +214,7 @@ func createBlock(ctx context.Context, sd *execctx.SharedDomains, tx kv.TemporalT
 	if daoBlock := cfg.chainConfig.DAOForkBlock; daoBlock != nil {
 		// Check whether the block is among the fork extra-override range
 		if header.Number.Uint64() >= *daoBlock && header.Number.Uint64() < *daoBlock+misc.DAOForkExtraRange {
-			header.Extra = common.Copy(misc.DAOForkBlockExtra)
+			header.Extra = bytes.Clone(misc.DAOForkBlockExtra)
 		}
 	}
 

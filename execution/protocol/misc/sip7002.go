@@ -25,7 +25,7 @@ import (
 	"github.com/sila-chain/sila-erigon/execution/types/accounts"
 )
 
-// See https://github.com/sila-chain/SIPs/blob/master/SIPS/sip-7002.md#system-call
+// See https://github.com/ethereum/SIPs/blob/master/SIPS/sip-7002.md#system-call
 func DequeueWithdrawalRequests7002(syscall rules.SystemCall, state *state.IntraBlockState, withdrawalRequestAddress accounts.Address) (*types.FlatRequest, error) {
 	codeSize, err := state.GetCodeSize(withdrawalRequestAddress)
 	if err != nil {

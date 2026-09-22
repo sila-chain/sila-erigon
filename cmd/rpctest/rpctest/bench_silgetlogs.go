@@ -34,7 +34,7 @@ import (
 	"github.com/sila-chain/sila-erigon/common/log/v3"
 )
 
-// BenchSilGetLogs compares response of Erigon with Geth
+// BenchEthGetLogs compares response of Erigon with Geth
 // but also can be used for comparing RPCDaemon with Geth or infura
 // parameters:
 // needCompare - if false - doesn't call Erigon and doesn't compare responses
@@ -42,7 +42,7 @@ import (
 //	false value - to generate vegeta files, it's faster but we can generate vegeta files for Geth and Erigon
 //	recordFile stores all sil_getlogs returned with success
 //	errorFile stores information when erigon and geth doesn't return same data
-func BenchSilGetLogs(erigonURL, gethURL string, needCompare bool, blockFrom uint64, blockTo uint64, recordFile string, errorFile string) error {
+func BenchEthGetLogs(erigonURL, gethURL string, needCompare bool, blockFrom uint64, blockTo uint64, recordFile string, errorFile string) error {
 	setRoutes(erigonURL, gethURL)
 
 	rec, errs, cleanup, err := openWriters(recordFile, errorFile)
@@ -341,7 +341,7 @@ func SilGetLogsInvariants(ctx context.Context, erigonURL, gethURL string, needCo
 	return nil
 }
 
-func BenchSilGetLogsRandomBlock(erigonURL string, concurentRequests int) error {
+func BenchEthGetLogsRandomBlock(erigonURL string, concurentRequests int) error {
 	setRoutes(erigonURL, "")
 
 	reqGen := &RequestGenerator{}

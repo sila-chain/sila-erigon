@@ -186,7 +186,7 @@ func TestPublisher_PublishBlockRangeUpdate(t *testing.T) {
 
 		pt.sentryClient.EXPECT().
 			HandShake(gomock.Any(), gomock.Any(), gomock.Any()).
-			Return(&sentryproto.HandShakeReply{Protocol: sentryproto.Protocol_SIL69}, nil).
+			Return(&sentryproto.HandShakeReply{Protocol: sentryproto.Protocol_ETH69}, nil).
 			Times(1)
 
 		packet := sil.BlockRangeUpdatePacket{

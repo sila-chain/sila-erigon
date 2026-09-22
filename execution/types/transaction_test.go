@@ -42,7 +42,7 @@ import (
 )
 
 // The values in those tests are from the Transaction Tests
-// at github.com/sila-chain/tests.
+// at github.com/ethereum/tests.
 var (
 	testAddr = common.HexToAddress("b94f5374fce5edbc8e2a8697c15331677e6ebf0b")
 
@@ -65,7 +65,7 @@ var (
 		common.Hex2Bytes("98ff921201554726367d2be8c804a7ff89ccf285ebc57dff8ae4c44b9c19ac4a8887321be575c8095f789dd4c743dfe42c1820f9231f98a962b210e3ac2452a301"),
 	)
 
-	emptySip2718Tx = &AccessListTx{
+	emptyEip2718Tx = &AccessListTx{
 		ChainID: u256.Num1,
 		LegacyTx: LegacyTx{
 			CommonTx: CommonTx{
@@ -79,7 +79,7 @@ var (
 		},
 	}
 
-	signedSip2718Tx, _ = emptySip2718Tx.WithSignature(
+	signedEip2718Tx, _ = emptyEip2718Tx.WithSignature(
 		*LatestSignerForChainID(uint256.NewInt(1)),
 		common.Hex2Bytes("c9519f4f2b30335884581971573fadf60c6204f59a911df35ee8a540456b266032f1e8e2c5dd761f9e4f88f41c8310aeaba26a8bfcdacfedfa12ec3862d3752101"),
 	)
@@ -116,8 +116,8 @@ func TestDecodeEmptyTypedTx(t *testing.T) {
 	t.Parallel()
 	input := []byte{0x80}
 	_, err := DecodeTransaction(input)
-	if !errors.Is(err, rlp.EOL) {
-		t.Fatal("wrong error:", err)
+	if err == nil || errors.Is(err, rlp.EOL) {
+		t.Fatal("expected a decode error, not EOL:", err)
 	}
 }
 
@@ -209,18 +209,18 @@ func TestTransactionEncode(t *testing.T) {
 	assert.False(t, TypedTransactionMarshalledAsRlpString(txb))
 }
 
-func TestSIP2718TransactionSigHash(t *testing.T) {
+func TestEIP2718TransactionSigHash(t *testing.T) {
 	t.Parallel()
-	if emptySip2718Tx.SigningHash(uint256.NewInt(1)) != common.HexToHash("49b486f0ec0a60dfbbca2d30cb07c9e8ffb2a2ff41f29a1ab6737475f6ff69f3") {
-		t.Errorf("empty SIP-2718 transaction hash mismatch, got %x", emptySip2718Tx.SigningHash(uint256.NewInt(1)))
+	if emptyEip2718Tx.SigningHash(uint256.NewInt(1)) != common.HexToHash("49b486f0ec0a60dfbbca2d30cb07c9e8ffb2a2ff41f29a1ab6737475f6ff69f3") {
+		t.Errorf("empty SIP-2718 transaction hash mismatch, got %x", emptyEip2718Tx.SigningHash(uint256.NewInt(1)))
 	}
-	if signedSip2718Tx.SigningHash(uint256.NewInt(1)) != common.HexToHash("49b486f0ec0a60dfbbca2d30cb07c9e8ffb2a2ff41f29a1ab6737475f6ff69f3") {
-		t.Errorf("signed SIP-2718 transaction hash mismatch, got %x", signedSip2718Tx.SigningHash(uint256.NewInt(1)))
+	if signedEip2718Tx.SigningHash(uint256.NewInt(1)) != common.HexToHash("49b486f0ec0a60dfbbca2d30cb07c9e8ffb2a2ff41f29a1ab6737475f6ff69f3") {
+		t.Errorf("signed SIP-2718 transaction hash mismatch, got %x", signedEip2718Tx.SigningHash(uint256.NewInt(1)))
 	}
 }
 
 // This test checks signature operations on access list transactions.
-func TestSIP2930Signer(t *testing.T) {
+func TestEIP2930Signer(t *testing.T) {
 
 	var (
 		key, _  = crypto.HexToECDSA("b71c71a67e1177ad4e901695e1b4b9ee17ae16c6668d313eac2f96dbcda3f291")
@@ -301,11 +301,11 @@ func TestSIP2930Signer(t *testing.T) {
 	}
 }
 
-func TestSIP2718TransactionEncode(t *testing.T) {
+func TestEIP2718TransactionEncode(t *testing.T) {
 	t.Parallel()
 	// RLP representation
 	{
-		have, err := rlp.EncodeToBytes(signedSip2718Tx)
+		have, err := rlp.EncodeToBytes(signedEip2718Tx)
 		if err != nil {
 			t.Fatalf("encode error: %v", err)
 		}
@@ -318,7 +318,7 @@ func TestSIP2718TransactionEncode(t *testing.T) {
 	// Binary representation
 	{
 		var buf bytes.Buffer
-		if err := signedSip2718Tx.MarshalBinary(&buf); err != nil {
+		if err := signedEip2718Tx.MarshalBinary(&buf); err != nil {
 			t.Fatalf("encode error: %v", err)
 		}
 		have := buf.Bytes()
@@ -329,7 +329,7 @@ func TestSIP2718TransactionEncode(t *testing.T) {
 		assert.False(t, TypedTransactionMarshalledAsRlpString(have))
 	}
 }
-func TestSIP1559TransactionEncode(t *testing.T) {
+func TestEIP1559TransactionEncode(t *testing.T) {
 	t.Parallel()
 	{
 		var buf bytes.Buffer
@@ -401,7 +401,7 @@ func TestTransactionPriceNonceSort(t *testing.T) {
 	t.Parallel()
 	// Generate a batch of accounts to start with
 	keys := make([]*ecdsa.PrivateKey, 25)
-	for i := 0; i < len(keys); i++ {
+	for i := range keys {
 		keys[i], _ = crypto.GenerateKey()
 	}
 	signer := LatestSignerForChainID(nil)
@@ -411,7 +411,7 @@ func TestTransactionPriceNonceSort(t *testing.T) {
 	groups := TransactionsGroupedBySender{}
 	for start, key := range keys {
 		addr := crypto.PubkeyToAddress(key.PublicKey)
-		for i := 0; i < 25; i++ {
+		for i := range 25 {
 			tx, _ := SignTx(NewTransaction(uint64(start+i), common.Address{}, uint256.NewInt(100), 100, uint256.NewInt(uint64(start+i)), nil), *signer, key)
 
 			j, ok := idx[addr]
@@ -438,7 +438,7 @@ func TestTransactionCoding(t *testing.T) {
 		recipient = common.HexToAddress("095e7baea6a6c7c4c2dfeb977efac326af552d87")
 		accesses  = AccessList{{Address: addr, StorageKeys: []common.Hash{{0}}}}
 	)
-	for i := uint64(0); i < 500; i++ {
+	for i := range uint64(500) {
 		var txdata Transaction
 		switch i % 5 {
 		case 0:
@@ -613,7 +613,7 @@ func randIntInRange(_min, _max int) int {
 
 func randAddr() *common.Address {
 	var a common.Address
-	for j := 0; j < 20; j++ {
+	for j := range 20 {
 		a[j] = byte(rand.Intn(255))
 	}
 	return &a
@@ -621,7 +621,7 @@ func randAddr() *common.Address {
 
 func randHash() common.Hash {
 	var h common.Hash
-	for i := 0; i < 32; i++ {
+	for i := range 32 {
 		h[i] = byte(rand.Intn(255))
 	}
 	return h
@@ -629,7 +629,7 @@ func randHash() common.Hash {
 
 func randHashes(n int) []common.Hash {
 	h := make([]common.Hash, n)
-	for i := 0; i < n; i++ {
+	for i := range n {
 		h[i] = randHash()
 	}
 	return h
@@ -638,7 +638,7 @@ func randHashes(n int) []common.Hash {
 func randAccessList() AccessList {
 	size := randIntInRange(4, 10)
 	var result AccessList
-	for i := 0; i < size; i++ {
+	for range size {
 		var tup AccessTuple
 
 		tup.Address = *randAddr()
@@ -685,9 +685,9 @@ func randByte() byte {
 
 func newRandCommitments(size int) BlobKzgs {
 	var result BlobKzgs
-	for i := 0; i < size; i++ {
+	for range size {
 		var arr [LEN_48]byte
-		for j := 0; j < LEN_48; j++ {
+		for j := range LEN_48 {
 			arr[j] = randByte()
 		}
 		result = append(result, arr)
@@ -697,9 +697,9 @@ func newRandCommitments(size int) BlobKzgs {
 
 func newRandProofs(size int) KZGProofs {
 	var result KZGProofs
-	for i := 0; i < size; i++ {
+	for range size {
 		var arr [LEN_48]byte
-		for j := 0; j < LEN_48; j++ {
+		for j := range LEN_48 {
 			arr[j] = randByte()
 		}
 		result = append(result, arr)
@@ -709,9 +709,9 @@ func newRandProofs(size int) KZGProofs {
 
 func newRandBlobs(size int) Blobs {
 	var result Blobs
-	for i := 0; i < size; i++ {
+	for range size {
 		var arr [params.BlobSize]byte
-		for j := 0; j < params.BlobSize; j++ {
+		for j := range params.BlobSize {
 			arr[j] = randByte()
 		}
 		result = append(result, arr)
@@ -731,7 +731,7 @@ func newRandBlobWrapper() *BlobTxWrapper {
 }
 
 func populateBlobTxs() {
-	for i := 0; i < N; i++ {
+	for i := range N {
 		dummyBlobTxs[i] = newRandBlobTx()
 	}
 }
@@ -739,7 +739,7 @@ func populateBlobTxs() {
 func TestBlobTxEncodeDecode(t *testing.T) {
 	rand.Seed(time.Now().UnixNano())
 	populateBlobTxs()
-	for i := 0; i < N; i++ {
+	for i := range N {
 		// printSTX(dummyBlobTxs[i])
 
 		tx, err := encodeDecodeBinary(dummyBlobTxs[i])
@@ -854,5 +854,25 @@ func TestTrailingBytes(t *testing.T) {
 	_, err = DecodeTransactions(transactions)
 	if err == nil {
 		panic("Malicious transaction has not errored!") // @audit this panic is occurs
+	}
+}
+
+// Error text is matched verbatim by eest's ErigonExceptionMapper (TYPE_3/TYPE_4_TX_CONTRACT_CREATION).
+func TestTypedTxEmptyToErrorMessage(t *testing.T) {
+	t.Parallel()
+	// list of: chainID=1, nonce=0, tip=0, feeCap=0, gas=0, to=""
+	payload := []byte{0xc6, 0x01, 0x80, 0x80, 0x80, 0x80, 0x80}
+
+	for _, tc := range []struct {
+		name string
+		txn  Transaction
+	}{
+		{"blob", &BlobTx{}},
+		{"setCode", &SetCodeTransaction{}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			err := tc.txn.DecodeRLP(rlp.NewStream(bytes.NewReader(payload), 0))
+			assert.EqualError(t, err, "wrong size for To: 0")
+		})
 	}
 }

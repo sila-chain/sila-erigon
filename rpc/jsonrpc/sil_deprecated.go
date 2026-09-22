@@ -30,7 +30,7 @@ func (api *APIImpl) Accounts(ctx context.Context) ([]common.Address, error) {
 	return []common.Address{}, fmt.Errorf(NotAvailableDeprecated, "sil_accounts")
 }
 
-// Sign implements sil_sign. Calculates an Sila specific signature with: sign(keccak256('\\x19Sila Signed Message:\\n' + len(message) + message))).
+// Sign implements sil_sign. Calculates an Sila specific signature with: sign(keccak256('\\x19Ethereum Signed Message:\\n' + len(message) + message))).
 // Deprecated: This function will be removed in the future.
 func (api *APIImpl) Sign(ctx context.Context, _ common.Address, _ hexutil.Bytes) (hexutil.Bytes, error) {
 	return hexutil.Bytes(""), fmt.Errorf(NotAvailableDeprecated, "sil_sign")

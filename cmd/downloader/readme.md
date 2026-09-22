@@ -16,7 +16,7 @@
   incentives). StageSenders results are included into blocks snaps - means new node can skip it.
 
 - How network benefit? - Serve immutable snapshots can use cheaper infrastructure: Bittorrent/S3/R2/etc... - because
-  there is no incentive. Polygon sila-mainnet is 12Tb now. Also Beacon network is very bad in serving old data.
+  there is no incentive. Polygon mainnet is 12Tb now. Also Beacon network is very bad in serving old data.
 
 - How does it benefit current nodes? - Erigon's db is 1-file (multiple TB of NVME) - which is not friendly for
   maintenance. Can't mount `hot` data to 1 type of disk and `cold` to another. Erigon2 moving only Blocks to snaps
@@ -66,7 +66,7 @@ Use `--snap.keepblocks=true` to don't delete retired blocks from DB
 Any network/chain can start with snapshot sync:
 
 - node will download only snapshots registered in next
-  repo https://github.com/sila-chain/sila-erigon-snapshot
+  repo https://github.com/erigontech/erigon-snapshot
 - node will move old blocks from DB to snapshots of 1K blocks size, then merge
   snapshots to bigger range, until
   snapshots of 500K blocks, then automatically start seeding new snapshot
@@ -85,7 +85,7 @@ erigon snapshots retire --datadir=<your_datadir>
 # Create .torrent files (you can think about them as "checksum")
 downloader torrent_create --datadir=<your_datadir>
 
-# output format is compatible with https://github.com/sila-chain/sila-erigon-snapshot
+# output format is compatible with https://github.com/erigontech/erigon-snapshot
 downloader torrent_hashes --datadir=<your_datadir> --chain=<chain>
 
 # show diff vs currently released .toml (one line per entry: CHANGED/ADDED/REMOVED <file> <hash>)
@@ -124,7 +124,7 @@ can be created 4 ways:
 Erigon does:
 
 - connect to Downloader
-- share list of hashes (see https://github.com/sila-chain/sila-erigon-snapshot )
+- share list of hashes (see https://github.com/erigontech/erigon-snapshot )
 - wait for download of all snapshots
 - when .seg available - automatically create .idx files - secondary indices, for
   example to find block by hash

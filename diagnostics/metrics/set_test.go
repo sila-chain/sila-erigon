@@ -20,7 +20,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/promsileus/client_golang/promsileus"
+	"github.com/prometheus/client_golang/prometheus"
 	"github.com/stretchr/testify/require"
 )
 
@@ -91,7 +91,7 @@ func TestSetGetOrCreateGaugeVecReturnsExisting(t *testing.T) {
 func TestSetGetOrCreateGaugeVecWrongType(t *testing.T) {
 	s := NewSet()
 
-	cv := promsileus.NewCounterVec(promsileus.CounterOpts{Name: "v"}, []string{"l"})
+	cv := prometheus.NewCounterVec(prometheus.CounterOpts{Name: "v"}, []string{"l"})
 	s.mu.Lock()
 	nmv := &namedMetricVec{name: "v", metric: cv}
 	s.vecs["v"] = nmv
@@ -99,7 +99,7 @@ func TestSetGetOrCreateGaugeVecWrongType(t *testing.T) {
 	s.mu.Unlock()
 
 	_, err := s.GetOrCreateGaugeVec("v", []string{"l"})
-	require.ErrorContains(t, err, `metric "v" isn't a GaugeVec. It is *promsileus.CounterVec`)
+	require.ErrorContains(t, err, `metric "v" isn't a GaugeVec. It is *prometheus.CounterVec`)
 }
 
 func TestSetGaugeVecDescribedOnce(t *testing.T) {
@@ -108,7 +108,7 @@ func TestSetGaugeVecDescribedOnce(t *testing.T) {
 	_, err := s.GetOrCreateGaugeVec("gv", []string{"a"})
 	require.NoError(t, err)
 
-	ch := make(chan *promsileus.Desc, 16)
+	ch := make(chan *prometheus.Desc, 16)
 	s.Describe(ch)
 	close(ch)
 	count := 0
@@ -122,15 +122,13 @@ func TestSetGetOrCreateConcurrent(t *testing.T) {
 	s := NewSet()
 
 	const workers = 16
-	counters := make([]promsileus.Counter, workers)
+	counters := make([]prometheus.Counter, workers)
 	errs := make([]error, workers)
 	var wg sync.WaitGroup
 	for i := range workers {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(func() {
 			counters[i], errs[i] = s.GetOrCreateCounter("c")
-		}()
+		})
 	}
 	wg.Wait()
 

@@ -42,11 +42,11 @@ func MakeSigner(config *chain.Config, blockNumber uint64, blockTime uint64) *Sig
 	if config == nil {
 		return &Signer{}
 	}
-	prague := config.IsSilaPrague(blockTime)
+	prague := config.IsPrague(blockTime)
 	return makeSigner(config.ChainID, signerForks{
 		prague:         prague,
 		bhilai:         config.IsBhilai(blockNumber) && !prague,
-		cancun:         config.IsSilaCancun(blockTime),
+		cancun:         config.IsCancun(blockTime),
 		london:         config.IsLondon(blockNumber),
 		berlin:         config.IsBerlin(blockNumber),
 		spuriousDragon: config.IsSpuriousDragon(blockNumber),
@@ -56,7 +56,7 @@ func MakeSigner(config *chain.Config, blockNumber uint64, blockTime uint64) *Sig
 
 // MakeSignerFromRules returns a Signer derived from an already-resolved Rules
 // instead of raw block number/time. Bhilai wins over SilaPrague because Rules
-// construction folds Bhilai into IsSilaPrague and the Bhilai tier does not enable
+// construction folds Bhilai into IsPrague and the Bhilai tier does not enable
 // blob transactions. When chainID is nil, rules.ChainID is used.
 func MakeSignerFromRules(chainID *uint256.Int, rules *chain.Rules) *Signer {
 	if rules == nil {
@@ -66,9 +66,9 @@ func MakeSignerFromRules(chainID *uint256.Int, rules *chain.Rules) *Signer {
 		chainID = rules.ChainID
 	}
 	return makeSigner(chainID, signerForks{
-		prague:         rules.IsSilaPrague,
+		prague:         rules.IsPrague,
 		bhilai:         rules.IsBhilai,
-		cancun:         rules.IsSilaCancun,
+		cancun:         rules.IsCancun,
 		london:         rules.IsLondon,
 		berlin:         rules.IsBerlin,
 		spuriousDragon: rules.IsSpuriousDragon,

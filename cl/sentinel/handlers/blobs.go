@@ -31,7 +31,7 @@ import (
 
 const maxBlobsThroughputPerRequest = 72
 
-func (c *ConsensusHandlers) blobsSidecarsByRangeHandlerSilaDeneb(s network.Stream) error {
+func (c *ConsensusHandlers) blobsSidecarsByRangeHandlerDeneb(s network.Stream) error {
 	return c.blobsSidecarsByRangeHandler(s, clparams.SilaDenebVersion)
 }
 
@@ -44,7 +44,7 @@ func (c *ConsensusHandlers) blobsSidecarsByRangeHandler(s network.Stream, versio
 
 	// Consume additional rate-limit tokens. Estimate blob count as slots × max blobs per block,
 	// capped at the per-request throughput limit (72). Use BlobSchedule-aware lookup so SilaDeneb
-	// requests (max 6 blobs) are not ovsrcharged at the Electra rate (max 9 blobs).
+	// requests (max 6 blobs) are not overcharged at the Electra rate (max 9 blobs).
 	// Note: blob sidecars are deprecated at SilaFulu (replaced by data columns), so the effective
 	// max here is always ≤ Electra's MaxBlobsPerBlock.
 	startEpoch := req.StartSlot / c.beaconConfig.SlotsPerEpoch
@@ -107,7 +107,7 @@ func (c *ConsensusHandlers) blobsSidecarsByRangeHandler(s network.Stream, versio
 	return nil
 }
 
-func (c *ConsensusHandlers) blobsSidecarsByIdsHandlerSilaDeneb(s network.Stream) error {
+func (c *ConsensusHandlers) blobsSidecarsByIdsHandlerDeneb(s network.Stream) error {
 	return c.blobsSidecarsByIdsHandler(s, clparams.SilaDenebVersion)
 }
 

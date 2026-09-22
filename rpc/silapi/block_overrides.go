@@ -26,11 +26,11 @@ import (
 	"github.com/sila-chain/sila-erigon/common/hexutil"
 	"github.com/sila-chain/sila-erigon/execution/types"
 	"github.com/sila-chain/sila-erigon/execution/types/accounts"
-	"github.com/sila-chain/sila-erigon/execution/vm/savmtypes"
+	"github.com/sila-chain/sila-erigon/execution/vm/evmtypes"
 )
 
 // BlockHashOverrides maps block numbers to their hash overrides,
-// used to intsrcept BLOCKHASH opcode calls during simulation.
+// used to intercept BLOCKHASH opcode calls during simulation.
 type BlockHashOverrides map[uint64]common.Hash
 
 // BlockOverrides is the unified set of block-level fields that can be
@@ -50,10 +50,10 @@ type BlockOverrides struct {
 	Withdrawals   *types.Withdrawals      `json:"withdrawals"`
 }
 
-// Override applies overrides to an SAVM block context used in single-call
+// Override applies overrides to an EVM block context used in single-call
 // methods (sil_call, sil_estimateGas). BeaconRoot and Withdrawals are
 // rejected because they are not meaningful in a single-call context.
-func (overrides *BlockOverrides) Override(context *savmtypes.BlockContext) error {
+func (overrides *BlockOverrides) Override(context *evmtypes.BlockContext) error {
 	if overrides == nil {
 		return nil
 	}
@@ -98,13 +98,11 @@ func (overrides *BlockOverrides) Override(context *savmtypes.BlockContext) error
 	return nil
 }
 
-// OverrideBaseFee returns baseFee with BaseFeePerGas applied if set. When the
-// caller passes a nil baseFee (a pre-London block), it stays nil rather than
-// having a base fee introduced. It exists separately from Override because
-// some callers need the overridden base fee before a BlockContext exists to
-// call Override on.
+// OverrideBaseFee returns baseFee with BaseFeePerGas applied if set, applying it
+// even when baseFee is nil (pre-London block). It exists separately from Override
+// because some callers need the overridden base fee before a BlockContext exists.
 func (overrides *BlockOverrides) OverrideBaseFee(baseFee *uint256.Int) (*uint256.Int, error) {
-	if overrides == nil || overrides.BaseFeePerGas == nil || baseFee == nil {
+	if overrides == nil || overrides.BaseFeePerGas == nil {
 		return baseFee, nil
 	}
 	overridden := new(uint256.Int)
@@ -149,11 +147,11 @@ func (overrides *BlockOverrides) OverrideHeader(header *types.Header) *types.Hea
 	return h
 }
 
-// OverrideBlockContext applies overrides to an SAVM block context used in
+// OverrideBlockContext applies overrides to an EVM block context used in
 // simulation (sil_simulateV1, sil_callMany). Unlike Override, it does not
 // reject BeaconRoot or Withdrawals — those are handled at the block-assembly
 // level by the caller.
-func (overrides *BlockOverrides) OverrideBlockContext(blockCtx *savmtypes.BlockContext, blockHashOverrides BlockHashOverrides) {
+func (overrides *BlockOverrides) OverrideBlockContext(blockCtx *evmtypes.BlockContext, blockHashOverrides BlockHashOverrides) {
 	if overrides == nil {
 		return
 	}

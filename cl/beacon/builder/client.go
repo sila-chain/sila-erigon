@@ -33,7 +33,7 @@ import (
 	"github.com/sila-chain/sila-erigon/cl/cltypes/solid"
 	"github.com/sila-chain/sila-erigon/common"
 	"github.com/sila-chain/sila-erigon/common/log/v3"
-	"github.com/sila-chain/sila-erigon/execution/engineapi/engine_types"
+	"github.com/sila-chain/sila-erigon/execution/engineapi/silaEngine_types"
 )
 
 var _ BuilderClient = &builderClient{}
@@ -69,8 +69,8 @@ func NewBlockBuilderClient(baseUrl string, beaconConfig *clparams.BeaconChainCon
 
 func (b *builderClient) RegisterValidator(ctx context.Context, registers []*cltypes.ValidatorRegistration) error {
 	// https://sila.github.io/builder-specs/#/Builder/registerValidator
-	path := "/sil/v1/builder/validators"
-	url := b.url.JoinPath(path).String()
+	path := "/sila/v1/builder/validators"
+	targetURL := b.url.JoinPath(path).String()
 	if len(registers) == 0 {
 		return errors.New("empty registers")
 	}
@@ -78,7 +78,7 @@ func (b *builderClient) RegisterValidator(ctx context.Context, registers []*clty
 	if err != nil {
 		return err
 	}
-	_, err = httpCall[json.RawMessage](ctx, b.httpClient, http.MethodPost, url, nil, bytes.NewBuffer(payload), json.RawMessage{})
+	_, err = httpCall[json.RawMessage](ctx, b.httpClient, http.MethodPost, targetURL, nil, bytes.NewBuffer(payload), json.RawMessage{})
 	if errors.Is(err, ErrNoContent) {
 		// no content is ok
 		return nil
@@ -91,8 +91,8 @@ func (b *builderClient) RegisterValidator(ctx context.Context, registers []*clty
 
 func (b *builderClient) GetHeader(ctx context.Context, slot int64, parentHash common.Hash, pubKey common.Bytes48) (*ExecutionHeader, error) {
 	// https://sila.github.io/builder-specs/#/Builder/getHeader
-	path := fmt.Sprintf("/sil/v1/builder/header/%d/%s/%s", slot, parentHash.Hex(), pubKey.Hex())
-	url := b.url.JoinPath(path).String()
+	path := fmt.Sprintf("/sila/v1/builder/header/%d/%s/%s", slot, parentHash.Hex(), pubKey.Hex())
+	targetURL := b.url.JoinPath(path).String()
 	var headerIn ExecutionHeader
 	var epoch uint64
 	//
@@ -101,7 +101,7 @@ func (b *builderClient) GetHeader(ctx context.Context, slot int64, parentHash co
 	}
 	version := b.beaconConfig.GetCurrentStateVersion(epoch)
 	headerIn.Data = ExecutionHeaderData{Message: ExecutionHeaderMessage{
-		Header:             cltypes.NewSil1Header(version),
+		Header:             cltypes.NewEth1Header(version),
 		ExecutionRequests:  cltypes.NewExecutionRequestsWithVersion(b.beaconConfig, version),
 		BlobKzgCommitments: solid.NewStaticListSSZ[*cltypes.KZGCommitment](cltypes.MaxBlobsCommittmentsPerBlock, 48),
 	}}
@@ -109,7 +109,7 @@ func (b *builderClient) GetHeader(ctx context.Context, slot int64, parentHash co
 	requestHeader := map[string]string{
 		"Date-Milliseconds": strconv.FormatInt(time.Now().UnixMilli(), 10),
 	}
-	header, err := httpCall[ExecutionHeader](ctx, b.httpClient, http.MethodGet, url, requestHeader, nil, headerIn)
+	header, err := httpCall[ExecutionHeader](ctx, b.httpClient, http.MethodGet, targetURL, requestHeader, nil, headerIn)
 	if err != nil {
 		log.Warn("[mev builder] httpCall error on GetExecutionPayloadHeader", "err", err, "slot", slot, "parentHash", parentHash.Hex(), "pubKey", pubKey.Hex())
 		return nil, err
@@ -117,14 +117,14 @@ func (b *builderClient) GetHeader(ctx context.Context, slot int64, parentHash co
 	return header, nil
 }
 
-func (b *builderClient) SubmitBlindedBlocks(ctx context.Context, block *cltypes.SignedBlindedBeaconBlock) (*cltypes.Sil1Block, *engine_types.BlobsBundle, *cltypes.ExecutionRequests, error) {
+func (b *builderClient) SubmitBlindedBlocks(ctx context.Context, block *cltypes.SignedBlindedBeaconBlock) (*cltypes.Eth1Block, *silaEngine_types.BlobsBundle, *cltypes.ExecutionRequests, error) {
 	// https://sila.github.io/builder-specs/#/Builder/submitBlindedBlocks
-	path := "/sil/v1/builder/blinded_blocks"
-	isPostSilaFulu := block.Version().AfterOrEqual(clparams.SilaFuluVersion)
-	if isPostSilaFulu {
-		path = "/sil/v2/builder/blinded_blocks"
+	path := "/sila/v1/builder/blinded_blocks"
+	isPostFulu := block.Version().AfterOrEqual(clparams.SilaFuluVersion)
+	if isPostFulu {
+		path = "/sila/v2/builder/blinded_blocks"
 	}
-	url := b.url.JoinPath(path).String()
+	targetURL := b.url.JoinPath(path).String()
 	payload, err := json.Marshal(block)
 	if err != nil {
 		return nil, nil, nil, err
@@ -135,68 +135,68 @@ func (b *builderClient) SubmitBlindedBlocks(ctx context.Context, block *cltypes.
 
 	var resp *BlindedBlockResponse
 
-	if isPostSilaFulu {
-		_, err = httpCall(ctx, b.httpClient, http.MethodPost, url, headers, bytes.NewBuffer(payload), "")
+	if isPostFulu {
+		_, err = httpCall(ctx, b.httpClient, http.MethodPost, targetURL, headers, bytes.NewBuffer(payload), "")
 		if err != nil {
 			log.Warn("[mev builder] httpCall error on SubmitBlindedBlocks", "err", err, "slot", block.Block.Slot)
 			return nil, nil, nil, err
 		}
 		return nil, nil, nil, nil // no content expected for SilaFulu version
 	} else {
-		resp, err = httpCall(ctx, b.httpClient, http.MethodPost, url, headers, bytes.NewBuffer(payload), BlindedBlockResponse{})
+		resp, err = httpCall(ctx, b.httpClient, http.MethodPost, targetURL, headers, bytes.NewBuffer(payload), BlindedBlockResponse{})
 		if err != nil {
 			log.Warn("[mev builder] httpCall error on SubmitBlindedBlocks", "err", err, "slot", block.Block.Slot)
 			return nil, nil, nil, err
 		}
 	}
 
-	var sil1Block *cltypes.Sil1Block
-	var blobsBundle *engine_types.BlobsBundle
+	var eth1Block *cltypes.Eth1Block
+	var blobsBundle *silaEngine_types.BlobsBundle
 	var executionRequests *cltypes.ExecutionRequests
 	switch resp.Version {
 	case "bellatrix", "capella":
-		sil1Block = &cltypes.Sil1Block{}
+		eth1Block = &cltypes.Eth1Block{}
 		if err := json.Unmarshal(resp.Data, block); err != nil {
 			return nil, nil, nil, err
 		}
 	case "deneb":
 		denebResp := &struct {
-			ExecutionPayload *cltypes.Sil1Block        `json:"execution_payload"`
-			BlobsBundle      *engine_types.BlobsBundle `json:"blobs_bundle"`
+			ExecutionPayload *cltypes.Eth1Block        `json:"execution_payload"`
+			BlobsBundle      *silaEngine_types.BlobsBundle `json:"blobs_bundle"`
 		}{
-			ExecutionPayload: cltypes.NewSil1Block(clparams.SilaDenebVersion, b.beaconConfig),
-			BlobsBundle:      &engine_types.BlobsBundle{},
+			ExecutionPayload: cltypes.NewEth1Block(clparams.SilaDenebVersion, b.beaconConfig),
+			BlobsBundle:      &silaEngine_types.BlobsBundle{},
 		}
 		if err := json.Unmarshal(resp.Data, denebResp); err != nil {
 			return nil, nil, nil, err
 		}
-		sil1Block = denebResp.ExecutionPayload
+		eth1Block = denebResp.ExecutionPayload
 		blobsBundle = denebResp.BlobsBundle
 	case "electra", "fulu":
 		version, _ := clparams.StringToClVersion(resp.Version)
 		denebResp := &struct {
-			ExecutionPayload  *cltypes.Sil1Block         `json:"execution_payload"`
-			BlobsBundle       *engine_types.BlobsBundle  `json:"blobs_bundle"`
+			ExecutionPayload  *cltypes.Eth1Block         `json:"execution_payload"`
+			BlobsBundle       *silaEngine_types.BlobsBundle  `json:"blobs_bundle"`
 			ExecutionRequests *cltypes.ExecutionRequests `json:"execution_requests"`
 		}{
-			ExecutionPayload:  cltypes.NewSil1Block(version, b.beaconConfig),
-			BlobsBundle:       &engine_types.BlobsBundle{},
+			ExecutionPayload:  cltypes.NewEth1Block(version, b.beaconConfig),
+			BlobsBundle:       &silaEngine_types.BlobsBundle{},
 			ExecutionRequests: cltypes.NewExecutionRequestsWithVersion(b.beaconConfig, version),
 		}
 		if err := json.Unmarshal(resp.Data, denebResp); err != nil {
 			return nil, nil, nil, err
 		}
-		sil1Block = denebResp.ExecutionPayload
+		eth1Block = denebResp.ExecutionPayload
 		blobsBundle = denebResp.BlobsBundle
 		executionRequests = denebResp.ExecutionRequests
 	}
-	return sil1Block, blobsBundle, executionRequests, nil
+	return eth1Block, blobsBundle, executionRequests, nil
 }
 
 func (b *builderClient) GetStatus(ctx context.Context) error {
-	path := "/sil/v1/builder/status"
-	url := b.url.JoinPath(path).String()
-	_, err := httpCall[json.RawMessage](ctx, b.httpClient, http.MethodGet, url, nil, nil, json.RawMessage{})
+	path := "/sila/v1/builder/status"
+	targetURL := b.url.JoinPath(path).String()
+	_, err := httpCall[json.RawMessage](ctx, b.httpClient, http.MethodGet, targetURL, nil, nil, json.RawMessage{})
 	if errors.Is(err, ErrNoContent) {
 		// no content is ok, we just need to check if the server is up
 		return nil
@@ -204,10 +204,10 @@ func (b *builderClient) GetStatus(ctx context.Context) error {
 	return err
 }
 
-func httpCall[T any](ctx context.Context, client *http.Client, method, url string, headers map[string]string, payloadReader io.Reader, body T) (*T, error) {
-	request, err := http.NewRequestWithContext(ctx, method, url, payloadReader)
+func httpCall[T any](ctx context.Context, client *http.Client, method, rawURL string, headers map[string]string, payloadReader io.Reader, body T) (*T, error) {
+	request, err := http.NewRequestWithContext(ctx, method, rawURL, payloadReader)
 	if err != nil {
-		log.Warn("[mev builder] http.NewRequest failed", "err", err, "url", url, "method", method)
+		log.Warn("[mev builder] http.NewRequest failed", "err", err, "url", rawURL, "method", method)
 		return nil, err
 	}
 	request.Header.Set("Content-Type", "application/json")
@@ -217,7 +217,7 @@ func httpCall[T any](ctx context.Context, client *http.Client, method, url strin
 	// send request
 	response, err := client.Do(request)
 	if err != nil {
-		log.Warn("[mev builder] client.Do failed", "err", err, "url", url, "method", method)
+		log.Warn("[mev builder] client.Do failed", "err", err, "url", rawURL, "method", method)
 		return nil, err
 	}
 	defer func() {
@@ -230,11 +230,11 @@ func httpCall[T any](ctx context.Context, client *http.Client, method, url strin
 		if response.Body == nil {
 			return nil, fmt.Errorf("status code: %d", response.StatusCode)
 		}
-		bytes, err := io.ReadAll(response.Body)
+		bodyBytes, err := io.ReadAll(response.Body)
 		if err != nil {
-			log.Warn("[mev builder] io.ReadAll failed", "err", err, "url", url, "method", method)
+			log.Warn("[mev builder] io.ReadAll failed", "err", err, "url", rawURL, "method", method)
 		} else {
-			log.Warn("[mev builder] httpCall failed", "status", response.Status, "content", string(bytes))
+			log.Warn("[mev builder] httpCall failed", "status", response.Status, "content", string(bodyBytes))
 		}
 		return nil, fmt.Errorf("status code: %d", response.StatusCode)
 	}
@@ -246,16 +246,16 @@ func httpCall[T any](ctx context.Context, client *http.Client, method, url strin
 	if response.Body == nil {
 		return &body, nil
 	}
-	bytes, err := io.ReadAll(response.Body)
+	bodyBytes, err := io.ReadAll(response.Body)
 	if err != nil {
-		log.Warn("[mev builder] io.ReadAll failed", "err", err, "url", url, "method", method)
+		log.Warn("[mev builder] io.ReadAll failed", "err", err, "url", rawURL, "method", method)
 		return nil, err
 	}
-	if len(bytes) == 0 {
+	if len(bodyBytes) == 0 {
 		return &body, nil
 	}
-	if err := json.Unmarshal(bytes, &body); err != nil {
-		log.Warn("[mev builder] json.Unmarshal error", "err", err, "content", string(bytes))
+	if err := json.Unmarshal(bodyBytes, &body); err != nil {
+		log.Warn("[mev builder] json.Unmarshal error", "err", err, "content", string(bodyBytes))
 		return nil, err
 	}
 	return &body, nil

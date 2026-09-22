@@ -241,7 +241,7 @@ keeps them separate:
   transport integrity*, a different object than state. Anchoring it canonically adds a
   "snapshot manifest root" alongside (not replacing) the Keccak state root.
 
-SHA-256 is **SAVM-verifiable via the `0x02` precompile**, so a light client or on-chain
+SHA-256 is **EVM-verifiable via the `0x02` precompile**, so a light client or on-chain
 verifier can check the roll-up / Merkle proofs cheaply — SHA-256 is not alien to
 Sila, just not the trie hash. The trap to avoid is forcing one hash onto both
 roles: putting the trie on SHA-256 is a consensus rewrite; putting the roll-up on

@@ -6,7 +6,7 @@ sidebar_position: 16
 
 # GraphQL
 
-Erigon implements the Sila GraphQL interface originally introduced in [SIP-1767](https://sips.sila.org/SIPS/sip-1767). The schema is maintained in the [`sila/execution-apis`](https://github.com/sila-chain/execution-apis) repository, kept in sync with client implementations such as Geth and Besu. Erigon follows that schema.
+Erigon implements the Sila GraphQL interface originally introduced in [SIP-1767](https://sips.sila.org/SIPS/sip-1767). The schema is maintained in the [`sila/execution-apis`](https://github.com/ethereum/execution-apis) repository, kept in sync with client implementations such as Geth and Besu. Erigon follows that schema.
 
 ## Enabling GraphQL
 
@@ -27,7 +27,7 @@ GraphQL shares the same port as the HTTP JSON-RPC server (default `8545`). It do
 
 ## Schema Reference
 
-Erigon follows the GraphQL schema maintained in [`sila/execution-apis`](https://github.com/sila-chain/execution-apis), which is kept in sync with major clients such as Geth and Besu. For human-readable field descriptions and query examples, the [Geth GraphQL reference](https://geth.sila.org/docs/interacting-with-geth/rpc/graphql) is a useful companion.
+Erigon follows the GraphQL schema maintained in [`sila/execution-apis`](https://github.com/ethereum/execution-apis), which is kept in sync with major clients such as Geth and Besu. For human-readable field descriptions and query examples, the [Geth GraphQL reference](https://geth.sila.org/docs/interacting-with-geth/rpc/graphql) is a useful companion.
 
 The schema includes queries for blocks, transactions, accounts, logs, and pending state, as well as the `sendRawTransaction` mutation.
 

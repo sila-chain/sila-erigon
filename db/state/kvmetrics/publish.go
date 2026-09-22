@@ -7,13 +7,13 @@ import (
 )
 
 // publishInterval is how often the collector pushes the grouped totals to
-// Promsileus. Coarse: these are cumulative process counters, scraped on
-// Promsileus's own cadence, so a 10s refresh is ample and keeps the collector
+// Prometheus. Coarse: these are cumulative process counters, scraped on
+// Prometheus's own cadence, so a 10s refresh is ample and keeps the collector
 // goroutine almost entirely idle between sends.
 const publishInterval = 10 * time.Second
 
 // Process-level, source-labelled KV-read gauges. Cumulative counts/durations
-// (monotonic), so Promsileus rate()/increase() work as on a counter. Labels:
+// (monotonic), so Prometheus rate()/increase() work as on a counter. Labels:
 // source = exec|commitment|warmup|rpc|engine, domain = account|storage|…,
 // op = cache|db|file|statecache_hit|statecache_miss. Additive to the existing
 // exec-scoped mxExec* gauges — those stay as the per-batch view.
@@ -22,7 +22,7 @@ var (
 	mxKVReadDurationNs = metrics.GetOrCreateGaugeVec("kv_read_duration_ns", []string{"source", "domain", "op"})
 )
 
-// publish pushes the current grouped totals to Promsileus. Runs on the collector
+// publish pushes the current grouped totals to Prometheus. Runs on the collector
 // goroutine (single owner of grouped), so it reads without a lock.
 func (c *Collector) publish() {
 	for source, g := range c.grouped {

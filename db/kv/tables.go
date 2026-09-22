@@ -18,7 +18,7 @@ package kv
 
 import (
 	"fmt"
-	"sort"
+	"slices"
 	"strings"
 
 	"github.com/sila-chain/sila-erigon/db/kv/dbcfg"
@@ -250,7 +250,7 @@ const (
 	InactivityScores     = "InactivityScores"
 	NextSyncCommittee    = "NextSyncCommittee"
 	CurrentSyncCommittee = "CurrentSyncCommittee"
-	Sil1DataVotes        = "Sil1DataVotes"
+	Eth1DataVotes        = "Eth1DataVotes"
 
 	IntraRandaoMixes = "IntraRandaoMixes" // [validator_index+slot] => [randao_mix]
 	RandaoMixes      = "RandaoMixes"      // [validator_index+slot] => [randao_mix]
@@ -436,7 +436,7 @@ var ChaindataTables = []string{
 	InactivityScores,
 	NextSyncCommittee,
 	CurrentSyncCommittee,
-	Sil1DataVotes,
+	Eth1DataVotes,
 	IntraRandaoMixes,
 	PendingConsolidations,
 	PendingDeposits,
@@ -637,9 +637,7 @@ func TablesCfgByLabel(label Label) TableCfg {
 	}
 }
 func sortBuckets() {
-	sort.SliceStable(ChaindataTables, func(i, j int) bool {
-		return strings.Compare(ChaindataTables[i], ChaindataTables[j]) < 0
-	})
+	slices.Sort(ChaindataTables)
 }
 
 func init() {

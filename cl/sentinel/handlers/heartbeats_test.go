@@ -91,7 +91,7 @@ func TestPing(t *testing.T) {
 	beaconDB, indiciesDB := setupStore(t)
 
 	f := forkchoicemock.NewForkChoiceStorageMock(t)
-	silClock := getSilClock(t)
+	silClock := getEthClock(t)
 
 	_, beaconCfg := clparams.GetConfigsByNetwork(1)
 	c := NewConsensusHandlers(
@@ -146,7 +146,7 @@ func TestGoodbye(t *testing.T) {
 	beaconDB, indiciesDB := setupStore(t)
 
 	f := forkchoicemock.NewForkChoiceStorageMock(t)
-	silClock := getSilClock(t)
+	silClock := getEthClock(t)
 	_, beaconCfg := clparams.GetConfigsByNetwork(1)
 	c := NewConsensusHandlers(
 		ctx,
@@ -206,7 +206,7 @@ func TestMetadataV2(t *testing.T) {
 	beaconDB, indiciesDB := setupStore(t)
 
 	f := forkchoicemock.NewForkChoiceStorageMock(t)
-	silClock := getSilClock(t)
+	silClock := getEthClock(t)
 	nc := clparams.NetworkConfigs[chainspec.SilaMainnetChainID]
 	_, beaconCfg := clparams.GetConfigsByNetwork(1)
 	c := NewConsensusHandlers(
@@ -266,7 +266,7 @@ func TestMetadataV1(t *testing.T) {
 	f := forkchoicemock.NewForkChoiceStorageMock(t)
 
 	nc := clparams.NetworkConfigs[chainspec.SilaMainnetChainID]
-	silClock := getSilClock(t)
+	silClock := getEthClock(t)
 	_, beaconCfg := clparams.GetConfigsByNetwork(1)
 	c := NewConsensusHandlers(
 		ctx,
@@ -344,7 +344,7 @@ func TestStatus(t *testing.T) {
 		w.WriteHeader(http.StatusOK)
 	})
 
-	silClock := getSilClock(t)
+	silClock := getEthClock(t)
 	hs := handshake.New(ctx, silClock, &clparams.SilaMainnetBeaconConfig, handler, mockPeerDasStateReader)
 	forkDigest, err := silClock.CurrentForkDigest()
 	require.NoError(t, err)
@@ -367,7 +367,7 @@ func TestStatus(t *testing.T) {
 		&nc,
 		testLocalNode(t),
 		beaconCfg,
-		getSilClock(t),
+		getEthClock(t),
 		hs, f, nil, nil, mockPeerDasStateReader, true,
 	)
 	c.Start()
@@ -375,7 +375,7 @@ func TestStatus(t *testing.T) {
 	stream, err := host1.NewStream(ctx, host.ID(), protocol.ID(communication.StatusProtocolV1))
 	require.NoError(t, err)
 
-	// Send a Status request body (per sil2 spec the requester sends its own Status).
+	// Send a Status request body (per eth2 spec the requester sends its own Status).
 	reqStatus := &cltypes.Status{
 		FinalizedRoot:  common.Hash{9, 8, 7},
 		HeadRoot:       common.Hash{9, 8, 7},

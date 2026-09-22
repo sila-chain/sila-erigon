@@ -116,7 +116,7 @@ func TestRedactArgsDatadir(t *testing.T) {
 	}
 }
 
-func TestRedactArgsSilstats(t *testing.T) {
+func TestRedactArgsEthstats(t *testing.T) {
 	// --silstats=nodename:secret@host:port
 	in1 := []string{"erigon", "--silstats=mynode:supersecret@stats.example.com:443", "--chain=sila-mainnet"}
 	out1 := RedactArgs(in1)

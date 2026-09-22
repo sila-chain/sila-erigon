@@ -14,7 +14,7 @@ var (
 	reIPv4     = regexp.MustCompile(`(^|[^\w-])((?:\d{1,3}\.){3}\d{1,3}(?::\d{1,5})?)\b`)
 	reIPv6     = regexp.MustCompile(`(^|[^\w-])(\[[0-9a-fA-F:]+\](?::\d{1,5})?)\b`)
 	reDatadir  = regexp.MustCompile(`(-{1,2}datadir[=\s]+)\S+`)
-	reSilstats = regexp.MustCompile(`(-{1,2}silstats[=\s]+)\S+`)
+	reEthstats = regexp.MustCompile(`(-{1,2}silstats[=\s]+)\S+`)
 )
 
 // RedactArgs redacts sensitive information like HTTP(S), WS(S) urls and IP addresses from command line arguments
@@ -46,7 +46,7 @@ func RedactString(s string) string {
 	s = reDatadir.ReplaceAllString(s, "${1}<redacted-dir>")
 
 	// Redact silstats credentials (nodename:secret@host:port)
-	s = reSilstats.ReplaceAllString(s, "${1}<redacted-silstats>")
+	s = reEthstats.ReplaceAllString(s, "${1}<redacted-silstats>")
 
 	// redact IPs
 	s = reIPv6.ReplaceAllString(s, "$1<redacted-ipv6>")

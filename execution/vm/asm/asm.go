@@ -17,7 +17,7 @@
 // You should have received a copy of the GNU Lesser General Public License
 // along with Erigon. If not, see <http://www.gnu.org/licenses/>.
 
-// Package asm provides support for dealing with SAVM assembly instructions (e.g., disassembling them).
+// Package asm provides support for dealing with EVM assembly instructions (e.g., disassembling them).
 package asm
 
 import (
@@ -27,7 +27,7 @@ import (
 	"github.com/sila-chain/sila-erigon/execution/vm"
 )
 
-// Iterator for disassembled SAVM instructions
+// Iterator for disassembled EVM instructions
 type instructionIterator struct {
 	code    []byte
 	pc      uint64
@@ -102,7 +102,7 @@ func (it *instructionIterator) Arg() []byte {
 	return it.arg
 }
 
-// PrintDisassembled pretty-prints all disassembled SAVM instructions to stdout.
+// PrintDisassembled pretty-prints all disassembled EVM instructions to stdout.
 func PrintDisassembled(code string) error {
 	script, err := hex.DecodeString(code)
 	if err != nil {
@@ -120,7 +120,7 @@ func PrintDisassembled(code string) error {
 	return it.Error()
 }
 
-// Disassemble returns all disassembled SAVM instructions in human-readable format.
+// Disassemble returns all disassembled EVM instructions in human-readable format.
 func Disassemble(script []byte) ([]string, error) {
 	instrs := make([]string, 0)
 

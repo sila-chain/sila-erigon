@@ -199,15 +199,15 @@ var tpEncodeTests = []struct {
 	},
 }
 
-// TestSIP7702BatchPoisoning is a regression test for
-// https://github.com/sila-chain-bounty/erigon/issues/7. A single SIP-7702
+// TestEIP7702BatchPoisoning is a regression test for
+// https://github.com/sila-bounty/erigon/issues/7. A single SIP-7702
 // SetCode transaction carrying one auth tuple with an unrecoverable signature
 // must not cause sibling transactions in the same Transactions / PooledTransactions
 // devp2p packet to be dropped, nor invalidate the SetCode transaction itself.
 // Per the SIP, "if any step fails for a tuple, processing continues to the
 // next one" — invalid auth tuples are skipped at execution time and the
 // enclosing transaction remains valid (the sender still pays for every tuple).
-func TestSIP7702BatchPoisoning(t *testing.T) {
+func TestEIP7702BatchPoisoning(t *testing.T) {
 	chainID := uint256.NewInt(1)
 	signer := types.LatestSignerForChainID(chainID)
 	key, err := crypto.GenerateKey()

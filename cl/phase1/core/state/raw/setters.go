@@ -117,32 +117,32 @@ func (b *BeaconState) SetActivationEligibilityEpochForValidatorAtIndex(index int
 	b.validators.SetActivationEligibilityEpochForValidatorAtIndex(index, epoch)
 }
 
-func (b *BeaconState) SetSil1Data(sil1Data *cltypes.Sil1Data) {
-	b.markLeaf(Sil1DataLeafIndex)
-	b.sil1Data = sil1Data
+func (b *BeaconState) SetEth1Data(eth1Data *cltypes.Eth1Data) {
+	b.markLeaf(Eth1DataLeafIndex)
+	b.eth1Data = eth1Data
 }
 
-func (b *BeaconState) SetSil1DataVotes(votes *solid.ListSSZ[*cltypes.Sil1Data]) {
-	b.markLeaf(Sil1DataVotesLeafIndex)
-	b.sil1DataVotes = votes
+func (b *BeaconState) SetEth1DataVotes(votes *solid.ListSSZ[*cltypes.Eth1Data]) {
+	b.markLeaf(Eth1DataVotesLeafIndex)
+	b.eth1DataVotes = votes
 }
 
-func (b *BeaconState) AddSil1DataVote(vote *cltypes.Sil1Data) {
-	if b.events.OnAppendSil1Data != nil {
-		b.events.OnAppendSil1Data(vote)
+func (b *BeaconState) AddEth1DataVote(vote *cltypes.Eth1Data) {
+	if b.events.OnAppendEth1Data != nil {
+		b.events.OnAppendEth1Data(vote)
 	}
-	b.markLeaf(Sil1DataVotesLeafIndex)
-	b.sil1DataVotes.Append(vote)
+	b.markLeaf(Eth1DataVotesLeafIndex)
+	b.eth1DataVotes.Append(vote)
 }
 
-func (b *BeaconState) ResetSil1DataVotes() {
-	b.markLeaf(Sil1DataVotesLeafIndex)
-	b.sil1DataVotes.Clear()
+func (b *BeaconState) ResetEth1DataVotes() {
+	b.markLeaf(Eth1DataVotesLeafIndex)
+	b.eth1DataVotes.Clear()
 }
 
-func (b *BeaconState) SetSil1DepositIndex(sil1DepositIndex uint64) {
-	b.markLeaf(Sil1DepositIndexLeafIndex)
-	b.sil1DepositIndex = sil1DepositIndex
+func (b *BeaconState) SetEth1DepositIndex(eth1DepositIndex uint64) {
+	b.markLeaf(Eth1DepositIndexLeafIndex)
+	b.eth1DepositIndex = eth1DepositIndex
 }
 
 func (b *BeaconState) SetValidators(validators *solid.ValidatorSet) {
@@ -344,7 +344,7 @@ func (b *BeaconState) SetNextSyncCommittee(nextSyncCommittee *solid.SyncCommitte
 	b.markLeaf(NextSyncCommitteeLeafIndex)
 }
 
-func (b *BeaconState) SetLatestExecutionPayloadHeader(header *cltypes.Sil1Header) {
+func (b *BeaconState) SetLatestExecutionPayloadHeader(header *cltypes.Eth1Header) {
 	if b.version >= clparams.GloasVersion {
 		return
 	}

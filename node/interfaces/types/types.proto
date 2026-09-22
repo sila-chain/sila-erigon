@@ -57,7 +57,7 @@ message VersionReply {
 
 // ------------------------------------------------------------------------
 // Engine API types
-// See https://github.com/sila-chain/execution-apis/blob/main/src/engine
+// See https://github.com/ethereum/execution-apis/blob/main/src/engine
 message ExecutionPayload {
   uint32 version = 1; // v1 - no withdrawals, v2 - with withdrawals, v3 - with blob gas
   H256 parent_hash = 2;

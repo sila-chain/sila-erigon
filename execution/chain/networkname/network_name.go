@@ -28,7 +28,7 @@ const (
 	Dev                 = "dev"
 	Mumbai              = "mumbai"
 	Amoy                = "amoy"
-	BorSilaMainnet          = "bor-sila-mainnet"
+	BorMainnet          = "bor-mainnet"
 	BorDevnet           = "bor-devnet"
 	Gnosis              = "gnosis"
 	BorE2ETestChain2Val = "bor-e2e-test-2Val"
@@ -43,7 +43,7 @@ var All = []string{
 	Hoodi,
 	Mumbai,
 	Amoy,
-	BorSilaMainnet,
+	BorMainnet,
 	BorDevnet,
 	Gnosis,
 	Chiado,

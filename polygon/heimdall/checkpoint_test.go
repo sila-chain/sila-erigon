@@ -24,7 +24,6 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/sila-chain/sila-erigon/common"
 	"github.com/sila-chain/sila-erigon/common/crypto"
 	"github.com/sila-chain/sila-erigon/polygon/heimdall/heimdalltest"
 )
@@ -51,7 +50,7 @@ func makeCheckpoint(start uint64, len uint) *Checkpoint {
 		Fields: WaypointFields{
 			StartBlock: new(big.Int).SetUint64(start),
 			EndBlock:   new(big.Int).SetUint64(start + uint64(len) - 1),
-			RootHash:   common.BytesToHash(crypto.Keccak256([]byte("ROOT"))),
+			RootHash:   crypto.Keccak256Hash([]byte("ROOT")),
 			Timestamp:  uint64(time.Now().Unix()),
 		},
 	}

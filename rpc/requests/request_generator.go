@@ -113,67 +113,67 @@ type (
 )
 
 var Methods = struct {
-	// SILGetTransactionCount represents the sil_getTransactionCount method
-	SILGetTransactionCount RPCMethod
-	// SILGetBalance represents the sil_getBalance method
-	SILGetBalance RPCMethod
-	// SILSendRawTransaction represents the sil_sendRawTransaction method
-	SILSendRawTransaction RPCMethod
-	// SILSendRawTransactionSync represents the sil_sendRawTransactionSync method
-	SILSendRawTransactionSync RPCMethod
-	// SILGetBlockByNumber represents the sil_getBlockByNumber method
-	SILGetBlockByNumber RPCMethod
-	// SILGetBlock represents the sil_getBlock method
-	SILGetBlock RPCMethod
-	// SILGetLogs represents the sil_getLogs method
-	SILGetLogs RPCMethod
-	// SILBlockNumber represents the sil_blockNumber method
-	SILBlockNumber RPCMethod
+	// ETHGetTransactionCount represents the sil_getTransactionCount method
+	ETHGetTransactionCount RPCMethod
+	// ETHGetBalance represents the sil_getBalance method
+	ETHGetBalance RPCMethod
+	// ETHSendRawTransaction represents the sil_sendRawTransaction method
+	ETHSendRawTransaction RPCMethod
+	// ETHSendRawTransactionSync represents the sil_sendRawTransactionSync method
+	ETHSendRawTransactionSync RPCMethod
+	// ETHGetBlockByNumber represents the sil_getBlockByNumber method
+	ETHGetBlockByNumber RPCMethod
+	// ETHGetBlock represents the sil_getBlock method
+	ETHGetBlock RPCMethod
+	// ETHGetLogs represents the sil_getLogs method
+	ETHGetLogs RPCMethod
+	// ETHBlockNumber represents the sil_blockNumber method
+	ETHBlockNumber RPCMethod
 	// AdminNodeInfo represents the admin_nodeInfo method
 	AdminNodeInfo RPCMethod
 	// TxpoolContent represents the txpool_content method
 	TxpoolContent RPCMethod
 	// OTSGetBlockDetails represents the ots_getBlockDetails method
 	OTSGetBlockDetails RPCMethod
-	// SILNewHeads represents the sil_newHeads sub method
-	SILNewHeads              SubMethod
-	SILLogs                  SubMethod
+	// ETHNewHeads represents the sil_newHeads sub method
+	ETHNewHeads              SubMethod
+	ETHLogs                  SubMethod
 	TraceCall                RPCMethod
 	TraceTransaction         RPCMethod
 	DebugAccountAt           RPCMethod
-	SILGetCode               RPCMethod
-	SILEstimateGas           RPCMethod
-	SILGasPrice              RPCMethod
-	SILGetTransactionByHash  RPCMethod
-	SILGetTransactionReceipt RPCMethod
-	SILGetBlockReceipts      RPCMethod
+	ETHGetCode               RPCMethod
+	ETHEstimateGas           RPCMethod
+	ETHGasPrice              RPCMethod
+	ETHGetTransactionByHash  RPCMethod
+	ETHGetTransactionReceipt RPCMethod
+	ETHGetBlockReceipts      RPCMethod
 	BorGetRootHash           RPCMethod
-	SILCall                  RPCMethod
+	ETHCall                  RPCMethod
 }{
-	SILGetTransactionCount:    "sil_getTransactionCount",
-	SILGetBalance:             "sil_getBalance",
-	SILSendRawTransaction:     "sil_sendRawTransaction",
-	SILSendRawTransactionSync: "sil_sendRawTransactionSync",
-	SILGetBlockByNumber:       "sil_getBlockByNumber",
-	SILGetBlock:               "sil_getBlock",
-	SILGetLogs:                "sil_getLogs",
-	SILBlockNumber:            "sil_blockNumber",
+	ETHGetTransactionCount:    "sil_getTransactionCount",
+	ETHGetBalance:             "sil_getBalance",
+	ETHSendRawTransaction:     "sil_sendRawTransaction",
+	ETHSendRawTransactionSync: "sil_sendRawTransactionSync",
+	ETHGetBlockByNumber:       "sil_getBlockByNumber",
+	ETHGetBlock:               "sil_getBlock",
+	ETHGetLogs:                "sil_getLogs",
+	ETHBlockNumber:            "sil_blockNumber",
 	AdminNodeInfo:             "admin_nodeInfo",
 	TxpoolContent:             "txpool_content",
 	OTSGetBlockDetails:        "ots_getBlockDetails",
-	SILNewHeads:               "sil_newHeads",
-	SILLogs:                   "sil_logs",
+	ETHNewHeads:               "sil_newHeads",
+	ETHLogs:                   "sil_logs",
 	TraceCall:                 "trace_call",
 	TraceTransaction:          "trace_transaction",
 	DebugAccountAt:            "debug_accountAt",
-	SILGetCode:                "sil_getCode",
-	SILEstimateGas:            "sil_estimateGas",
-	SILGasPrice:               "sil_gasPrice",
-	SILGetTransactionByHash:   "sil_getTransactionByHash",
-	SILGetTransactionReceipt:  "sil_getTransactionReceipt",
-	SILGetBlockReceipts:       "sil_getBlockReceipts",
+	ETHGetCode:                "sil_getCode",
+	ETHEstimateGas:            "sil_estimateGas",
+	ETHGasPrice:               "sil_gasPrice",
+	ETHGetTransactionByHash:   "sil_getTransactionByHash",
+	ETHGetTransactionReceipt:  "sil_getTransactionReceipt",
+	ETHGetBlockReceipts:       "sil_getBlockReceipts",
 	BorGetRootHash:            "bor_getRootHash",
-	SILCall:                   "sil_call",
+	ETHCall:                   "sil_call",
 }
 
 func (req *requestGenerator) rpcCallJSON(method RPCMethod, body string, response any) callResult {

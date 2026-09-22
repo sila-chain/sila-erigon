@@ -28,7 +28,7 @@ func TestPostAndDecode_AttesterDuties(t *testing.T) {
 
 	// Mock beacon server: POST-only attester duties endpoint.
 	mux := http.NewServeMux()
-	mux.HandleFunc("/sil/v1/validator/duties/attester/0", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("/sila/v1/validator/duties/attester/0", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {
 			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 			return
@@ -55,7 +55,7 @@ func TestPostAndDecode_AttesterDuties(t *testing.T) {
 
 	// postAndDecode should succeed and parse the duties.
 	var duties []duty
-	err := client.postAndDecode(ctx, "/sil/v1/validator/duties/attester/0", []string{"0", "1"}, &duties)
+	err := client.postAndDecode(ctx, "/sila/v1/validator/duties/attester/0", []string{"0", "1"}, &duties)
 	require.NoError(t, err)
 	require.Len(t, duties, 2)
 	require.Equal(t, "0", duties[0].ValidatorIndex)
@@ -66,7 +66,7 @@ func TestPostAndDecode_AttesterDuties(t *testing.T) {
 // endpoint returns an error. This documents the original bug.
 func TestGet_AttesterDuties_Fails(t *testing.T) {
 	mux := http.NewServeMux()
-	mux.HandleFunc("/sil/v1/validator/duties/attester/0", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("/sila/v1/validator/duties/attester/0", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {
 			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 			return
@@ -82,7 +82,7 @@ func TestGet_AttesterDuties_Fails(t *testing.T) {
 
 	// GET must fail with 405 — this is the bug that postAndDecode fixes.
 	var duties []any
-	err := client.get(ctx, "/sil/v1/validator/duties/attester/0", &duties)
+	err := client.get(ctx, "/sila/v1/validator/duties/attester/0", &duties)
 	require.Error(t, err)
 	require.Contains(t, err.Error(), "405")
 }

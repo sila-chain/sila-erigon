@@ -97,10 +97,10 @@ func retryTestFunc(t *testing.T, maxRetries int, fn func()) {
 	}
 }
 
-func getSilClock(t *testing.T) sil_clock.SilaClock {
+func getEthClock(t *testing.T) sil_clock.SilaClock {
 	s, err := initial_state.GetGenesisState(chainspec.SilaMainnetChainID)
 	noErr(err)
-	return sil_clock.NewSilaClock(s.GenesisTime(), s.GenesisValidatorsRoot(), s.BeaconConfig())
+	return sil_clock.NewEthereumClock(s.GenesisTime(), s.GenesisValidatorsRoot(), s.BeaconConfig())
 }
 
 func loadChain(t *testing.T) (db kv.RwDB, blocks []*cltypes.SignedBeaconBlock, preState, postState *state.CachingBeaconState, reader *antiquarytests.MockBlockReader) {
@@ -163,7 +163,7 @@ func newMockPeerDasStateReader(t *testing.T) *peerdasstatemock.MockPeerDasStateR
 }
 
 func testSentinelBlocksByRange(t *testing.T) {
-	silClock := getSilClock(t)
+	silClock := getEthClock(t)
 	ctx := t.Context()
 	db, blocks, _, _, reader := loadChain(t)
 	_, beaconConfig := clparams.GetConfigsByNetwork(chainspec.SilaMainnetChainID)
@@ -198,7 +198,7 @@ func testSentinelBlocksByRange(t *testing.T) {
 
 	responsePacket := make([]*cltypes.SignedBeaconBlock, 0)
 	r := bytes.NewReader(w.Bytes())
-	for i := 0; i < len(blocks); i++ {
+	for range blocks {
 		forkDigest := make([]byte, 4)
 		if _, err := r.Read(forkDigest); err != nil {
 			if err == io.EOF {
@@ -229,7 +229,7 @@ func testSentinelBlocksByRange(t *testing.T) {
 		r.ReadByte()
 	}
 	assertPanic(len(blocks) == len(responsePacket), "expected %d blocks, got %d", len(blocks), len(responsePacket))
-	for i := 0; i < len(blocks); i++ {
+	for i := range blocks {
 		root1, err := responsePacket[i].HashSSZ()
 		noErr(err)
 		root2, err := blocks[i].HashSSZ()
@@ -241,7 +241,7 @@ func testSentinelBlocksByRange(t *testing.T) {
 func testSentinelBlocksByRoots(t *testing.T) {
 	ctx := t.Context()
 	db, blocks, _, _, reader := loadChain(t)
-	silClock := getSilClock(t)
+	silClock := getEthClock(t)
 	_, beaconConfig := clparams.GetConfigsByNetwork(chainspec.SilaMainnetChainID)
 
 	sent := newTestSentinel(t, silClock, reader, db, newMockPeerDasStateReader(t))
@@ -278,7 +278,7 @@ func testSentinelBlocksByRoots(t *testing.T) {
 
 	responsePacket := make([]*cltypes.SignedBeaconBlock, 0)
 	r := bytes.NewReader(w.Bytes())
-	for i := 0; i < len(blocks); i++ {
+	for range blocks {
 		forkDigest := make([]byte, 4)
 		if _, err := r.Read(forkDigest); err != nil {
 			if err == io.EOF {
@@ -321,7 +321,7 @@ func testSentinelBlocksByRoots(t *testing.T) {
 func testSentinelStatusRequest(t *testing.T) {
 	ctx := t.Context()
 	db, blocks, _, _, reader := loadChain(t)
-	silClock := getSilClock(t)
+	silClock := getEthClock(t)
 
 	sent := newTestSentinel(t, silClock, reader, db, newMockPeerDasStateReader(t))
 	h := sent.Host()

@@ -28,7 +28,7 @@ import (
 	"github.com/sila-chain/sila-erigon/common/log/v3"
 	"github.com/sila-chain/sila-erigon/rpc/contracts"
 	"github.com/sila-chain/sila-erigon/txnprovider/shutter"
-	"github.com/sila-chain/sila-erigon/txnprovider/shutter/shuttsrcfg"
+	"github.com/sila-chain/sila-erigon/txnprovider/shutter/shuttercfg"
 )
 
 func registerValidatorRegCheckCmd(app *cli.Command) {
@@ -64,7 +64,7 @@ func registerValidatorRegCheckCmd(app *cli.Command) {
 func validatorRegCheck(ctx context.Context, chain, elUrl, validatorInfoFile string) error {
 	logger := log.New()
 	logger.SetHandler(log.LvlFilterHandler(log.LvlDebug, log.StderrHandler))
-	config := shuttsrcfg.ConfigByChainName(chain)
+	config := shuttercfg.ConfigByChainName(chain)
 	cb := contracts.NewJsonRpcBackend(elUrl, logger)
 	registryAddr := common.HexToAddress(config.ValidatorRegistryContractAddress)
 	checker := shutter.NewValidatorRegistryChecker(logger, cb, registryAddr, config.ChainId)

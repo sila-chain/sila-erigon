@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # fuse_compare.sh — run one Erigon binary on /erigon-data/chiado_commit_gate
 # with .kvei/.efi accessor files removed, so the fusefilter build path
-# (WriterSharded vs legacy Writer) is exercised end-to-end. Polls Promsileus
+# (WriterSharded vs legacy Writer) is exercised end-to-end. Polls Prometheus
 # memory metrics into a CSV so two runs can be compared side by side.
 #
 # Usage:
@@ -109,7 +109,7 @@ echo "    erigon PID=$ERIGON_PID"
 # ---------- 3a. Discover the working metrics endpoint ---------- #
 # Erigon may bind to IPv4-only (0.0.0.0), IPv6-only ([::]), or both, and the
 # metrics path may differ between versions. Try the cartesian product of
-# candidate hosts × paths until one returns Promsileus-shaped content.
+# candidate hosts × paths until one returns Prometheus-shaped content.
 #
 # Observed gotcha: with --metrics.addr=0.0.0.0 erigon sometimes ends up bound
 # to [::]:6061 and the kernel won't accept an IPv4 connection to 127.0.0.1
@@ -117,7 +117,7 @@ echo "    erigon PID=$ERIGON_PID"
 # kernel's "connect-to-0.0.0.0 means 127.0.0.1" quirk; `localhost` resolves to
 # both IPv4 and IPv6 so curl falls through to whichever socket is live.
 CANDIDATE_HOSTS=(127.0.0.1 localhost 0.0.0.0 ::1)
-CANDIDATE_PATHS=(/debug/metrics/promsileus /debug/metrics /metrics)
+CANDIDATE_PATHS=(/debug/metrics/prometheus /debug/metrics /metrics)
 
 probe_metrics_endpoint() {
   local host path url code
@@ -156,11 +156,11 @@ for ((wait_s=0; wait_s<60; wait_s++)); do
 done
 if [[ -z "$METRICS_URL" ]]; then
   echo "    metrics not up in 60s — poller will keep retrying lazily."
-  echo "    manual check: curl -v http://0.0.0.0:${METRICS_PORT}/debug/metrics/promsileus  /  ss -ltnp | grep $METRICS_PORT"
+  echo "    manual check: curl -v http://0.0.0.0:${METRICS_PORT}/debug/metrics/prometheus  /  ss -ltnp | grep $METRICS_PORT"
 fi
 
 # ---------- 4. Metrics poller (background) ---------- #
-# Promsileus exposition is line-oriented `metric_name{labels} value timestamp`.
+# Prometheus exposition is line-oriented `metric_name{labels} value timestamp`.
 # We grep for the exact metric names (no labels on these) and awk out the value.
 echo "ts_unix,ts_iso,elapsed_sec,label,rss_bytes,vsz_bytes,heap_alloc_bytes,heap_inuse_bytes,heap_sys_bytes,sys_bytes,next_gc_bytes,alloc_total_bytes,gc_sys_bytes,goroutines,cpu_seconds" > "$CSV"
 POLLER_LOG="$LOGDIR/poller-${LABEL}-${TS}.log"

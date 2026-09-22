@@ -17,6 +17,7 @@
 package commitment
 
 import (
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -42,7 +43,7 @@ func TestBranchCache_AccountTrunkRouting(t *testing.T) {
 
 	// Flood the tail well past capacity with deep (5-nibble) keys; the resident
 	// trunk entry must not be evicted.
-	for i := 0; i < 100; i++ {
+	for i := range 100 {
 		c.Put([]byte{0x10, byte(i), byte(i)}, []byte{byte(i)}, 0, 100) // odd flag, 5 nibbles → tail
 	}
 	got, _, ok = c.Get(trunkKey)
@@ -115,7 +116,7 @@ func TestBranchCache_RootSurvivesEvictionPressure(t *testing.T) {
 	c.Put(rootKey, []byte("ROOT-PERSISTS"), 0, 0)
 
 	// Stuff the tail well past capacity
-	for i := 0; i < 100; i++ {
+	for i := range 100 {
 		c.Put([]byte{byte(i), byte(i)}, []byte{byte(i)}, 0, 0)
 	}
 
@@ -164,6 +165,81 @@ func TestBranchCache_Clear(t *testing.T) {
 	require.False(t, ok)
 	_, _, ok = c.Get(deepKey)
 	require.False(t, ok)
+}
+
+func TestBranchCache_ClearRacingPut_EpochAlias(t *testing.T) {
+	c := NewBranchCache(100)
+	defer c.Close()
+	c.Unwind(300)
+
+	key := []byte{0x00}
+	preClearEpoch := c.coh.Epoch()
+	c.Clear()
+	// Model a writer that sampled the epoch before Clear and published after
+	// its target tier was emptied.
+	c.store(key, &branchCacheEntry{data: []byte("dead-fork-branch"), txN: 200, epoch: preClearEpoch})
+	c.Unwind(150)
+
+	_, _, ok := c.Get(key)
+	require.False(t, ok, "pre-Clear epoch must not alias the live epoch after a later unwind")
+}
+
+func clearDuringBlockedBranchCacheWrite(c *BranchCache, block *sync.Mutex, write func()) {
+	// Limit Go execution to one logical processor. Each runtime.Gosched call
+	// yields to the queued goroutine, which runs until it reaches the blocked lock.
+	previousProcs := runtime.GOMAXPROCS(1)
+	defer runtime.GOMAXPROCS(previousProcs)
+
+	block.Lock()
+	writerStarted := make(chan struct{})
+	writerDone := make(chan struct{})
+	go func() {
+		close(writerStarted)
+		write()
+		close(writerDone)
+	}()
+	<-writerStarted
+	runtime.Gosched()
+
+	clearDone := make(chan struct{})
+	go func() {
+		c.Clear()
+		close(clearDone)
+	}()
+	runtime.Gosched()
+
+	block.Unlock()
+	<-writerDone
+	<-clearDone
+}
+
+func TestBranchCache_ClearFencesStartedPut(t *testing.T) {
+	c := NewBranchCache(100)
+	defer c.Close()
+	c.Unwind(300)
+
+	key := []byte{0x12, 0x34, 0x56}
+	clearDuringBlockedBranchCacheWrite(c, &c.tailMu, func() {
+		c.Put(key, []byte("dead-fork-branch"), 0, 200)
+	})
+
+	_, _, ok := c.Get(key)
+	require.False(t, ok, "Clear must remove a Put that started in the retiring generation")
+}
+
+func TestBranchCache_ClearFencesStartedPinEntry(t *testing.T) {
+	c := NewBranchCache(100)
+	defer c.Close()
+	c.Unwind(300)
+
+	key := make([]byte, 33)
+	key[32] = 1
+	clearDuringBlockedBranchCacheWrite(c, &c.pinnedMu, func() {
+		c.PinEntry(key, []byte("dead-fork-branch"), 0, 200)
+	})
+
+	_, _, ok := c.Get(key)
+	require.False(t, ok, "Clear must remove a PinEntry that started in the retiring generation")
 }
 
 // TestBranchCache_Stats verifies the format of the stats string is
@@ -317,14 +393,14 @@ func TestBranchCache_ShardedTailUnwindAcrossShards(t *testing.T) {
 	// test run may have consumed — this test asserts the unwind floor, not growth.
 	const n = 64
 	const watermark = 32
-	for i := 0; i < n; i++ {
+	for i := range n {
 		prefix := []byte{0x01, byte(i), byte(i >> 8)}
 		c.Put(prefix, []byte{byte(i)}, 0, uint64(i))
 	}
 
 	c.Unwind(watermark)
 
-	for i := 0; i < n; i++ {
+	for i := range n {
 		prefix := []byte{0x01, byte(i), byte(i >> 8)}
 		_, _, ok := c.Get(prefix)
 		if uint64(i) >= watermark {
@@ -348,17 +424,15 @@ func TestBranchCache_ConcurrentTailGrow(t *testing.T) {
 		perWorker = 2000 // 16k distinct deep keys >> 512 → forces maybeGrow
 	)
 	var wg sync.WaitGroup
-	for w := 0; w < workers; w++ {
-		wg.Add(1)
-		go func(w int) {
-			defer wg.Done()
-			for i := 0; i < perWorker; i++ {
+	for w := range workers {
+		wg.Go(func() {
+			for i := range perWorker {
 				// odd flag (0x10) + 3 bytes → 7 nibbles → tail; unique per (w,i).
 				key := []byte{0x10, byte(w), byte(i), byte(i >> 8)}
 				c.Put(key, []byte{byte(i)}, 0, 100)
 				c.Get(key)
 			}
-		}(w)
+		})
 	}
 	wg.Wait()
 }

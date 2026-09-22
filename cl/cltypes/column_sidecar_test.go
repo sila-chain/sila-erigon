@@ -42,7 +42,7 @@ func TestNewDataColumnSidecar(t *testing.T) {
 	assert.NotNil(t, sidecar.KzgCommitmentsInclusionProof, "KzgCommitmentsInclusionProof should be initialized for pre-Gloas")
 }
 
-func TestNewDataColumnSidecarWithVersionSilaFulu(t *testing.T) {
+func TestNewDataColumnSidecarWithVersionFulu(t *testing.T) {
 	sidecar := cltypes.NewDataColumnSidecarWithVersion(clparams.SilaFuluVersion)
 
 	assert.Equal(t, clparams.SilaFuluVersion, sidecar.Version())
@@ -66,7 +66,7 @@ func TestNewDataColumnSidecarWithVersionGloas(t *testing.T) {
 	assert.Nil(t, sidecar.KzgCommitmentsInclusionProof, "KzgCommitmentsInclusionProof should not be initialized for Gloas")
 }
 
-func TestDataColumnSidecarEncodeDecodeSilaFulu(t *testing.T) {
+func TestDataColumnSidecarEncodeDecodeFulu(t *testing.T) {
 	require := require.New(t)
 
 	// Create a SilaFulu sidecar

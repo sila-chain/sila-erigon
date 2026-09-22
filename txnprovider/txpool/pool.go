@@ -29,7 +29,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	gosilkzg "github.com/crate-crypto/go-sil-kzg"
+	goethkzg "github.com/crate-crypto/go-eth-kzg"
 	mapset "github.com/deckarep/golang-set/v2"
 	"github.com/go-stack/stack"
 	"github.com/google/btree"
@@ -145,24 +145,24 @@ type TxPool struct {
 	blockGasLimit           atomic.Uint64
 	totalBlobsInPool        atomic.Uint64
 	shanghaiTime            *uint64
-	isPostSilaShanghai          atomic.Bool
+	isPostShanghai          atomic.Bool
 	agraBlock               *uint64
 	isPostAgra              atomic.Bool
 	bhilaiBlock             *uint64
 	isPostBhilai            atomic.Bool
 	cancunTime              *uint64
-	isPostSilaCancun            atomic.Bool
+	isPostCancun            atomic.Bool
 	pragueTime              *uint64
-	isPostSilaPrague            atomic.Bool
+	isPostPrague            atomic.Bool
 	osakaTime               *uint64
-	isPostSilaOsaka             atomic.Bool
+	isPostOsaka             atomic.Bool
 	amsterdamTime           *uint64
-	isPostSilaAmsterdam         atomic.Bool
+	isPostAmsterdam         atomic.Bool
 	feeCalculator           FeeCalculator
 	p2pFetcher              *Fetch
 	p2pSender               *Send
 	newSlotsStreams         *NewSlotsStreams
-	silBackend              remoteproto.SILBACKENDClient
+	silBackend              remoteproto.ETHBACKENDClient
 	builderNotifyNewTxns    func()
 	logger                  log.Logger
 	auths                   map[AuthAndNonce]*metaTxn // All authority accounts with a pooled authorization
@@ -200,7 +200,7 @@ func New(
 	stateChangesClient StateChangesClient,
 	builderNotifyNewTxns func(),
 	newSlotsStreams *NewSlotsStreams,
-	silBackend remoteproto.SILBACKENDClient,
+	silBackend remoteproto.ETHBACKENDClient,
 	logger log.Logger,
 	opts ...Option,
 ) (*TxPool, error) {
@@ -603,7 +603,7 @@ func (p *TxPool) GetRlp(tx kv.Tx, hash []byte) ([]byte, error) {
 	p.lock.Lock()
 	defer p.lock.Unlock()
 	rlpTx, _, _, err := p.getRlpLocked(tx, hash)
-	return common.Copy(rlpTx), err
+	return bytes.Clone(rlpTx), err
 }
 
 func (p *TxPool) AppendAllAnnouncements(types []byte, sizes []uint32, hashes []byte) ([]byte, []uint32, []byte) {
@@ -686,7 +686,7 @@ func (p *TxPool) getCachedBlobTxnLocked(tx kv.Tx, hash []byte) (*metaTxn, error)
 	if len(v) == 0 {
 		return nil, nil
 	}
-	txnRlp := common.Copy(v[20:])
+	txnRlp := bytes.Clone(v[20:])
 	parseCtx := NewTxnParseContext(p.chainID)
 	parseCtx.WithSender(false)
 	txnSlot := &TxnSlot{}
@@ -717,10 +717,36 @@ func (p *TxPool) best(ctx context.Context, n int, txns *TxnsRlp, onTopOf uint64,
 	availableGas mdgas.FullMdGas,
 	yielded mapset.Set[[32]byte], availableRlpSpace int) (bool, int, error) {
 
+	// sync.Cond has no notion of a context, so a caller that goes away while parked below would
+	// sleep until the next block broadcast the condition, or forever while the chain is stalled.
+	// Broadcasting on cancellation wakes it; every waiter rechecks its own condition anyway. The
+	// broadcast takes the lock so it cannot land between the check below and the wait, which is the
+	// window where a wakeup would be lost.
+	stopWatching, watcherDone := make(chan struct{}), make(chan struct{})
+	go func() {
+		defer close(watcherDone)
+		select {
+		case <-ctx.Done():
+			p.lock.Lock()
+			p.lastSeenCond.Broadcast()
+			p.lock.Unlock()
+		case <-stopWatching:
+		}
+	}()
+	// Joined rather than merely told to stop: with the context already ended the watcher can pick
+	// either case, and one that picked cancellation would otherwise take the lock after this call
+	// had returned. Registered before the lock is taken, so it runs after the lock is released.
+	defer func() {
+		close(stopWatching)
+		<-watcherDone
+	}()
+
 	p.lock.Lock()
 	for last := p.lastSeenBlock.Load(); last < onTopOf; last = p.lastSeenBlock.Load() {
 		select {
 		case <-ctx.Done():
+			// Leaving with the lock held would stop every later pool operation, not just this one.
+			p.lock.Unlock()
 			return false, 0, ctx.Err()
 		default:
 			// continue
@@ -749,9 +775,9 @@ func (p *TxPool) best(ctx context.Context, n int, txns *TxnsRlp, onTopOf uint64,
 
 	best := p.pending.best
 
-	isSIP3860 := p.isSilaShanghai() || p.isAgra()
-	isSIP7623 := p.isSilaPrague() || p.isBhilai()
-	isSilaAmsterdam := p.isSilaAmsterdam()
+	isEIP3860 := p.isShanghai() || p.isAgra()
+	isEIP7623 := p.isPrague() || p.isBhilai()
+	isAmsterdam := p.isAmsterdam()
 
 	txns.Resize(uint(min(n, len(best.ms))))
 	var toRemove []*metaTxn
@@ -800,7 +826,7 @@ func (p *TxPool) best(ctx context.Context, n int, txns *TxnsRlp, onTopOf uint64,
 		// Skip transactions that require more blob gas than is available
 		blobCount := uint64(len(mt.TxnSlot.GetBlobHashes()))
 		if blobCount > 0 {
-			if p.isSilaOsaka() {
+			if p.isOsaka() {
 				proofs := mt.TxnSlot.Proofs()
 				if len(proofs) != int(blobCount)*int(params.CellsPerExtBlob) { // cell_proofs contains exactly CELLS_PER_EXT_BLOB * len(blobs) cell proofs
 					toDiscard = append(toDiscard, mt)
@@ -827,18 +853,18 @@ func (p *TxPool) best(ctx context.Context, n int, txns *TxnsRlp, onTopOf uint64,
 			IsContractCreation: mt.TxnSlot.IsCreation(),
 			IsSelfTransfer:     to != nil && *to == sender,
 			HasValue:           !mt.TxnSlot.GetValue().IsZero(),
-			IsSIP2:             true,
-			IsSIP2028:          true,
-			IsSIP3860:          isSIP3860,
-			IsSIP7623:          isSIP7623,
-			IsSIP7976:          isSilaAmsterdam,
-			IsSIP7981:          isSilaAmsterdam,
-			IsSIP8037:          isSilaAmsterdam,
-			IsSIP2780:          isSilaAmsterdam,
+			IsEIP2:             true,
+			IsEIP2028:          true,
+			IsEIP3860:          isEIP3860,
+			IsEIP7623:          isEIP7623,
+			IsEIP7976:          isAmsterdam,
+			IsEIP7981:          isAmsterdam,
+			IsEIP8037:          isAmsterdam,
+			IsEIP2780:          isAmsterdam,
 			IsAATxn:            isAATxn,
 		})
 		intrinsicRegularGas := intrinsicGasResult.RegularGas
-		if isSIP7623 && intrinsicGasResult.FloorGasCost > intrinsicRegularGas {
+		if isEIP7623 && intrinsicGasResult.FloorGasCost > intrinsicRegularGas {
 			intrinsicRegularGas = intrinsicGasResult.FloorGasCost
 		}
 		if intrinsicRegularGas > availableGas.Regular {
@@ -960,21 +986,21 @@ func (p *TxPool) AddRemoteTxns(_ context.Context, newTxns TxnSlots, peerID PeerI
 	p.hasUnprocessedRemoteTxns.Store(len(p.unprocessedRemoteTxns.Txns) > 0)
 }
 
-func toBlobs(_blobs [][]byte) []*gosilkzg.Blob {
-	blobs := make([]*gosilkzg.Blob, len(_blobs))
+func toBlobs(_blobs [][]byte) []*goethkzg.Blob {
+	blobs := make([]*goethkzg.Blob, len(_blobs))
 	for i, _blob := range _blobs {
-		blobs[i] = (*gosilkzg.Blob)(_blob)
+		blobs[i] = (*goethkzg.Blob)(_blob)
 	}
 	return blobs
 }
 
 func (p *TxPool) validateTx(txn *TxnSlot, isLocal bool, stateCache kvcache.CacheView) (txpoolcfg.DiscardReason, error) {
-	isSIP3860 := p.isSilaShanghai() || p.isAgra()
-	isSilaPrague := p.isSilaPrague() || p.isBhilai()
-	isSilaAmsterdam := p.isSilaAmsterdam()
-	isSIP7954 := isSilaAmsterdam
+	isEIP3860 := p.isShanghai() || p.isAgra()
+	isPrague := p.isPrague() || p.isBhilai()
+	isAmsterdam := p.isAmsterdam()
+	isEIP7954 := isAmsterdam
 	if txn.IsCreation() {
-		if err := vm.CheckMaxInitCodeSize(uint64(txn.GetDataLen()), isSIP3860, isSIP7954); err != nil {
+		if err := vm.CheckMaxInitCodeSize(uint64(txn.GetDataLen()), isEIP3860, isEIP7954); err != nil {
 			return txpoolcfg.InitCodeTooLarge, nil
 		}
 	}
@@ -998,7 +1024,7 @@ func (p *TxPool) validateTx(txn *TxnSlot, isLocal bool, stateCache kvcache.Cache
 	// and AuthAndNonces only holds successfully-recovered entries.
 	authorizationLen := len(txn.Txn.GetAuthorizations())
 	if txn.TxType() == SetCodeTxnType {
-		if !isSilaPrague {
+		if !isPrague {
 			return txpoolcfg.TypeNotActivated, nil
 		}
 		if txn.IsCreation() {
@@ -1007,6 +1033,11 @@ func (p *TxPool) validateTx(txn *TxnSlot, isLocal bool, stateCache kvcache.Cache
 		if authorizationLen == 0 {
 			return txpoolcfg.NoAuthorizations, nil
 		}
+	}
+
+	// A no-op for legacy and access-list transactions: GetFeeCap and GetTipCap both return the gas price there
+	if txn.GetFeeCap().Lt(txn.GetTipCap()) {
+		return txpoolcfg.TipAboveFeeCap, nil
 	}
 
 	// Drop non-local transactions under our own minimal accepted gas price or tip
@@ -1029,21 +1060,21 @@ func (p *TxPool) validateTx(txn *TxnSlot, isLocal bool, stateCache kvcache.Cache
 		IsContractCreation: txn.IsCreation(),
 		IsSelfTransfer:     senderOk && to != nil && txnSender.Value() == *to,
 		HasValue:           !txn.GetValue().IsZero(),
-		IsSIP2:             true,
-		IsSIP2028:          true,
-		IsSIP3860:          isSIP3860,
-		IsSIP7623:          isSilaPrague,
-		IsSIP7976:          isSilaAmsterdam,
-		IsSIP7981:          isSilaAmsterdam,
-		IsSIP8037:          isSilaAmsterdam,
-		IsSIP2780:          isSilaAmsterdam,
+		IsEIP2:             true,
+		IsEIP2028:          true,
+		IsEIP3860:          isEIP3860,
+		IsEIP7623:          isPrague,
+		IsEIP7976:          isAmsterdam,
+		IsEIP7981:          isAmsterdam,
+		IsEIP8037:          isAmsterdam,
+		IsEIP2780:          isAmsterdam,
 		IsAATxn:            isAATxn,
 	})
 	gas := mdgas.MdGas{
 		Regular: intrinsicGasResult.RegularGas,
 		State:   intrinsicGasResult.StateGas,
 	}
-	if isSilaPrague && intrinsicGasResult.FloorGasCost > gas.Regular {
+	if isPrague && intrinsicGasResult.FloorGasCost > gas.Regular {
 		gas.Regular = intrinsicGasResult.FloorGasCost
 	}
 
@@ -1072,7 +1103,7 @@ func (p *TxPool) validateTx(txn *TxnSlot, isLocal bool, stateCache kvcache.Cache
 	// SIP-8037 (SilaAmsterdam): TX_MAX_GAS_LIMIT applies to the regular gas dimension only.
 	// Pre-SilaAmsterdam: cap = full tx gas limit.
 	var gasToCap uint64
-	if isSilaAmsterdam {
+	if isAmsterdam {
 		gasToCap = max(intrinsicGasResult.RegularGas, intrinsicGasResult.FloorGasCost)
 	} else {
 		gasToCap = txn.GetGas()
@@ -1118,7 +1149,7 @@ func (p *TxPool) validateTx(txn *TxnSlot, isLocal bool, stateCache kvcache.Cache
 }
 
 func (p *TxPool) validateBlobTxn(txn *TxnSlot, isLocal bool) txpoolcfg.DiscardReason {
-	if !p.isSilaCancun() {
+	if !p.isCancun() {
 		return txpoolcfg.TypeNotActivated
 	}
 	if txn.IsCreation() {
@@ -1145,7 +1176,7 @@ func (p *TxPool) validateBlobTxn(txn *TxnSlot, isLocal bool) txpoolcfg.DiscardRe
 		p.logger.Debug(fmt.Sprintf("TX POOL: len(blobs) %d != len(commitments) %d", len(blobs), len(commitments)))
 		return txpoolcfg.UnequalBlobTxExt
 	}
-	if p.isSilaOsaka() {
+	if p.isOsaka() {
 		if len(proofs) != len(blobs)*int(params.CellsPerExtBlob) { // cell_proofs contains exactly CELLS_PER_EXT_BLOB * len(blobs) cell proofs
 			return txpoolcfg.UnmatchedBlobTxExt
 		}
@@ -1156,19 +1187,19 @@ func (p *TxPool) validateBlobTxn(txn *TxnSlot, isLocal bool) txpoolcfg.DiscardRe
 		}
 	}
 
-	for i := 0; i < len(commitments); i++ {
+	for i := range commitments {
 		if libkzg.KZGToVersionedHash(commitments[i]) != libkzg.VersionedHash(blobHashes[i]) {
 			return txpoolcfg.BlobHashCheckFail
 		}
 	}
 
-	if p.isSilaOsaka() {
+	if p.isOsaka() {
 		err := libkzg.VerifyCellProofBatch(blobs, commitments, proofs)
 		if err != nil {
 			return txpoolcfg.UnmatchedBlobTxExt
 		}
 	} else {
-		// https://github.com/sila-chain/consensus-specs/blob/017a8495f7671f5fff2075a9bfc9238c1a0982f8/specs/deneb/polynomial-commitments.md#verify_blob_kzg_proof_batch
+		// https://github.com/ethereum/consensus-specs/blob/017a8495f7671f5fff2075a9bfc9238c1a0982f8/specs/deneb/polynomial-commitments.md#verify_blob_kzg_proof_batch
 		kzgCtx := libkzg.Ctx()
 		err := kzgCtx.VerifyBlobKZGProofBatch(toBlobs(blobs), commitments, proofs)
 		if err != nil {
@@ -1196,7 +1227,7 @@ var maxUint256 = new(uint256.Int).SetAllOne()
 // Sender should have enough balance for: gasLimit x feeCap + blobGas x blobFeeCap + transferred_value
 // See YP, Eq (61) in Section 6.2 "Execution"
 func requiredBalance(txn *TxnSlot) *uint256.Int {
-	// See https://github.com/sila-chain/SIPs/pull/3594
+	// See https://github.com/ethereum/SIPs/pull/3594
 	total := uint256.NewInt(txn.GetGas())
 	_, overflow := total.MulOverflow(total, txn.GetFeeCap())
 	if overflow {
@@ -1248,8 +1279,8 @@ func isTimeBasedForkActivated(isPostFlag *atomic.Bool, forkTime *uint64) bool {
 	return activated
 }
 
-func (p *TxPool) isSilaShanghai() bool {
-	return isTimeBasedForkActivated(&p.isPostSilaShanghai, p.shanghaiTime)
+func (p *TxPool) isShanghai() bool {
+	return isTimeBasedForkActivated(&p.isPostShanghai, p.shanghaiTime)
 }
 
 func (p *TxPool) isBlockNumBasedForkActivated(isPostFlag *atomic.Bool, forkBlockNum *uint64) bool {
@@ -1296,20 +1327,20 @@ func (p *TxPool) isBhilai() bool {
 	return p.isBlockNumBasedForkActivated(&p.isPostBhilai, p.bhilaiBlock)
 }
 
-func (p *TxPool) isSilaCancun() bool {
-	return isTimeBasedForkActivated(&p.isPostSilaCancun, p.cancunTime)
+func (p *TxPool) isCancun() bool {
+	return isTimeBasedForkActivated(&p.isPostCancun, p.cancunTime)
 }
 
-func (p *TxPool) isSilaPrague() bool {
-	return isTimeBasedForkActivated(&p.isPostSilaPrague, p.pragueTime)
+func (p *TxPool) isPrague() bool {
+	return isTimeBasedForkActivated(&p.isPostPrague, p.pragueTime)
 }
 
-func (p *TxPool) isSilaOsaka() bool {
-	return isTimeBasedForkActivated(&p.isPostSilaOsaka, p.osakaTime)
+func (p *TxPool) isOsaka() bool {
+	return isTimeBasedForkActivated(&p.isPostOsaka, p.osakaTime)
 }
 
-func (p *TxPool) isSilaAmsterdam() bool {
-	return isTimeBasedForkActivated(&p.isPostSilaAmsterdam, p.amsterdamTime)
+func (p *TxPool) isAmsterdam() bool {
+	return isTimeBasedForkActivated(&p.isPostAmsterdam, p.amsterdamTime)
 }
 
 func (p *TxPool) GetMaxBlobsPerBlock() uint64 {
@@ -2362,7 +2393,7 @@ func (p *TxPool) Run(ctx context.Context) error {
 			}
 		case announcements := <-p.newPendingTxns:
 			go func() {
-				for i := 0; i < 16; i++ { // drain more events from channel, then merge and dedup them
+				for range 16 { // drain more events from channel, then merge and dedup them
 					select {
 					case a := <-p.newPendingTxns:
 						announcements.AppendOther(a)
@@ -2619,6 +2650,11 @@ func (p *TxPool) flushLocked(tx kv.RwTx) (err error) {
 }
 
 func (p *TxPool) fromDB(ctx context.Context, tx kv.Tx, coreTx kv.TemporalTx) error {
+	// The state-changes stream is already live when the pool loads, so OnNewBlock can
+	// write the same senders maps and sub-pools while this runs.
+	p.lock.Lock()
+	defer p.lock.Unlock()
+
 	if p.lastSeenBlock.Load() == 0 {
 		lastSeenBlock, err := LastSeenBlock(tx)
 		if err != nil {
@@ -2694,7 +2730,7 @@ func (p *TxPool) fromDB(ctx context.Context, tx kv.Tx, coreTx kv.TemporalTx) err
 			return err
 		}
 		if reason != txpoolcfg.NotSet && reason != txpoolcfg.Success {
-			return nil // TODO: Clarify - if one of the txns has the wrong reason, no pooled txns!
+			continue
 		}
 		txns.Resize(uint(i + 1))
 		txns.Txns[i] = txn

@@ -81,11 +81,11 @@ var readDomains = &cobra.Command{
 			utils.Fatalf("unknown chain %s", chain)
 		}
 		silConfig.Genesis = spec.Genesis
-		erigoncli.ApplyFlagsForSilConfigCobra(cmd.Flags(), silConfig)
+		erigoncli.ApplyFlagsForEthConfigCobra(cmd.Flags(), silConfig)
 
 		var readFromDomain string
 		var addrs [][]byte
-		for i := 0; i < len(args); i++ {
+		for i := range args {
 			if i == 0 {
 				switch s := strings.ToLower(args[i]); s {
 				case "account", "storage", "code", "commitment":

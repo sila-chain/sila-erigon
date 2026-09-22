@@ -21,7 +21,7 @@ import (
 	ssz2 "github.com/sila-chain/sila-erigon/cl/ssz"
 	"github.com/sila-chain/sila-erigon/common"
 	"github.com/sila-chain/sila-erigon/common/hexutil"
-	"github.com/sila-chain/sila-erigon/execution/engineapi/engine_types"
+	"github.com/sila-chain/sila-erigon/execution/engineapi/silaEngine_types"
 )
 
 const (
@@ -68,7 +68,7 @@ func validatePayloadIDList(id *solid.ByteListSSZ) error {
 	return nil
 }
 
-func newPayloadRequestSchema(version clparams.StateVersion, payload *engine_types.ExecutionPayload, blobHashes solid.HashListSSZ, parentRoot *common.Hash, requests *solid.TransactionsSSZ) []any {
+func newPayloadRequestSchema(version clparams.StateVersion, payload *silaEngine_types.ExecutionPayload, blobHashes solid.HashListSSZ, parentRoot *common.Hash, requests *solid.TransactionsSSZ) []any {
 	switch version {
 	case clparams.BellatrixVersion, clparams.CapellaVersion:
 		return []any{payload}
@@ -79,8 +79,8 @@ func newPayloadRequestSchema(version clparams.StateVersion, payload *engine_type
 	}
 }
 
-func decodeNewPayloadRequest(buf []byte, version clparams.StateVersion) (*engine_types.ExecutionPayload, solid.HashListSSZ, common.Hash, *solid.TransactionsSSZ, error) {
-	payload := engine_types.NewExecutionPayloadSSZ(version)
+func decodeNewPayloadRequest(buf []byte, version clparams.StateVersion) (*silaEngine_types.ExecutionPayload, solid.HashListSSZ, common.Hash, *solid.TransactionsSSZ, error) {
+	payload := silaEngine_types.NewExecutionPayloadSSZ(version)
 	blobHashes := solid.NewHashList(sszMaxBlobHashes)
 	parentRoot := common.Hash{}
 	requests := &solid.TransactionsSSZ{}
@@ -88,13 +88,13 @@ func decodeNewPayloadRequest(buf []byte, version clparams.StateVersion) (*engine
 	return payload, blobHashes, parentRoot, requests, err
 }
 
-func encodeNewPayloadRequest(version clparams.StateVersion, payload *engine_types.ExecutionPayload, blobHashes solid.HashListSSZ, parentRoot common.Hash, requests *solid.TransactionsSSZ) ([]byte, error) {
+func encodeNewPayloadRequest(version clparams.StateVersion, payload *silaEngine_types.ExecutionPayload, blobHashes solid.HashListSSZ, parentRoot common.Hash, requests *solid.TransactionsSSZ) ([]byte, error) {
 	return ssz2.MarshalSSZ(nil, newPayloadRequestSchema(version, payload, blobHashes, &parentRoot, requests)...)
 }
 
-func decodeForkchoiceRequest(buf []byte, version clparams.StateVersion) (engine_types.ForkChoiceState, *engine_types.PayloadAttributes, error) {
-	state := engine_types.ForkChoiceState{}
-	attrsList := solid.NewDynamicListSSZ[*engine_types.PayloadAttributes](1)
+func decodeForkchoiceRequest(buf []byte, version clparams.StateVersion) (silaEngine_types.ForkChoiceState, *silaEngine_types.PayloadAttributes, error) {
+	state := silaEngine_types.ForkChoiceState{}
+	attrsList := solid.NewDynamicListSSZ[*silaEngine_types.PayloadAttributes](1)
 	if err := ssz2.UnmarshalSSZ(buf, int(version), &state, attrsList); err != nil {
 		return state, nil, err
 	}
@@ -106,8 +106,8 @@ func decodeForkchoiceRequest(buf []byte, version clparams.StateVersion) (engine_
 	return state, attrs, nil
 }
 
-func encodeForkchoiceRequest(version clparams.StateVersion, state *engine_types.ForkChoiceState, attrs *engine_types.PayloadAttributes) ([]byte, error) {
-	attrsList := solid.NewDynamicListSSZ[*engine_types.PayloadAttributes](1)
+func encodeForkchoiceRequest(version clparams.StateVersion, state *silaEngine_types.ForkChoiceState, attrs *silaEngine_types.PayloadAttributes) ([]byte, error) {
+	attrsList := solid.NewDynamicListSSZ[*silaEngine_types.PayloadAttributes](1)
 	if attrs != nil {
 		attrs.SSZVersion = version
 		attrsList.Append(attrs)
@@ -115,7 +115,7 @@ func encodeForkchoiceRequest(version clparams.StateVersion, state *engine_types.
 	return ssz2.MarshalSSZ(nil, state, attrsList)
 }
 
-func encodeForkchoiceResponse(resp *engine_types.ForkChoiceUpdatedResponse) ([]byte, error) {
+func encodeForkchoiceResponse(resp *silaEngine_types.ForkChoiceUpdatedResponse) ([]byte, error) {
 	payloadID := solid.NewByteListSSZ(8)
 	if resp.PayloadId != nil && len(*resp.PayloadId) == 8 {
 		if err := payloadID.SetBytes(*resp.PayloadId); err != nil {
@@ -176,7 +176,7 @@ func decodeCapabilities(buf []byte, version int) ([]string, error) {
 	}
 	offsets := make([]uint32, count+1)
 	offsets[count] = uint32(len(buf))
-	for i := 0; i < count; i++ {
+	for i := range count {
 		offsets[i] = binary.LittleEndian.Uint32(buf[i*4:])
 		if i > 0 && offsets[i] < offsets[i-1] {
 			return nil, fmt.Errorf("capabilities: non-monotonic offset %d", i)
@@ -186,7 +186,7 @@ func decodeCapabilities(buf []byte, version int) ([]string, error) {
 		}
 	}
 	out := make([]string, 0, count)
-	for i := 0; i < count; i++ {
+	for i := range count {
 		capability := solid.NewByteListSSZ(sszMaxCapabilityNameBytes)
 		if err := capability.DecodeSSZ(buf[offsets[i]:offsets[i+1]], version); err != nil {
 			return nil, err
@@ -202,16 +202,16 @@ func capabilityName(s string) *solid.ByteListSSZ {
 	return b
 }
 
-func encodeClientVersionResponse(versions []engine_types.ClientVersionV1) ([]byte, error) {
-	list := solid.NewDynamicListSSZ[*engine_types.ClientVersionV1](4)
+func encodeClientVersionResponse(versions []silaEngine_types.ClientVersionV1) ([]byte, error) {
+	list := solid.NewDynamicListSSZ[*silaEngine_types.ClientVersionV1](4)
 	for i := range versions {
 		list.Append(&versions[i])
 	}
 	return ssz2.MarshalSSZ(nil, list)
 }
 
-func decodeClientVersionRequest(buf []byte) (*engine_types.ClientVersionV1, error) {
-	version := &engine_types.ClientVersionV1{}
+func decodeClientVersionRequest(buf []byte) (*silaEngine_types.ClientVersionV1, error) {
+	version := &silaEngine_types.ClientVersionV1{}
 	if err := ssz2.UnmarshalSSZ(buf, 0, version); err != nil {
 		return nil, err
 	}
@@ -231,15 +231,15 @@ func blockValueHash(v *hexutil.Big) common.Hash {
 	return out
 }
 
-func newBlobsBundleSSZ(b *engine_types.BlobsBundle, version clparams.StateVersion) *engine_types.BlobsBundle {
+func newBlobsBundleSSZ(b *silaEngine_types.BlobsBundle, version clparams.StateVersion) *silaEngine_types.BlobsBundle {
 	if b == nil {
-		return engine_types.NewBlobsBundleSSZ(version)
+		return silaEngine_types.NewBlobsBundleSSZ(version)
 	}
 	b.SSZVersion = version
 	return b
 }
 
-func encodeGetPayloadResponse(cfg *clparams.BeaconChainConfig, resp *engine_types.GetPayloadResponse, version clparams.StateVersion) ([]byte, error) {
+func encodeGetPayloadResponse(cfg *clparams.BeaconChainConfig, resp *silaEngine_types.GetPayloadResponse, version clparams.StateVersion) ([]byte, error) {
 	payload := resp.ExecutionPayload
 	payload.SSZVersion = version
 	blockValue := blockValueHash(resp.BlockValue)
@@ -262,8 +262,8 @@ func executionRequestsFromList(cfg *clparams.BeaconChainConfig, requests []hexut
 	return cltypes.DecodeExecutionRequestsList(cfg, requests, version)
 }
 
-func encodeGetBlobsV1Response(blobs []*engine_types.BlobAndProofV1) ([]byte, error) {
-	list := solid.NewStaticListSSZ[*engine_types.BlobAndProofV1](sszMaxGetBlobHashes, sszBlobBytes+sszKZGBytes)
+func encodeGetBlobsV1Response(blobs []*silaEngine_types.BlobAndProofV1) ([]byte, error) {
+	list := solid.NewStaticListSSZ[*silaEngine_types.BlobAndProofV1](sszMaxGetBlobHashes, sszBlobBytes+sszKZGBytes)
 	for _, blob := range blobs {
 		if blob != nil {
 			list.Append(blob)
@@ -272,8 +272,8 @@ func encodeGetBlobsV1Response(blobs []*engine_types.BlobAndProofV1) ([]byte, err
 	return ssz2.MarshalSSZ(nil, list)
 }
 
-func encodeGetBlobsV2Response(blobs []*engine_types.BlobAndProofV2) ([]byte, error) {
-	list := solid.NewDynamicListSSZ[*engine_types.BlobAndProofV2](sszMaxGetBlobHashes)
+func encodeGetBlobsV2Response(blobs []*silaEngine_types.BlobAndProofV2) ([]byte, error) {
+	list := solid.NewDynamicListSSZ[*silaEngine_types.BlobAndProofV2](sszMaxGetBlobHashes)
 	for _, blob := range blobs {
 		if blob != nil {
 			list.Append(blob)
@@ -282,10 +282,10 @@ func encodeGetBlobsV2Response(blobs []*engine_types.BlobAndProofV2) ([]byte, err
 	return ssz2.MarshalSSZ(nil, list)
 }
 
-func encodeGetBlobsV3Response(blobs []*engine_types.BlobAndProofV2) ([]byte, error) {
-	list := solid.NewDynamicListSSZ[*engine_types.NullableBlobAndProofV2](sszMaxGetBlobHashes)
+func encodeGetBlobsV3Response(blobs []*silaEngine_types.BlobAndProofV2) ([]byte, error) {
+	list := solid.NewDynamicListSSZ[*silaEngine_types.NullableBlobAndProofV2](sszMaxGetBlobHashes)
 	for _, blob := range blobs {
-		list.Append(engine_types.NewNullableBlobAndProofV2(blob))
+		list.Append(silaEngine_types.NewNullableBlobAndProofV2(blob))
 	}
 	return ssz2.MarshalSSZ(nil, list)
 }

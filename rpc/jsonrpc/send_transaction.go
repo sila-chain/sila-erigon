@@ -61,7 +61,7 @@ func (api *APIImpl) SendRawTransaction(ctx context.Context, encodedTx hexutil.By
 	// submit blob transactions. The node computes the cell proofs on their behalf.
 	// TODO: remove once ecosystem tooling fully supports wrapper_version=1.
 	txBytes := []byte(encodedTx)
-	if wrapper, ok := txn.(*types.BlobTxWrapper); ok && wrapper.WrapperVersion == 0 && cc.IsSilaOsaka(uint64(time.Now().Unix())) {
+	if wrapper, ok := txn.(*types.BlobTxWrapper); ok && wrapper.WrapperVersion == 0 && cc.IsOsaka(uint64(time.Now().Unix())) {
 		converted, err := wrapper.ConvertToV1()
 		if err != nil {
 			return common.Hash{}, fmt.Errorf("blob sidecar v0→v1 conversion failed: %w", err)
@@ -144,10 +144,10 @@ func checkTxFee(gasPrice *big.Int, gas uint64, gasCap float64) error {
 		return nil
 	}
 
-	feeSil := new(big.Float).Quo(new(big.Float).SetInt(new(big.Int).Mul(gasPrice, new(big.Int).SetUint64(gas))), new(big.Float).SetInt(big.NewInt(common.Siler)))
-	feeFloat, _ := feeSil.Float64()
+	feeEth := new(big.Float).Quo(new(big.Float).SetInt(new(big.Int).Mul(gasPrice, new(big.Int).SetUint64(gas))), new(big.Float).SetInt(big.NewInt(common.Sila)))
+	feeFloat, _ := feeEth.Float64()
 	if feeFloat > gasCap {
-		return fmt.Errorf("tx fee (%.2f siler) exceeds the configured cap (%.2f siler)", feeFloat, gasCap)
+		return fmt.Errorf("tx fee (%.2f sila) exceeds the configured cap (%.2f sila)", feeFloat, gasCap)
 	}
 
 	return nil

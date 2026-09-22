@@ -20,6 +20,7 @@
 package native
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"math/big"
@@ -77,7 +78,7 @@ func (f *callFrame) failed() bool {
 }
 
 func (f *callFrame) processOutput(output []byte, err error) {
-	output = common.Copy(output)
+	output = bytes.Clone(output)
 	if err == nil {
 		f.Output = output
 		return
@@ -132,7 +133,7 @@ type callTracerConfig struct {
 }
 
 // newCallTracer returns a native go tracer which tracks
-// call frames of a tx, and implements vm.SAVMLogger.
+// call frames of a tx, and implements vm.EVMLogger.
 func newCallTracer(ctx *tracers.Context, cfg json.RawMessage) (*tracers.Tracer, error) {
 	config := defaultCallTracerConfig()
 	if cfg != nil {
@@ -156,8 +157,8 @@ func newCallTracer(ctx *tracers.Context, cfg json.RawMessage) (*tracers.Tracer, 
 	}, nil
 }
 
-// CaptureStart implements the SAVMLogger interface to initialize the tracing operation.
-func (t *callTracer) CaptureStart(env *vm.SAVM, from accounts.Address, to accounts.Address, precompile bool, create bool, input []byte, gas uint64, value *uint256.Int, code []byte) {
+// CaptureStart implements the EVMLogger interface to initialize the tracing operation.
+func (t *callTracer) CaptureStart(env *vm.EVM, from accounts.Address, to accounts.Address, precompile bool, create bool, input []byte, gas uint64, value *uint256.Int, code []byte) {
 	t.precompiles = append(t.precompiles, precompile)
 	if precompile && !t.config.IncludePrecompiles {
 		return
@@ -170,7 +171,7 @@ func (t *callTracer) CaptureStart(env *vm.SAVM, from accounts.Address, to accoun
 		Type:  vm.CALL,
 		From:  from.Value(),
 		To:    toValue,
-		Input: common.Copy(input),
+		Input: bytes.Clone(input),
 		Gas:   t.gasLimit, // gas has intrinsicGas already subtracted
 	}
 	if value != nil {
@@ -193,7 +194,7 @@ func (t *callTracer) CaptureEnd(output []byte, gasUsed uint64, err error) {
 	t.callstack[0].processOutput(output, err)
 }
 
-// CaptureEnter is called when SAVM enters a new scope (via call, create or selfdestruct).
+// CaptureEnter is called when EVM enters a new scope (via call, create or selfdestruct).
 func (t *callTracer) OnEnter(depth int, typ byte, from accounts.Address, to accounts.Address, precompile bool, input []byte, gas uint64, value uint256.Int, code []byte) {
 	t.depth = depth
 	t.precompiles = append(t.precompiles, precompile)
@@ -216,7 +217,7 @@ func (t *callTracer) OnEnter(depth int, typ byte, from accounts.Address, to acco
 		Type:  vm.OpCode(typ),
 		From:  from.Value(),
 		To:    toValue,
-		Input: common.Copy(input),
+		Input: bytes.Clone(input),
 		Gas:   gas,
 	}
 

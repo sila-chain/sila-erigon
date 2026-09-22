@@ -209,11 +209,11 @@ Flags for configuring various RPC servers and their behavior.
   * Default: `100000`
 * `--rpc.allow-unprotected-txs`: Allows unprotected transactions via RPC.
   * Default: `false`
-* `--rpc.txfeecap value`: Sets a cap on transaction fees in siler.
+* `--rpc.txfeecap value`: Sets a cap on transaction fees in sila.
   * Default: `1`
 * `--rpc.slow value`: Logs RPC requests slower than the specified threshold.
   * Default: `0s`
-* `--rpc.savmtimeout value`: The maximum time to wait for an SAVM call.
+* `--rpc.evmtimeout value`: The maximum time to wait for an EVM call.
   * Default: `5m0s`
 * `--rpc.overlay.getlogstimeout value`: The maximum time to wait for `overlay_getLogs`.
   * Default: `5m0s`

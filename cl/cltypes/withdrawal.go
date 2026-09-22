@@ -29,7 +29,7 @@ import (
 type Withdrawal struct {
 	Index     uint64         `json:"index,string"`           // monotonically increasing identifier issued by consensus layer
 	Validator uint64         `json:"validator_index,string"` // index of validator associated with withdrawal
-	Address   common.Address `json:"address"`                // target address for withdrawn siler
+	Address   common.Address `json:"address"`                // target address for withdrawn sila
 	Amount    uint64         `json:"amount,string"`          // value of withdrawal in GWei
 }
 
@@ -83,6 +83,17 @@ func convertExecutionWithdrawalsToConsensusWithdrawals(executionWithdrawal []*ty
 	ret := make([]*Withdrawal, len(executionWithdrawal))
 	for i, w := range executionWithdrawal {
 		ret[i] = convertExecutionWithdrawalToConsensusWithdrawal(w)
+	}
+	return ret
+}
+
+// ConvertConsensusWithdrawalsToExecutionWithdrawals converts a withdrawal list to its execution
+// representation, in order and with no shared pointers. The result is never nil, which matters
+// because the execution layer rejects a nil list and an empty one under opposite conditions.
+func ConvertConsensusWithdrawalsToExecutionWithdrawals(consensusWithdrawals []*Withdrawal) []*types.Withdrawal {
+	ret := make([]*types.Withdrawal, len(consensusWithdrawals))
+	for i, w := range consensusWithdrawals {
+		ret[i] = convertConsensusWithdrawalToExecutionWithdrawal(w)
 	}
 	return ret
 }

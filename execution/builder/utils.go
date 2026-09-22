@@ -28,16 +28,16 @@ import (
 // IsLocalBlock checks whether the specified block is mined
 // by local miner accounts.
 //
-// We regard two types of accounts as local miner account: silerbase
+// We regard two types of accounts as local miner account: etherbase
 // and accounts specified via `txpool.locals` flag.
-func IsLocalBlock(engine rules.Engine, silerbase accounts.Address, txPoolLocals []accounts.Address, header *types.Header) bool {
+func IsLocalBlock(engine rules.Engine, etherbase accounts.Address, txPoolLocals []accounts.Address, header *types.Header) bool {
 	author, err := engine.Author(header)
 	if err != nil {
 		log.Warn("Failed to retrieve block author", "number", header.Number, "header_hash", header.Hash(), "err", err)
 		return false
 	}
-	// Check whether the given address is silerbase.
-	if author == silerbase {
+	// Check whether the given address is etherbase.
+	if author == etherbase {
 		return true
 	}
 	// Check whether the given address is specified by `txpool.local`

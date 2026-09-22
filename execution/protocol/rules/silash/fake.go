@@ -28,8 +28,8 @@ import (
 	"github.com/sila-chain/sila-erigon/execution/types"
 )
 
-type FakeSilash struct {
-	Silash
+type FakeEthash struct {
+	Ethash
 	fakeFail  uint64        // Block number which fails PoW check even in fake mode
 	fakeDelay time.Duration // Time delay to sleep for before returning from verify
 }
@@ -37,9 +37,9 @@ type FakeSilash struct {
 // NewFakeFailer creates a silash rules engine with a fake PoW scheme that
 // accepts all blocks as valid apart from the single one specified, though they
 // still have to conform to the Sila consensus rules.
-func NewFakeFailer(fail uint64) *FakeSilash {
-	return &FakeSilash{
-		Silash:   newFakeSil(silashcfg.ModeFake),
+func NewFakeFailer(fail uint64) *FakeEthash {
+	return &FakeEthash{
+		Ethash:   newFakeEth(silashcfg.ModeFake),
 		fakeFail: fail,
 	}
 }
@@ -47,24 +47,24 @@ func NewFakeFailer(fail uint64) *FakeSilash {
 // NewFaker creates a silash rules engine with a fake PoW scheme that accepts
 // all blocks' seal as valid, though they still have to conform to the Sila
 // consensus rules.
-func NewFaker() *FakeSilash {
-	return &FakeSilash{
-		Silash: newFakeSil(silashcfg.ModeFake),
+func NewFaker() *FakeEthash {
+	return &FakeEthash{
+		Ethash: newFakeEth(silashcfg.ModeFake),
 	}
 }
 
 // NewFakeDelayer creates a silash rules engine with a fake PoW scheme that
 // accepts all blocks as valid, but delays verifications by some time, though
 // they still have to conform to the Sila consensus rules.
-func NewFakeDelayer(delay time.Duration) *FakeSilash {
-	return &FakeSilash{
-		Silash:    newFakeSil(silashcfg.ModeFake),
+func NewFakeDelayer(delay time.Duration) *FakeEthash {
+	return &FakeEthash{
+		Ethash:    newFakeEth(silashcfg.ModeFake),
 		fakeDelay: delay,
 	}
 }
 
-func newFakeSil(mode silashcfg.Mode) Silash {
-	return Silash{
+func newFakeEth(mode silashcfg.Mode) Ethash {
+	return Ethash{
 		config: silashcfg.Config{
 			PowMode: mode,
 			Log:     log.Root(),
@@ -72,8 +72,8 @@ func newFakeSil(mode silashcfg.Mode) Silash {
 	}
 }
 
-func (f *FakeSilash) VerifyHeader(chain rules.ChainHeaderReader, header *types.Header, seal bool) error {
-	err := f.Silash.VerifyHeader(chain, header, false)
+func (f *FakeEthash) VerifyHeader(chain rules.ChainHeaderReader, header *types.Header, seal bool) error {
+	err := f.Ethash.VerifyHeader(chain, header, false)
 	if err != nil {
 		return err
 	}
@@ -85,7 +85,7 @@ func (f *FakeSilash) VerifyHeader(chain rules.ChainHeaderReader, header *types.H
 	return nil
 }
 
-func (f *FakeSilash) VerifyUncles(chain rules.ChainReader, header *types.Header, uncles []*types.Header) error {
+func (f *FakeEthash) VerifyUncles(chain rules.ChainReader, header *types.Header, uncles []*types.Header) error {
 	if len(uncles) > maxUncles {
 		return errTooManyUncles
 	}
@@ -103,8 +103,8 @@ func (f *FakeSilash) VerifyUncles(chain rules.ChainReader, header *types.Header,
 	return nil
 }
 
-func (f *FakeSilash) VerifyUncle(chain rules.ChainHeaderReader, block *types.Header, uncle *types.Header, uncles mapset.Set[common.Hash], ancestors map[common.Hash]*types.Header, seal bool) error {
-	err := f.Silash.VerifyUncle(chain, block, uncle, uncles, ancestors, false)
+func (f *FakeEthash) VerifyUncle(chain rules.ChainHeaderReader, block *types.Header, uncle *types.Header, uncles mapset.Set[common.Hash], ancestors map[common.Hash]*types.Header, seal bool) error {
+	err := f.Ethash.VerifyUncle(chain, block, uncle, uncles, ancestors, false)
 	if err != nil {
 		return err
 	}
@@ -116,7 +116,7 @@ func (f *FakeSilash) VerifyUncle(chain rules.ChainHeaderReader, block *types.Hea
 }
 
 // If we're running a fake PoW, accept any seal as valid
-func (f *FakeSilash) VerifySeal(_ rules.ChainHeaderReader, header *types.Header) error {
+func (f *FakeEthash) VerifySeal(_ rules.ChainHeaderReader, header *types.Header) error {
 	if f.fakeDelay > 0 {
 		time.Sleep(f.fakeDelay)
 	}
@@ -129,7 +129,7 @@ func (f *FakeSilash) VerifySeal(_ rules.ChainHeaderReader, header *types.Header)
 }
 
 // If we're running a fake PoW, simply return a 0 nonce immediately
-func (f *FakeSilash) Seal(_ rules.ChainHeaderReader, blockWithReceipts *types.BlockWithReceipts, results chan<- *types.BlockWithReceipts, stop <-chan struct{}) error {
+func (f *FakeEthash) Seal(_ rules.ChainHeaderReader, blockWithReceipts *types.BlockWithReceipts, results chan<- *types.BlockWithReceipts, stop <-chan struct{}) error {
 	block := blockWithReceipts.Block
 	receipts := blockWithReceipts.Receipts
 	header := block.Header()
@@ -138,19 +138,19 @@ func (f *FakeSilash) Seal(_ rules.ChainHeaderReader, blockWithReceipts *types.Bl
 	select {
 	case results <- &types.BlockWithReceipts{Block: block.WithSeal(header), Receipts: receipts}:
 	default:
-		f.Silash.config.Log.Warn("Sealing result is not read by miner", "mode", "fake", "sealhash", f.SealHash(block.Header()))
+		f.Ethash.config.Log.Warn("Sealing result is not read by miner", "mode", "fake", "sealhash", f.SealHash(block.Header()))
 	}
 
 	return nil
 }
 
-type FullFakeSilash FakeSilash
+type FullFakeEthash FakeEthash
 
 // NewFullFaker creates an silash rules engine with a full fake scheme that
 // accepts all blocks as valid, without checking any consensus rules whatsoever.
-func NewFullFaker() *FullFakeSilash {
-	return &FullFakeSilash{
-		Silash: Silash{
+func NewFullFaker() *FullFakeEthash {
+	return &FullFakeEthash{
+		Ethash: Ethash{
 			config: silashcfg.Config{
 				PowMode: silashcfg.ModeFullFake,
 				Log:     log.Root(),
@@ -160,10 +160,10 @@ func NewFullFaker() *FullFakeSilash {
 }
 
 // If we're running a full engine faking, accept any input as valid
-func (f *FullFakeSilash) VerifyHeader(_ rules.ChainHeaderReader, _ *types.Header, _ bool) error {
+func (f *FullFakeEthash) VerifyHeader(_ rules.ChainHeaderReader, _ *types.Header, _ bool) error {
 	return nil
 }
 
-func (f *FullFakeSilash) VerifyUncles(_ rules.ChainReader, _ *types.Header, _ []*types.Header) error {
+func (f *FullFakeEthash) VerifyUncles(_ rules.ChainReader, _ *types.Header, _ []*types.Header) error {
 	return nil
 }

@@ -12,7 +12,7 @@ tests:
   - name: not head
     actual:
       handler: i
-      path: /sil/v1/beacon/headers/{{.Vars.block_1_hash}}
+      path: /sila/v1/beacon/headers/{{.Vars.block_1_hash}}
     compare:
       exprs:
        - actual_code == 200
@@ -22,7 +22,7 @@ tests:
   - name: head
     actual:
       handler: i
-      path: /sil/v1/beacon/headers/head
+      path: /sila/v1/beacon/headers/head
     compare:
       exprs:
        - actual_code == 200
@@ -32,7 +32,7 @@ tests:
   - name: not head
     actual:
       handler: i
-      path: /sil/v1/beacon/headers/{{.Vars.bad_hash}}
+      path: /sila/v1/beacon/headers/{{.Vars.bad_hash}}
     compare:
       exprs:
        - actual_code == 404

@@ -32,7 +32,7 @@ services:
     restart: always
     command:
       # --- Basic Configuration ---
-      - --chain=bor-sila-mainnet
+      - --chain=bor-mainnet
       - --bor.heimdall=https://heimdall-api.polygon.technology
       - --http.addr="0.0.0.0"
       - --http.api=sil,web3,net,debug,trace,txpool
@@ -69,7 +69,7 @@ Now you can relax and watch your Erigon Polygon node sync!
 ## Flag explanation
 
 * `-it` lets you see what's happening and interact with Erigon.
-* `--chain=bor-sila-mainnet` and `--bor.heimdall=https://heimdall-api.polygon.technologyspecifies` specify respectively the Polygon sila-mainnet and the API endpoint for the Heimdall network
+* `--chain=bor-mainnet` and `--bor.heimdall=https://heimdall-api.polygon.technologyspecifies` specify respectively the Polygon mainnet and the API endpoint for the Heimdall network
   * to use Amoy tesnet replace with flags `--chain=amoy --bor.heimdall=https://heimdall-api-amoy.polygon.technology`
 * Add `--prune.mode=minimal` to run minimal [Sync Mode](../../fundamentals/sync-modes) or `--prune.mode=archive` to run an archive node
 * `--http.addr="0.0.0.0" --http.api=sil,web3,net,debug,trace,txpool` to use RPC and e.g. be able to connect your [web3 wallet](../../fundamentals/web3-wallet);

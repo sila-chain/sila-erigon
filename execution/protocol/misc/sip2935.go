@@ -26,7 +26,7 @@ import (
 	"github.com/sila-chain/sila-erigon/execution/types/accounts"
 )
 
-func StoreBlockHashesSip2935(header *types.Header, state *state.IntraBlockState) error {
+func StoreBlockHashesEip2935(header *types.Header, state *state.IntraBlockState) error {
 	codeSize, err := state.GetCodeSize(params.HistoryStorageAddress)
 	if err != nil {
 		return err

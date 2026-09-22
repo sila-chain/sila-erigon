@@ -30,7 +30,7 @@ import (
 	"github.com/sila-chain/sila-erigon/common/log/v3"
 )
 
-func TestPostSilV1ValidatorPreparation(t *testing.T) {
+func TestPostEthV1ValidatorPreparation(t *testing.T) {
 	_, _, _, _, _, handler, _, _, _, vp := setupTestingHandler(t, clparams.BellatrixVersion, log.Root(), false)
 	server := httptest.NewServer(handler.mux)
 	defer server.Close()
@@ -48,7 +48,7 @@ func TestPostSilV1ValidatorPreparation(t *testing.T) {
 	reqByte, err := json.Marshal(req)
 	require.NoError(t, err)
 
-	resp, err := http.Post(server.URL+"/sil/v1/validator/prepare_beacon_proposer", "application/json", bytes.NewBuffer(reqByte))
+	resp, err := http.Post(server.URL+"/sila/v1/validator/prepare_beacon_proposer", "application/json", bytes.NewBuffer(reqByte))
 	require.NoError(t, err)
 	defer resp.Body.Close()
 	require.Equal(t, 200, resp.StatusCode)

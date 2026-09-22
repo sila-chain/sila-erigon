@@ -75,10 +75,10 @@ Query the beacon chain via the Beacon API:
 
 ```bash
 # Get current head slot
-curl -s localhost:5555/sil/v1/beacon/headers/head | jq .data.header.message.slot
+curl -s localhost:5555/sila/v1/beacon/headers/head | jq .data.header.message.slot
 
 # Get genesis info
-curl -s localhost:5555/sil/v1/beacon/genesis | jq .data
+curl -s localhost:5555/sila/v1/beacon/genesis | jq .data
 ```
 
 ## Pre-funded account
@@ -98,7 +98,7 @@ Using PoS dev mode  seed=devnet validators=64 signer=0x78eF752367584ee389aCB8824
 
 2. **Consensus**: Caplin runs the same fork choice and state transition as sila-mainnet.
    The embedded validator checks proposer duties each slot and produces blocks via
-   the standard Beacon API (`/sil/v3/validator/blocks/{slot}`).
+   the standard Beacon API (`/sila/v3/validator/blocks/{slot}`).
 
 3. **Execution**: Block payloads are assembled by the EL's `AssembleBlock`, including
    any pending transactions from the txpool. The CL signs and submits the block,

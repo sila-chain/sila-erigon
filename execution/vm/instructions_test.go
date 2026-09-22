@@ -39,7 +39,7 @@ import (
 	"github.com/sila-chain/sila-erigon/execution/state"
 	"github.com/sila-chain/sila-erigon/execution/types"
 	"github.com/sila-chain/sila-erigon/execution/types/accounts"
-	"github.com/sila-chain/sila-erigon/execution/vm/savmtypes"
+	"github.com/sila-chain/sila-erigon/execution/vm/evmtypes"
 )
 
 const opTestArg = "ABCDEF090807060504030201ffffffffffffffffffffffffffffffffffffffff"
@@ -113,7 +113,7 @@ func init() {
 
 func testTwoOperandOp(t *testing.T, tests []TwoOperandTestcase, opFn executionFunc, name string) {
 	var (
-		savm         = NewSAVM(savmtypes.BlockContext{}, savmtypes.TxContext{}, nil, chain.AllProtocolChanges, Config{})
+		evm         = NewEVM(evmtypes.BlockContext{}, evmtypes.TxContext{}, nil, chain.AllProtocolChanges, Config{})
 		callContext = &CallContext{}
 		pc          = uint64(0)
 	)
@@ -124,7 +124,7 @@ func testTwoOperandOp(t *testing.T, tests []TwoOperandTestcase, opFn executionFu
 		expected := new(uint256.Int).SetBytes(common.Hex2Bytes(test.Expected))
 		callContext.Stack.push(x)
 		callContext.Stack.push(y)
-		opFn(pc, savm, callContext)
+		opFn(pc, evm, callContext)
 		if callContext.Stack.top != 1 {
 			t.Errorf("Expected one item on stack after %v, got %d: ", name, callContext.Stack.top)
 		}
@@ -153,7 +153,7 @@ func TestByteOp(t *testing.T) {
 
 func TestSHL(t *testing.T) {
 	t.Parallel()
-	// Testcases from https://github.com/sila-chain/SIPs/blob/master/SIPS/sip-145.md#shl-shift-left
+	// Testcases from https://github.com/ethereum/SIPs/blob/master/SIPS/sip-145.md#shl-shift-left
 	tests := []TwoOperandTestcase{
 		{"0000000000000000000000000000000000000000000000000000000000000001", "01", "0000000000000000000000000000000000000000000000000000000000000002"},
 		{"0000000000000000000000000000000000000000000000000000000000000001", "ff", "8000000000000000000000000000000000000000000000000000000000000000"},
@@ -171,7 +171,7 @@ func TestSHL(t *testing.T) {
 
 func TestSHR(t *testing.T) {
 	t.Parallel()
-	// Testcases from https://github.com/sila-chain/SIPs/blob/master/SIPS/sip-145.md#shr-logical-shift-right
+	// Testcases from https://github.com/ethereum/SIPs/blob/master/SIPS/sip-145.md#shr-logical-shift-right
 	tests := []TwoOperandTestcase{
 		{"0000000000000000000000000000000000000000000000000000000000000001", "00", "0000000000000000000000000000000000000000000000000000000000000001"},
 		{"0000000000000000000000000000000000000000000000000000000000000001", "01", "0000000000000000000000000000000000000000000000000000000000000000"},
@@ -190,7 +190,7 @@ func TestSHR(t *testing.T) {
 
 func TestSAR(t *testing.T) {
 	t.Parallel()
-	// Testcases from https://github.com/sila-chain/SIPs/blob/master/SIPS/sip-145.md#sar-arithmetic-shift-right
+	// Testcases from https://github.com/ethereum/SIPs/blob/master/SIPS/sip-145.md#sar-arithmetic-shift-right
 	tests := []TwoOperandTestcase{
 		{"0000000000000000000000000000000000000000000000000000000000000001", "00", "0000000000000000000000000000000000000000000000000000000000000001"},
 		{"0000000000000000000000000000000000000000000000000000000000000001", "01", "0000000000000000000000000000000000000000000000000000000000000000"},
@@ -216,7 +216,7 @@ func TestSAR(t *testing.T) {
 func TestAddMod(t *testing.T) {
 	t.Parallel()
 	var (
-		savm         = NewSAVM(savmtypes.BlockContext{}, savmtypes.TxContext{}, nil, chain.AllProtocolChanges, Config{})
+		evm         = NewEVM(evmtypes.BlockContext{}, evmtypes.TxContext{}, nil, chain.AllProtocolChanges, Config{})
 		callContext = &CallContext{}
 		pc          = uint64(0)
 	)
@@ -243,7 +243,7 @@ func TestAddMod(t *testing.T) {
 		callContext.Stack.push(z)
 		callContext.Stack.push(y)
 		callContext.Stack.push(x)
-		opAddmod(pc, savm, callContext)
+		opAddmod(pc, evm, callContext)
 		actual := callContext.Stack.pop()
 		if actual.Cmp(expected) != 0 {
 			t.Errorf("Testcase %d, expected  %x, got %x", i, expected, actual)
@@ -254,7 +254,7 @@ func TestAddMod(t *testing.T) {
 // getResult is a convenience function to generate the expected values
 // func getResult(args []*twoOperandParams, opFn executionFunc) []TwoOperandTestcase {
 // 	var (
-// 		savm         = NewSAVM(BlockContext{}, TxContext{}, nil, chain.AllProtocolChanges, Config{})
+// 		evm         = NewEVM(BlockContext{}, TxContext{}, nil, chain.AllProtocolChanges, Config{})
 // 		stack       = stack.New()
 // 		pc          = uint64(0)
 // 	)
@@ -264,7 +264,7 @@ func TestAddMod(t *testing.T) {
 // 		y := new(uint256.Int).SetBytes(common.Hex2Bytes(param.y))
 // 		stack.push(x)
 // 		stack.push(y)
-// 		opFn(&pc, savm, &callCtx{nil, stack, nil})
+// 		opFn(&pc, evm, &callCtx{nil, stack, nil})
 // 		actual := stack.pop()
 // 		result[i] = TwoOperandTestcase{param.x, param.y, fmt.Sprintf("%064x", actual)}
 // 	}
@@ -302,7 +302,7 @@ func TestJsonTestcases(t *testing.T) {
 
 func opBenchmark(b *testing.B, op executionFunc, args ...string) {
 	var (
-		savm         = NewSAVM(savmtypes.BlockContext{}, savmtypes.TxContext{}, nil, chain.AllProtocolChanges, Config{})
+		evm         = NewEVM(evmtypes.BlockContext{}, evmtypes.TxContext{}, nil, chain.AllProtocolChanges, Config{})
 		callContext = &CallContext{}
 	)
 
@@ -317,7 +317,7 @@ func opBenchmark(b *testing.B, op executionFunc, args ...string) {
 			a := *new(uint256.Int).SetBytes(arg)
 			callContext.Stack.push(a)
 		}
-		op(pc, savm, callContext)
+		op(pc, evm, callContext)
 		callContext.Stack.pop()
 	}
 }
@@ -533,7 +533,7 @@ func BenchmarkOpIsZero(b *testing.B) {
 func TestOpMstore(t *testing.T) {
 	t.Parallel()
 	var (
-		savm         = NewSAVM(savmtypes.BlockContext{}, savmtypes.TxContext{}, nil, chain.AllProtocolChanges, Config{})
+		evm         = NewEVM(evmtypes.BlockContext{}, evmtypes.TxContext{}, nil, chain.AllProtocolChanges, Config{})
 		callContext = &CallContext{}
 	)
 
@@ -542,13 +542,13 @@ func TestOpMstore(t *testing.T) {
 	v := "abcdef00000000000000abba000000000deaf000000c0de00100000000133700"
 	callContext.Stack.push(*new(uint256.Int).SetBytes(common.Hex2Bytes(v)))
 	callContext.Stack.push(uint256.Int{})
-	opMstore(pc, savm, callContext)
+	opMstore(pc, evm, callContext)
 	if got := common.Bytes2Hex(callContext.Memory.GetCopy(0, 32)); got != v {
 		t.Fatalf("Mstore fail, got %v, expected %v", got, v)
 	}
 	callContext.Stack.push(*new(uint256.Int).SetOne())
 	callContext.Stack.push(uint256.Int{})
-	opMstore(pc, savm, callContext)
+	opMstore(pc, evm, callContext)
 	if common.Bytes2Hex(callContext.Memory.GetCopy(0, 32)) != "0000000000000000000000000000000000000000000000000000000000000001" {
 		t.Fatalf("Mstore failed to overwrite previous value")
 	}
@@ -556,7 +556,7 @@ func TestOpMstore(t *testing.T) {
 
 func BenchmarkOpMstore(bench *testing.B) {
 	var (
-		savm         = NewSAVM(savmtypes.BlockContext{}, savmtypes.TxContext{}, nil, chain.AllProtocolChanges, Config{})
+		evm         = NewEVM(evmtypes.BlockContext{}, evmtypes.TxContext{}, nil, chain.AllProtocolChanges, Config{})
 		callContext = &CallContext{}
 	)
 
@@ -568,7 +568,7 @@ func BenchmarkOpMstore(bench *testing.B) {
 	for bench.Loop() {
 		callContext.Stack.push(value)
 		callContext.Stack.push(memStart)
-		opMstore(pc, savm, callContext)
+		opMstore(pc, evm, callContext)
 	}
 }
 
@@ -576,26 +576,27 @@ func TestOpTstore(t *testing.T) {
 	t.Parallel()
 	var (
 		state       = state.New(nil)
-		savm         = NewSAVM(savmtypes.BlockContext{}, savmtypes.TxContext{}, state, chain.AllProtocolChanges, Config{})
+		evm         = NewEVM(evmtypes.BlockContext{}, evmtypes.TxContext{}, state, chain.AllProtocolChanges, Config{})
 		caller      = accounts.ZeroAddress
 		to          = accounts.InternAddress(common.Address{1})
 		callContext = &CallContext{Contract: *NewContract(caller, caller, to, uint256.Int{})}
 		value       = common.Hex2Bytes("abcdef00000000000000abba000000000deaf000000c0de00100000000133700")
 	)
+	defer state.Release(false)
 
 	pc := uint64(0)
 	// push the value to the stack
 	callContext.Stack.push(*new(uint256.Int).SetBytes(value))
 	// push the location to the stack
 	callContext.Stack.push(uint256.Int{})
-	opTstore(pc, savm, callContext)
+	opTstore(pc, evm, callContext)
 	// there should be no elements on the stack after TSTORE
 	if callContext.Stack.len() != 0 {
 		t.Fatal("stack wrong size")
 	}
 	// push the location to the stack
 	callContext.Stack.push(uint256.Int{})
-	opTload(pc, savm, callContext)
+	opTload(pc, evm, callContext)
 	// there should be one element on the stack after TLOAD
 	if callContext.Stack.len() != 1 {
 		t.Fatal("stack wrong size")
@@ -608,7 +609,7 @@ func TestOpTstore(t *testing.T) {
 
 func BenchmarkOpKeccak256(bench *testing.B) {
 	var (
-		savm         = NewSAVM(savmtypes.BlockContext{}, savmtypes.TxContext{}, nil, chain.AllProtocolChanges, Config{})
+		evm         = NewEVM(evmtypes.BlockContext{}, evmtypes.TxContext{}, nil, chain.AllProtocolChanges, Config{})
 		callContext = &CallContext{}
 	)
 	callContext.Memory.Resize(32)
@@ -618,7 +619,7 @@ func BenchmarkOpKeccak256(bench *testing.B) {
 	for bench.Loop() {
 		callContext.Stack.push(*uint256.NewInt(32))
 		callContext.Stack.push(start)
-		opKeccak256(pc, savm, callContext)
+		opKeccak256(pc, evm, callContext)
 	}
 }
 
@@ -679,7 +680,7 @@ func TestCreate2Addreses(t *testing.T) {
 		origin := common.BytesToAddress(common.FromHex(tt.origin))
 		salt := common.BytesToHash(common.FromHex(tt.salt))
 		code := common.FromHex(tt.code)
-		codeHash := accounts.InternCodeHash(crypto.HashData(code))
+		codeHash := accounts.InternCodeHash(crypto.Keccak256Hash(code))
 		address := types.CreateAddress2(origin, salt, codeHash)
 		/*
 			stack          := newstack()
@@ -780,7 +781,7 @@ func TestOpMCopy(t *testing.T) {
 		},
 	} {
 		var (
-			savm         = NewSAVM(savmtypes.BlockContext{}, savmtypes.TxContext{}, nil, chain.AllProtocolChanges, Config{})
+			evm         = NewEVM(evmtypes.BlockContext{}, evmtypes.TxContext{}, nil, chain.AllProtocolChanges, Config{})
 			callContext = &CallContext{}
 			pc          = uint64(0)
 		)
@@ -812,7 +813,7 @@ func TestOpMCopy(t *testing.T) {
 		}
 		// and the dynamic cost
 		var haveGas uint64
-		if dynamicCost, err := gasMcopy(savm, callContext, mdgas.MdGas{}, memorySize); err != nil {
+		if dynamicCost, err := gasMcopy(evm, callContext, mdgas.MdGas{}, memorySize); err != nil {
 			t.Error(err)
 		} else {
 			haveGas = GasFastestStep + dynamicCost.Regular
@@ -822,7 +823,7 @@ func TestOpMCopy(t *testing.T) {
 			callContext.Memory.Resize(memorySize)
 		}
 		// Do the copy
-		opMcopy(pc, savm, callContext)
+		opMcopy(pc, evm, callContext)
 		want := common.FromHex(strings.ReplaceAll(tc.want, " ", ""))
 		if have := callContext.Memory.store; !bytes.Equal(want, have) {
 			t.Errorf("case %d: \nwant: %#x\nhave: %#x\n", i, want, have)
@@ -849,7 +850,7 @@ func TestOpCLZ(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			var (
-				savm         = NewSAVM(savmtypes.BlockContext{}, savmtypes.TxContext{}, nil, chain.AllProtocolChanges, Config{})
+				evm         = NewEVM(evmtypes.BlockContext{}, evmtypes.TxContext{}, nil, chain.AllProtocolChanges, Config{})
 				callContext = &CallContext{}
 			)
 
@@ -863,7 +864,7 @@ func TestOpCLZ(t *testing.T) {
 			}
 
 			callContext.Stack.push(*val)
-			opCLZ(pc, savm, callContext)
+			opCLZ(pc, evm, callContext)
 
 			if gotLen := callContext.Stack.len(); gotLen != 1 {
 				t.Fatalf("stack length = %d; want 1", gotLen)
@@ -883,7 +884,7 @@ func TestPush(t *testing.T) {
 	code := common.FromHex("0011223344556677889900aabbccddeeff0102030405060708090a0b0c0d0e0ff1e1d1c1b1a19181716151413121")
 	push32 := makePush(32, 32)
 
-	savm := NewSAVM(savmtypes.BlockContext{}, savmtypes.TxContext{}, nil, chain.AllProtocolChanges, Config{})
+	evm := NewEVM(evmtypes.BlockContext{}, evmtypes.TxContext{}, nil, chain.AllProtocolChanges, Config{})
 	callContext := &CallContext{}
 	callContext.Contract.Code = code
 
@@ -936,7 +937,7 @@ func TestPush(t *testing.T) {
 		"0x0",
 	} {
 		pc := uint64(i)
-		push32(pc, savm, callContext)
+		push32(pc, evm, callContext)
 		res := callContext.Stack.pop()
 		if have := res.Hex(); have != want {
 			t.Fatalf("case %d, have %v want %v", i, have, want)
@@ -944,8 +945,8 @@ func TestPush(t *testing.T) {
 	}
 }
 
-func TestSIP8024_Execution(t *testing.T) {
-	savm := NewSAVM(savmtypes.BlockContext{}, savmtypes.TxContext{}, nil, chain.AllProtocolChanges, Config{})
+func TestEIP8024_Execution(t *testing.T) {
+	evm := NewEVM(evmtypes.BlockContext{}, evmtypes.TxContext{}, nil, chain.AllProtocolChanges, Config{})
 
 	tests := []struct {
 		name        string
@@ -1092,24 +1093,24 @@ func TestSIP8024_Execution(t *testing.T) {
 				case STOP:
 					return
 				case PUSH1:
-					pc, _, err = opPush1(pc, savm, callContext)
+					pc, _, err = opPush1(pc, evm, callContext)
 				case DUP1:
 					dup1 := makeDup(1)
-					pc, _, err = dup1(pc, savm, callContext)
+					pc, _, err = dup1(pc, evm, callContext)
 				case JUMP:
-					pc, _, err = opJump(pc, savm, callContext)
+					pc, _, err = opJump(pc, evm, callContext)
 				case JUMPDEST:
-					pc, _, err = opJumpdest(pc, savm, callContext)
+					pc, _, err = opJumpdest(pc, evm, callContext)
 				case DUPN:
-					pc, _, err = opDupN(pc, savm, callContext)
+					pc, _, err = opDupN(pc, evm, callContext)
 				case ISZERO:
-					pc, _, err = opIszero(pc, savm, callContext)
+					pc, _, err = opIszero(pc, evm, callContext)
 				case PUSH0:
-					pc, _, err = opPush0(pc, savm, callContext)
+					pc, _, err = opPush0(pc, evm, callContext)
 				case SWAPN:
-					pc, _, err = opSwapN(pc, savm, callContext)
+					pc, _, err = opSwapN(pc, evm, callContext)
 				case EXCHANGE:
-					pc, _, err = opExchange(pc, savm, callContext)
+					pc, _, err = opExchange(pc, evm, callContext)
 				default:
 					t.Fatalf("unexpected opcode %s at pc=%d", OpCode(op), pc)
 				}

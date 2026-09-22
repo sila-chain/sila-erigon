@@ -39,7 +39,7 @@ func setupTestDataColumnStorage(t *testing.T) (DataColumnStorage, afero.Fs, *clp
 	fs := afero.NewBasePathFs(afero.NewOsFs(), t.TempDir())
 
 	ctrl := gomock.NewController(t)
-	mockClock := sil_clock.NewMockSilaClock(ctrl)
+	mockClock := sil_clock.NewMockEthereumClock(ctrl)
 
 	// Set up mock expectations
 	mockClock.EXPECT().GetCurrentSlot().Return(uint64(1000)).AnyTimes()
@@ -53,7 +53,7 @@ func setupTestDataColumnStorage(t *testing.T) (DataColumnStorage, afero.Fs, *clp
 	return storage, fs, globalBeaconConfig, mockClock
 }
 
-// Mock implementation removed - using sil_clock.NewMockSilaClock instead
+// Mock implementation removed - using sil_clock.NewMockEthereumClock instead
 
 func createTestDataColumnSidecar(slot uint64, columnIndex int64) *cltypes.DataColumnSidecar {
 	sidecar := cltypes.NewDataColumnSidecar()
@@ -70,7 +70,7 @@ func TestNewDataColumnStore(t *testing.T) {
 	fs := afero.NewMemMapFs()
 	beaconConfig := &clparams.BeaconChainConfig{}
 	ctrl := gomock.NewController(t)
-	mockClock := sil_clock.NewMockSilaClock(ctrl)
+	mockClock := sil_clock.NewMockEthereumClock(ctrl)
 
 	storage := NewDataColumnStore(fs, 1000, beaconConfig, mockClock, beaconevents.NewEventEmitter())
 
@@ -212,14 +212,14 @@ func TestRemoveColumnSidecars(t *testing.T) {
 	blockRoot := common.HexToHash("0x1234567890abcdef")
 
 	// Write multiple sidecars
-	for i := int64(0); i < 3; i++ {
+	for i := range int64(3) {
 		sidecar := createTestDataColumnSidecar(1000, i)
 		err := storage.WriteColumnSidecars(ctx, blockRoot, i, sidecar)
 		require.NoError(t, err)
 	}
 
 	// Verify they exist
-	for i := int64(0); i < 3; i++ {
+	for i := range int64(3) {
 		exists, err := storage.ColumnSidecarExists(ctx, 1000, blockRoot, i)
 		require.NoError(t, err)
 		assert.True(t, exists)
@@ -250,14 +250,14 @@ func TestRemoveAllColumnSidecars(t *testing.T) {
 	blockRoot := common.HexToHash("0x1234567890abcdef")
 
 	// Write multiple sidecars
-	for i := int64(0); i < 3; i++ {
+	for i := range int64(3) {
 		sidecar := createTestDataColumnSidecar(1000, i)
 		err := storage.WriteColumnSidecars(ctx, blockRoot, i, sidecar)
 		require.NoError(t, err)
 	}
 
 	// Verify they exist
-	for i := int64(0); i < 3; i++ {
+	for i := range int64(3) {
 		exists, err := storage.ColumnSidecarExists(ctx, 1000, blockRoot, i)
 		require.NoError(t, err)
 		assert.True(t, exists)
@@ -268,7 +268,7 @@ func TestRemoveAllColumnSidecars(t *testing.T) {
 	require.NoError(t, err)
 
 	// Verify all are removed
-	for i := int64(0); i < 3; i++ {
+	for i := range int64(3) {
 		exists, err := storage.ColumnSidecarExists(ctx, 1000, blockRoot, i)
 		require.NoError(t, err)
 		assert.False(t, exists)
@@ -330,7 +330,7 @@ func TestPrune(t *testing.T) {
 	storage, fs, _, mockClock := setupTestDataColumnStorage(t)
 
 	// Set up mock clock expectations for pruning
-	mockClock.(*sil_clock.MockSilaClock).EXPECT().GetCurrentSlot().Return(uint64(50000)).AnyTimes()
+	mockClock.(*sil_clock.MockEthereumClock).EXPECT().GetCurrentSlot().Return(uint64(50000)).AnyTimes()
 
 	// Create some test directories
 	fs.MkdirAll("0", 0755) // slot 0-9999
@@ -348,7 +348,7 @@ func TestPruneWithLargeKeepDistance(t *testing.T) {
 	storage, fs, _, mockClock := setupTestDataColumnStorage(t)
 
 	// Set up mock clock expectations for pruning
-	mockClock.(*sil_clock.MockSilaClock).EXPECT().GetCurrentSlot().Return(uint64(100000)).AnyTimes()
+	mockClock.(*sil_clock.MockEthereumClock).EXPECT().GetCurrentSlot().Return(uint64(100000)).AnyTimes()
 
 	// Create some test directories
 	fs.MkdirAll("0", 0755) // slot 0-9999
@@ -363,7 +363,7 @@ func TestPruneWithZeroKeepDistance(t *testing.T) {
 	storage, fs, _, mockClock := setupTestDataColumnStorage(t)
 
 	// Set up mock clock expectations for pruning
-	mockClock.(*sil_clock.MockSilaClock).EXPECT().GetCurrentSlot().Return(uint64(1000)).AnyTimes()
+	mockClock.(*sil_clock.MockEthereumClock).EXPECT().GetCurrentSlot().Return(uint64(1000)).AnyTimes()
 
 	// Create some test directories
 	fs.MkdirAll("0", 0755) // slot 0-9999
@@ -377,7 +377,7 @@ func TestWriteColumnSidecarsErrorHandling(t *testing.T) {
 	// Create a filesystem that will fail on directory creation
 	fs := afero.NewMemMapFs()
 	ctrl := gomock.NewController(t)
-	mockClock := sil_clock.NewMockSilaClock(ctrl)
+	mockClock := sil_clock.NewMockEthereumClock(ctrl)
 
 	storage := NewDataColumnStore(fs, 1000, globalBeaconConfig, mockClock, beaconevents.NewEventEmitter())
 
@@ -433,7 +433,7 @@ func TestConcurrentAccess(t *testing.T) {
 	const numGoroutines = 10
 	done := make(chan bool, numGoroutines)
 
-	for i := 0; i < numGoroutines; i++ {
+	for i := range numGoroutines {
 		go func(idx int) {
 			sidecar := createTestDataColumnSidecar(1000, int64(idx))
 			err := storage.WriteColumnSidecars(ctx, blockRoot, int64(idx), sidecar)
@@ -443,12 +443,12 @@ func TestConcurrentAccess(t *testing.T) {
 	}
 
 	// Wait for all goroutines to complete
-	for i := 0; i < numGoroutines; i++ {
+	for range numGoroutines {
 		<-done
 	}
 
 	// Verify all sidecars were written
-	for i := 0; i < numGoroutines; i++ {
+	for i := range numGoroutines {
 		exists, err := storage.ColumnSidecarExists(ctx, 1000, blockRoot, int64(i))
 		require.NoError(t, err)
 		assert.True(t, exists)

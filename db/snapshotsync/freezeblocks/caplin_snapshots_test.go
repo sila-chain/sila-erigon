@@ -31,7 +31,7 @@ import (
 // TestDumpBeaconBlocksNoPanic is a higher-level regression test: the production
 // panic occurred inside DumpBeaconBlocks when chooseSegmentEnd was called with
 // nil snCfg. This test uses toSlot=CaplinMergeLimit so the loop body executes
-// (doesn't break early), exsrcising the exact code path that panicked.
+// (doesn't break early), exercising the exact code path that panicked.
 func TestDumpBeaconBlocksNoPanic(t *testing.T) {
 	db := memdb.NewTestDB(t, dbcfg.ChainDB)
 	dirs := datadir.New(t.TempDir())

@@ -139,12 +139,12 @@ func (s *dataColumnSidecarService) ProcessMessage(ctx context.Context, subnet *u
 	if msg.Version() >= clparams.GloasVersion {
 		return s.processGloasMessage(ctx, subnet, msg)
 	}
-	return s.processSilaFuluMessage(ctx, subnet, msg)
+	return s.processFuluMessage(ctx, subnet, msg)
 }
 
-// processSilaFuluMessage handles SilaFulu (pre-GLOAS) data column sidecar validation
-// Reference: https://github.com/sila-chain/consensus-specs/blob/dev/specs/fulu/p2p-interface.md
-func (s *dataColumnSidecarService) processSilaFuluMessage(ctx context.Context, subnet *uint64, msg *cltypes.DataColumnSidecar) error {
+// processFuluMessage handles SilaFulu (pre-GLOAS) data column sidecar validation
+// Reference: https://github.com/ethereum/consensus-specs/blob/dev/specs/fulu/p2p-interface.md
+func (s *dataColumnSidecarService) processFuluMessage(ctx context.Context, subnet *uint64, msg *cltypes.DataColumnSidecar) error {
 	if msg.SignedBlockHeader == nil || msg.SignedBlockHeader.Header == nil {
 		return errors.New("missing signed block header for fulu sidecar")
 	}
@@ -255,7 +255,7 @@ func (s *dataColumnSidecarService) processSilaFuluMessage(ctx context.Context, s
 }
 
 // processGloasMessage handles GLOAS data column sidecar validation
-// Reference: https://github.com/sila-chain/consensus-specs/blob/master/specs/gloas/p2p-interface.md
+// Reference: https://github.com/ethereum/consensus-specs/blob/master/specs/gloas/p2p-interface.md
 func (s *dataColumnSidecarService) processGloasMessage(ctx context.Context, subnet *uint64, msg *cltypes.DataColumnSidecar) error {
 	slot := msg.Slot
 	blockRoot := msg.BeaconBlockRoot
@@ -396,7 +396,7 @@ func (s *dataColumnSidecarService) ValidatePartialDataColumnHeader(header *cltyp
 	if header.Version() >= clparams.GloasVersion {
 		return s.validateGloasPartialHeader(header)
 	}
-	return s.validateSilaFuluPartialHeader(header)
+	return s.validateFuluPartialHeader(header)
 }
 
 // validateGloasPartialHeader validates a GLOAS-era PartialDataColumnHeader.
@@ -448,8 +448,8 @@ func (s *dataColumnSidecarService) validateGloasPartialHeader(header *cltypes.Pa
 	return nil
 }
 
-// validateSilaFuluPartialHeader validates a SilaFulu-era PartialDataColumnHeader.
-func (s *dataColumnSidecarService) validateSilaFuluPartialHeader(header *cltypes.PartialDataColumnHeader) error {
+// validateFuluPartialHeader validates a SilaFulu-era PartialDataColumnHeader.
+func (s *dataColumnSidecarService) validateFuluPartialHeader(header *cltypes.PartialDataColumnHeader) error {
 	if header.SignedBlockHeader == nil || header.SignedBlockHeader.Header == nil {
 		return errors.New("missing signed block header in partial data column header")
 	}

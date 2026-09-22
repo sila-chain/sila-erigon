@@ -7,7 +7,7 @@ import (
 	"github.com/sila-chain/sila-erigon/cl/cltypes"
 	"github.com/sila-chain/sila-erigon/cl/cltypes/solid"
 	"github.com/sila-chain/sila-erigon/common"
-	"github.com/sila-chain/sila-erigon/execution/engineapi/engine_types"
+	"github.com/sila-chain/sila-erigon/execution/engineapi/silaEngine_types"
 )
 
 const (
@@ -17,7 +17,7 @@ const (
 type CellsAndKZGProofs = cltypes.CellsAndKZGProofs
 
 // GetCellsAndKZGProofsFromBlobsBundle extracts cells and KZG proofs from a blobs bundle
-func GetCellsAndKZGProofsFromBlobsBundle(blobsBundle *engine_types.BlobsBundle) ([]CellsAndKZGProofs, error) {
+func GetCellsAndKZGProofsFromBlobsBundle(blobsBundle *silaEngine_types.BlobsBundle) ([]CellsAndKZGProofs, error) {
 	cellsAndKZGProofs := make([]CellsAndKZGProofs, 0)
 	for i, blob := range blobsBundle.Blobs {
 		cells, proofs, err := ComputeCellsAndKZGProofs(blob)

@@ -32,12 +32,12 @@ import (
 	"github.com/sila-chain/sila-erigon/execution/vm"
 )
 
-// accessList is an accumulator for the set of accounts and storage slots an SAVM
+// accessList is an accumulator for the set of accounts and storage slots an EVM
 // contract execution touches.
 type accessList map[common.Address]accessListSlots
 
 // accessListSlots is an accumulator for the set of storage slots within a single
-// contract that an SAVM contract execution touches.
+// contract that an EVM contract execution touches.
 type accessListSlots struct {
 	order int
 	slots map[common.Hash]int
@@ -236,7 +236,7 @@ func (a *AccessListTracer) OnOpcode(pc uint64, opcode byte, gas, cost uint64, sc
 			// t.Stop(fmt.Errorf("failed to copy CREATE2 in prestate tracer input err: %s", err))
 			return
 		}
-		inithash := accounts.InternCodeHash(crypto.HashData(init))
+		inithash := accounts.InternCodeHash(crypto.Keccak256Hash(init))
 		salt := stackData[stackLen-4]
 		addr := types.CreateAddress2(scope.Address().Value(), salt.Bytes32(), inithash)
 		if _, ok := a.excl[addr]; !ok {

@@ -28,15 +28,15 @@ import (
 )
 
 type SilBackendClientDirect struct {
-	server remoteproto.SILBACKENDServer
+	server remoteproto.ETHBACKENDServer
 }
 
-func NewSilBackendClientDirect(server remoteproto.SILBACKENDServer) *SilBackendClientDirect {
+func NewEthBackendClientDirect(server remoteproto.ETHBACKENDServer) *SilBackendClientDirect {
 	return &SilBackendClientDirect{server: server}
 }
 
-func (s *SilBackendClientDirect) Silerbase(ctx context.Context, in *remoteproto.SilerbaseRequest, opts ...grpc.CallOption) (*remoteproto.SilerbaseReply, error) {
-	return s.server.Silerbase(ctx, in)
+func (s *SilBackendClientDirect) Etherbase(ctx context.Context, in *remoteproto.EtherbaseRequest, opts ...grpc.CallOption) (*remoteproto.EtherbaseReply, error) {
+	return s.server.Etherbase(ctx, in)
 }
 
 func (s *SilBackendClientDirect) NetVersion(ctx context.Context, in *remoteproto.NetVersionRequest, opts ...grpc.CallOption) (*remoteproto.NetVersionReply, error) {
@@ -65,7 +65,7 @@ func (s *SilBackendClientDirect) ClientVersion(ctx context.Context, in *remotepr
 
 // -- start Subscribe
 
-func (s *SilBackendClientDirect) Subscribe(ctx context.Context, in *remoteproto.SubscribeRequest, opts ...grpc.CallOption) (remoteproto.SILBACKEND_SubscribeClient, error) {
+func (s *SilBackendClientDirect) Subscribe(ctx context.Context, in *remoteproto.SubscribeRequest, opts ...grpc.CallOption) (remoteproto.ETHBACKEND_SubscribeClient, error) {
 	ch := make(chan *subscribeReply, 16384)
 	streamServer := &SubscribeStreamS{ch: ch, ctx: ctx}
 	go func() {
@@ -121,7 +121,7 @@ func (c *SubscribeStreamC) Context() context.Context { return c.ctx }
 
 // -- SubscribeLogs
 
-func (s *SilBackendClientDirect) SubscribeLogs(ctx context.Context, opts ...grpc.CallOption) (remoteproto.SILBACKEND_SubscribeLogsClient, error) {
+func (s *SilBackendClientDirect) SubscribeLogs(ctx context.Context, opts ...grpc.CallOption) (remoteproto.ETHBACKEND_SubscribeLogsClient, error) {
 	subscribeLogsRequestChan := make(chan *subscribeLogsRequest, 16384)
 	subscribeLogsReplyChan := make(chan *subscribeLogsReply, 16384)
 	srv := &SubscribeLogsStreamS{
@@ -211,7 +211,7 @@ func (c *SubscribeLogsStreamC) Recv() (*remoteproto.SubscribeLogsReply, error) {
 
 // -- SubscribeReceipts
 
-func (s *SilBackendClientDirect) SubscribeReceipts(ctx context.Context, opts ...grpc.CallOption) (remoteproto.SILBACKEND_SubscribeReceiptsClient, error) {
+func (s *SilBackendClientDirect) SubscribeReceipts(ctx context.Context, opts ...grpc.CallOption) (remoteproto.ETHBACKEND_SubscribeReceiptsClient, error) {
 	subscribeReceiptsRequestChan := make(chan *subscribeReceiptsRequest, 16384)
 	subscribeReceiptsReplyChan := make(chan *subscribeReceiptsReply, 16384)
 	srv := &SubscribeReceiptsStreamS{

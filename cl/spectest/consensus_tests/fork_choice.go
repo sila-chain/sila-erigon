@@ -53,7 +53,7 @@ import (
 	"github.com/sila-chain/sila-erigon/db/kv/dbcfg"
 	"github.com/sila-chain/sila-erigon/db/kv/memdb"
 	chainspec "github.com/sila-chain/sila-erigon/execution/chain/spec"
-	"github.com/sila-chain/sila-erigon/execution/engineapi/engine_types"
+	"github.com/sila-chain/sila-erigon/execution/engineapi/silaEngine_types"
 	"github.com/sila-chain/sila-erigon/execution/types"
 	"github.com/sila-chain/sila-erigon/node/gointerfaces/typesproto"
 	"github.com/sila-chain/sila-erigon/p2p/enode"
@@ -61,11 +61,11 @@ import (
 
 type forkChoiceSpectestEngine struct{}
 
-func (forkChoiceSpectestEngine) NewPayload(context.Context, *cltypes.Sil1Block, *common.Hash, []common.Hash, []hexutil.Bytes) (execution_client.PayloadStatus, error) {
+func (forkChoiceSpectestEngine) NewPayload(context.Context, *cltypes.Eth1Block, *common.Hash, []common.Hash, []hexutil.Bytes) (execution_client.PayloadStatus, error) {
 	return execution_client.PayloadStatusValidated, nil
 }
 
-func (forkChoiceSpectestEngine) ForkChoiceUpdate(context.Context, common.Hash, common.Hash, common.Hash, *engine_types.PayloadAttributes, clparams.StateVersion) ([]byte, error) {
+func (forkChoiceSpectestEngine) ForkChoiceUpdate(context.Context, common.Hash, common.Hash, common.Hash, *silaEngine_types.PayloadAttributes, clparams.StateVersion) ([]byte, error) {
 	return nil, nil
 }
 
@@ -103,7 +103,7 @@ func (forkChoiceSpectestEngine) FrozenBlocks(context.Context) uint64 { return 0 
 
 func (forkChoiceSpectestEngine) HasGapInSnapshots(context.Context) bool { return false }
 
-func (forkChoiceSpectestEngine) GetAssembledBlock(context.Context, []byte, clparams.StateVersion) (*cltypes.Sil1Block, *engine_types.BlobsBundle, *typesproto.RequestsBundle, *big.Int, error) {
+func (forkChoiceSpectestEngine) GetAssembledBlock(context.Context, []byte, clparams.StateVersion) (*cltypes.Eth1Block, *silaEngine_types.BlobsBundle, *typesproto.RequestsBundle, *big.Int, error) {
 	return nil, nil, nil, nil, nil
 }
 
@@ -111,7 +111,7 @@ func (forkChoiceSpectestEngine) GetBlobs(context.Context, []common.Hash, clparam
 	return nil, nil, nil
 }
 
-func (forkChoiceSpectestEngine) GetClientVersionV1(context.Context, *engine_types.ClientVersionV1) ([]engine_types.ClientVersionV1, error) {
+func (forkChoiceSpectestEngine) GetClientVersionV1(context.Context, *silaEngine_types.ClientVersionV1) ([]silaEngine_types.ClientVersionV1, error) {
 	return nil, nil
 }
 
@@ -302,7 +302,7 @@ func (b *ForkChoice) Run(t *testing.T, root fs.FS, c spectest.TestCase) (err err
 
 	emitters := beaconevents.NewEventEmitter()
 	_, beaconConfig := clparams.GetConfigsByNetwork(chainspec.SilaMainnetChainID)
-	silClock := sil_clock.NewSilaClock(genesisState.GenesisTime(), genesisState.GenesisValidatorsRoot(), beaconConfig)
+	silClock := sil_clock.NewEthereumClock(genesisState.GenesisTime(), genesisState.GenesisValidatorsRoot(), beaconConfig)
 	blobStorage := blob_storage.NewBlobStore(memdb.New(t, "/tmp", dbcfg.ChainDB), afero.NewMemMapFs(), math.MaxUint64, &clparams.SilaMainnetBeaconConfig, silClock)
 	columnStorage := blob_storage.NewDataColumnStore(afero.NewMemMapFs(), 1000, &clparams.SilaMainnetBeaconConfig, silClock, emitters)
 	peerDasState := peerdasstate.NewPeerDasState(&clparams.SilaMainnetBeaconConfig, &clparams.NetworkConfig{})

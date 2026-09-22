@@ -33,12 +33,12 @@ import (
 	"github.com/sila-chain/sila-erigon/execution/abi/bind"
 	"github.com/sila-chain/sila-erigon/rpc/jsonrpc"
 	"github.com/sila-chain/sila-erigon/txnprovider/shutter/internal/contracts"
-	"github.com/sila-chain/sila-erigon/txnprovider/shutter/shuttsrcfg"
+	"github.com/sila-chain/sila-erigon/txnprovider/shutter/shuttercfg"
 )
 
 type EncryptedTxnsPool struct {
 	logger            log.Logger
-	config            shuttsrcfg.Config
+	config            shuttercfg.Config
 	sequencerContract *contracts.Sequencer
 	blockListener     *BlockListener
 	mu                sync.RWMutex
@@ -46,7 +46,7 @@ type EncryptedTxnsPool struct {
 	initialLoadDone   chan struct{}
 }
 
-func NewEncryptedTxnsPool(logger log.Logger, config shuttsrcfg.Config, cb bind.ContractBackend, bl *BlockListener) *EncryptedTxnsPool {
+func NewEncryptedTxnsPool(logger log.Logger, config shuttercfg.Config, cb bind.ContractBackend, bl *BlockListener) *EncryptedTxnsPool {
 	sequencerContractAddress := common.HexToAddress(config.SequencerContractAddress)
 	sequencerContract, err := contracts.NewSequencer(sequencerContractAddress, cb)
 	if err != nil {

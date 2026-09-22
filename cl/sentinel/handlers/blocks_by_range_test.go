@@ -38,7 +38,6 @@ import (
 	"github.com/sila-chain/sila-erigon/cl/sentinel/communication/ssz_snappy"
 	"github.com/sila-chain/sila-erigon/cl/sentinel/peers"
 	"github.com/sila-chain/sila-erigon/cl/utils"
-	"github.com/sila-chain/sila-erigon/common"
 )
 
 func TestBlocksByRootHandler(t *testing.T) {
@@ -73,7 +72,7 @@ func TestBlocksByRootHandler(t *testing.T) {
 	expBlocks := populateDatabaseWithBlocks(t, store, tx, startSlot, count)
 	require.NoError(t, tx.Commit())
 
-	silClock := getSilClock(t)
+	silClock := getEthClock(t)
 	_, beaconCfg := clparams.GetConfigsByNetwork(1)
 	c := NewConsensusHandlers(
 		ctx,
@@ -98,7 +97,7 @@ func TestBlocksByRootHandler(t *testing.T) {
 		return
 	}
 
-	reqData := common.Copy(reqBuf.Bytes())
+	reqData := bytes.Clone(reqBuf.Bytes())
 	stream, err := host1.NewStream(ctx, host.ID(), protocol.ID(communication.BeaconBlocksByRangeProtocolV2))
 	require.NoError(t, err)
 

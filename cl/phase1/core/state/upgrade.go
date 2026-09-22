@@ -17,8 +17,9 @@
 package state
 
 import (
+	"cmp"
 	"fmt"
-	"sort"
+	"slices"
 
 	"github.com/sila-chain/sila-erigon/cl/clparams"
 	"github.com/sila-chain/sila-erigon/cl/cltypes"
@@ -95,7 +96,7 @@ func (b *CachingBeaconState) UpgradeToBellatrix() error {
 	fork.PreviousVersion = fork.CurrentVersion
 	fork.CurrentVersion = utils.Uint32ToBytes4(uint32(b.BeaconConfig().BellatrixForkVersion))
 	b.SetFork(fork)
-	b.SetLatestExecutionPayloadHeader(cltypes.NewSil1Header(clparams.BellatrixVersion))
+	b.SetLatestExecutionPayloadHeader(cltypes.NewEth1Header(clparams.BellatrixVersion))
 	// Update the state root cache
 	b.SetVersion(clparams.BellatrixVersion)
 	return nil
@@ -123,7 +124,7 @@ func (b *CachingBeaconState) UpgradeToCapella() error {
 	return nil
 }
 
-func (b *CachingBeaconState) UpgradeToSilaDeneb() error {
+func (b *CachingBeaconState) UpgradeToDeneb() error {
 	b.previousStateRoot = common.Hash{}
 	epoch := Epoch(b.BeaconState)
 	// update version
@@ -200,14 +201,12 @@ func (b *CachingBeaconState) UpgradeToElectra() error {
 		return true
 	})
 	// sort
-	sort.Slice(validators, func(i, j int) bool {
-		vi, vj := validators[i].validator, validators[j].validator
-		if vi.ActivationEligibilityEpoch() == vj.ActivationEligibilityEpoch() {
-			//  If eligibility epochs are equal, compare indices
-			return validators[i].index < validators[j].index
+	slices.SortFunc(validators, func(a, b tempValidator) int {
+		ae, be := a.validator.ActivationEligibilityEpoch(), b.validator.ActivationEligibilityEpoch()
+		if ae == be {
+			return cmp.Compare(a.index, b.index)
 		}
-		// Otherwise, sort by activationEligibilityEpoch
-		return vi.ActivationEligibilityEpoch() < vj.ActivationEligibilityEpoch()
+		return cmp.Compare(ae, be)
 	})
 
 	for _, v := range validators {
@@ -246,7 +245,7 @@ func (b *CachingBeaconState) UpgradeToElectra() error {
 	return nil
 }
 
-func (b *CachingBeaconState) UpgradeToSilaFulu() error {
+func (b *CachingBeaconState) UpgradeToFulu() error {
 	b.previousStateRoot = common.Hash{}
 	epoch := Epoch(b.BeaconState)
 	// update version
@@ -269,7 +268,7 @@ func (b *CachingBeaconState) UpgradeToSilaFulu() error {
 		if err != nil {
 			return err
 		}
-		for j := 0; j < len(proposerIndices); j++ {
+		for j := range proposerIndices {
 			lookahead.Set(i*int(b.BeaconConfig().SlotsPerEpoch)+j, proposerIndices[j])
 		}
 	}

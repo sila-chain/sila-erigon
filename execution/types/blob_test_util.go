@@ -19,7 +19,7 @@ package types
 import (
 	"fmt"
 
-	gosilkzg "github.com/crate-crypto/go-sil-kzg"
+	goethkzg "github.com/crate-crypto/go-eth-kzg"
 	"github.com/holiman/uint256"
 
 	"github.com/sila-chain/sila-erigon/common"
@@ -29,13 +29,13 @@ import (
 	"github.com/sila-chain/sila-erigon/execution/types/testdata"
 )
 
-func MakeBlobTxnRlp() ([]byte, []gosilkzg.KZGCommitment) {
+func MakeBlobTxnRlp() ([]byte, []goethkzg.KZGCommitment) {
 	bodyRlp := hexutil.MustDecodeHex(testdata.BodyRlpHex)
 
 	blobsRlpPrefix := hexutil.MustDecodeHex("fa040008")
 	blobRlpPrefix := hexutil.MustDecodeHex("ba020000")
 
-	var blob0, blob1 = gosilkzg.Blob{}, gosilkzg.Blob{}
+	var blob0, blob1 = goethkzg.Blob{}, goethkzg.Blob{}
 	copy(blob0[:], hexutil.MustDecodeHex(testdata.ValidBlob1Hex))
 	copy(blob1[:], hexutil.MustDecodeHex(testdata.ValidBlob2Hex))
 
@@ -70,15 +70,15 @@ func MakeBlobTxnRlp() ([]byte, []gosilkzg.KZGCommitment) {
 	wrapperRlp = append(wrapperRlp, 0xb0)
 	wrapperRlp = append(wrapperRlp, proof1[:]...)
 
-	return wrapperRlp, []gosilkzg.KZGCommitment{commitment0, commitment1}
+	return wrapperRlp, []goethkzg.KZGCommitment{commitment0, commitment1}
 }
 
-func MakeV1WrappedBlobTxnRlp() ([]byte, []gosilkzg.KZGCommitment) {
+func MakeV1WrappedBlobTxnRlp() ([]byte, []goethkzg.KZGCommitment) {
 	bodyRlp := hexutil.MustDecodeHex(testdata.BodyRlpHex)
 	blobsRlpPrefix := hexutil.MustDecodeHex("fa040008")
 	blobRlpPrefix := hexutil.MustDecodeHex("ba020000")
 
-	var blob0, blob1 = gosilkzg.Blob{}, gosilkzg.Blob{}
+	var blob0, blob1 = goethkzg.Blob{}, goethkzg.Blob{}
 	copy(blob0[:], hexutil.MustDecodeHex(testdata.ValidBlob1Hex))
 	copy(blob1[:], hexutil.MustDecodeHex(testdata.ValidBlob2Hex))
 
@@ -128,7 +128,7 @@ func MakeV1WrappedBlobTxnRlp() ([]byte, []gosilkzg.KZGCommitment) {
 		wrapperRlp = append(wrapperRlp, 0xb0)
 		wrapperRlp = append(wrapperRlp, p[:]...)
 	}
-	return wrapperRlp, []gosilkzg.KZGCommitment{commitment0, commitment1}
+	return wrapperRlp, []goethkzg.KZGCommitment{commitment0, commitment1}
 }
 
 func MakeWrappedBlobTxn(chainId *uint256.Int) *BlobTxWrapper {
@@ -149,22 +149,22 @@ func MakeWrappedBlobTxn(chainId *uint256.Int) *BlobTxWrapper {
 	copy(wrappedTxn.Blobs[0][:], hexutil.MustDecodeHex(testdata.ValidBlob1Hex))
 	copy(wrappedTxn.Blobs[1][:], hexutil.MustDecodeHex(testdata.ValidBlob2Hex))
 
-	commitment0, err := kzg.Ctx().BlobToKZGCommitment((*gosilkzg.Blob)(&wrappedTxn.Blobs[0]), 0)
+	commitment0, err := kzg.Ctx().BlobToKZGCommitment((*goethkzg.Blob)(&wrappedTxn.Blobs[0]), 0)
 	if err != nil {
 		panic(err)
 	}
-	commitment1, err := kzg.Ctx().BlobToKZGCommitment((*gosilkzg.Blob)(&wrappedTxn.Blobs[1]), 0)
+	commitment1, err := kzg.Ctx().BlobToKZGCommitment((*goethkzg.Blob)(&wrappedTxn.Blobs[1]), 0)
 	if err != nil {
 		panic(err)
 	}
 	copy(wrappedTxn.Commitments[0][:], commitment0[:])
 	copy(wrappedTxn.Commitments[1][:], commitment1[:])
 
-	proof0, err := kzg.Ctx().ComputeBlobKZGProof((*gosilkzg.Blob)(&wrappedTxn.Blobs[0]), commitment0, 0)
+	proof0, err := kzg.Ctx().ComputeBlobKZGProof((*goethkzg.Blob)(&wrappedTxn.Blobs[0]), commitment0, 0)
 	if err != nil {
 		panic(err)
 	}
-	proof1, err := kzg.Ctx().ComputeBlobKZGProof((*gosilkzg.Blob)(&wrappedTxn.Blobs[1]), commitment1, 0)
+	proof1, err := kzg.Ctx().ComputeBlobKZGProof((*goethkzg.Blob)(&wrappedTxn.Blobs[1]), commitment1, 0)
 	if err != nil {
 		panic(err)
 	}
@@ -199,22 +199,22 @@ func MakeV1WrappedBlobTxn(chainId *uint256.Int) *BlobTxWrapper {
 	copy(wrappedTxn.Blobs[1][:], hexutil.MustDecodeHex(testdata.ValidBlob2Hex))
 
 	kzgCtx := kzg.Ctx()
-	commitment0, err := kzgCtx.BlobToKZGCommitment((*gosilkzg.Blob)(&wrappedTxn.Blobs[0]), 0)
+	commitment0, err := kzgCtx.BlobToKZGCommitment((*goethkzg.Blob)(&wrappedTxn.Blobs[0]), 0)
 	if err != nil {
 		panic(err)
 	}
-	commitment1, err := kzgCtx.BlobToKZGCommitment((*gosilkzg.Blob)(&wrappedTxn.Blobs[1]), 0)
+	commitment1, err := kzgCtx.BlobToKZGCommitment((*goethkzg.Blob)(&wrappedTxn.Blobs[1]), 0)
 	if err != nil {
 		panic(err)
 	}
 	copy(wrappedTxn.Commitments[0][:], commitment0[:])
 	copy(wrappedTxn.Commitments[1][:], commitment1[:])
 
-	_, p1, err := kzgCtx.ComputeCellsAndKZGProofs((*gosilkzg.Blob)(&wrappedTxn.Blobs[0]), 4)
+	_, p1, err := kzgCtx.ComputeCellsAndKZGProofs((*goethkzg.Blob)(&wrappedTxn.Blobs[0]), 4)
 	if err != nil {
 		panic(err)
 	}
-	_, p2, err := kzgCtx.ComputeCellsAndKZGProofs((*gosilkzg.Blob)(&wrappedTxn.Blobs[1]), 4)
+	_, p2, err := kzgCtx.ComputeCellsAndKZGProofs((*goethkzg.Blob)(&wrappedTxn.Blobs[1]), 4)
 	if err != nil {
 		panic(err)
 	}

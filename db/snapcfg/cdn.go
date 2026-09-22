@@ -31,5 +31,5 @@ func ChainTomlR2URL(branch, chain string) string {
 
 // ChainTomlGitHubURL returns the GitHub raw URL for a chain's snapshot TOML.
 func ChainTomlGitHubURL(branch, chain string) string {
-	return fmt.Sprintf("https://raw.githubusercontent.com/sila-chain/sila-erigon-snapshot/%s/%s.toml", branch, chain)
+	return fmt.Sprintf("https://raw.githubusercontent.com/erigontech/erigon-snapshot/%s/%s.toml", branch, chain)
 }

@@ -25,6 +25,7 @@ import (
 	"maps"
 	"math/big"
 	"os"
+	"slices"
 	"strings"
 
 	"github.com/holiman/uint256"
@@ -50,7 +51,7 @@ func (s Storage) Copy() Storage {
 	return maps.Clone(s)
 }
 
-// LogConfig are the configuration options for structured logger the SAVM
+// LogConfig are the configuration options for structured logger the EVM
 type LogConfig struct {
 	EnableMemory     bool `json:"enableMemory"`     // enable memory capture
 	DisableStack     bool `json:"disableStack"`     // disable stack capture
@@ -64,7 +65,7 @@ type LogConfig struct {
 
 //go:generate gencodec -type StructLog -field-override structLogMarshaling -out gen_structlog.go
 
-// StructLog is emitted to the SAVM each cycle and lists information about the current internal state
+// StructLog is emitted to the EVM each cycle and lists information about the current internal state
 // prior to the execution of the statement.
 type StructLog struct {
 	Pc            uint64                      `json:"pc"`
@@ -105,7 +106,7 @@ func (s *StructLog) ErrorString() string {
 	return ""
 }
 
-// StructLogRes stores a structured log emitted by the SAVM while replaying a
+// StructLogRes stores a structured log emitted by the EVM while replaying a
 // transaction in debug mode
 type StructLogRes struct {
 	Pc      uint64             `json:"pc"`
@@ -119,7 +120,7 @@ type StructLogRes struct {
 	Storage *map[string]string `json:"storage,omitempty"`
 }
 
-// StructLogger is an SAVM state logger and implements Tracer.
+// StructLogger is an EVM state logger and implements Tracer.
 //
 // StructLogger can capture state based on the given Log configuration and also keeps
 // a track record of modified storage which is used in reporting snapshots of the
@@ -245,7 +246,7 @@ func (l *StructLogger) OnOpcode(pc uint64, opcode byte, gas, cost uint64, scope 
 		rdata = make([]byte, len(rData))
 		copy(rdata, rData)
 	}
-	// create a new snapshot of the SAVM.
+	// create a new snapshot of the EVM.
 	log := StructLog{pc, op, gas, cost, mem, len(memory), stck, rdata, storage, depth, l.env.IntraBlockState.GetRefund(), err}
 	l.logs = append(l.logs, log)
 }
@@ -298,7 +299,7 @@ func (l *StructLogger) Flush(tx types.Transaction) {
 	}
 }
 
-// FormatLogs formats SAVM returned structured logs for json output
+// FormatLogs formats EVM returned structured logs for json output
 func FormatLogs(logs []StructLog) []StructLogRes {
 	formatted := make([]StructLogRes, len(logs))
 	for index, trace := range logs {
@@ -346,8 +347,8 @@ func WriteTrace(writer io.Writer, logs []StructLog) {
 
 		if len(log.Stack) > 0 {
 			fmt.Fprintln(writer, "Stack:")
-			for i := len(log.Stack) - 1; i >= 0; i-- {
-				fmt.Fprintf(writer, "%08d  %x\n", len(log.Stack)-i-1, math.PaddedBigBytes(log.Stack[i], 32))
+			for i, val := range slices.Backward(log.Stack) {
+				fmt.Fprintf(writer, "%08d  %x\n", len(log.Stack)-i-1, math.PaddedBigBytes(val, 32))
 			}
 		}
 		if len(log.Memory) > 0 {

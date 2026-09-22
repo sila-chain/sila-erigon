@@ -34,8 +34,8 @@ import (
 	"github.com/sila-chain/sila-erigon/common/log/v3"
 	"github.com/sila-chain/sila-erigon/execution/builder"
 	"github.com/sila-chain/sila-erigon/execution/chain"
-	"github.com/sila-chain/sila-erigon/execution/engineapi/engine_block_downloader"
-	"github.com/sila-chain/sila-erigon/execution/engineapi/engine_types"
+	"github.com/sila-chain/sila-erigon/execution/engineapi/silaEngine_block_downloader"
+	"github.com/sila-chain/sila-erigon/execution/engineapi/silaEngine_types"
 	"github.com/sila-chain/sila-erigon/execution/execmodule"
 	"github.com/sila-chain/sila-erigon/execution/types"
 	"github.com/sila-chain/sila-erigon/node/silconfig"
@@ -176,13 +176,13 @@ func allForksChainConfig() *chain.Config {
 		SilaPragueTime:                    common.NewUint64(0),
 		SilaOsakaTime:                     common.NewUint64(0),
 		SilaAmsterdamTime:                 common.NewUint64(0),
-		Silash:                        new(chain.SilashConfig),
+		Ethash:                        new(chain.EthashConfig),
 	}
 }
 
-// preSilaShanghaiChainConfig returns a chain config where SilaShanghai and later forks
+// preShanghaiChainConfig returns a chain config where SilaShanghai and later forks
 // are NOT activated (fork timestamps set far into the future via nil).
-func preSilaShanghaiChainConfig() *chain.Config {
+func preShanghaiChainConfig() *chain.Config {
 	cfg := allForksChainConfig()
 	cfg.SilaShanghaiTime = nil
 	cfg.SilaCancunTime = nil
@@ -192,9 +192,9 @@ func preSilaShanghaiChainConfig() *chain.Config {
 	return cfg
 }
 
-// preSilaCancunChainConfig returns a chain config where SilaShanghai is active but
+// preCancunChainConfig returns a chain config where SilaShanghai is active but
 // SilaCancun and later forks are NOT activated.
-func preSilaCancunChainConfig() *chain.Config {
+func preCancunChainConfig() *chain.Config {
 	cfg := allForksChainConfig()
 	cfg.SilaCancunTime = nil
 	cfg.SilaPragueTime = nil
@@ -203,9 +203,9 @@ func preSilaCancunChainConfig() *chain.Config {
 	return cfg
 }
 
-// preSilaAmsterdamChainConfig returns a chain config where SilaOsaka is active but
+// preAmsterdamChainConfig returns a chain config where SilaOsaka is active but
 // SilaAmsterdam (Glamsterdam) is NOT activated.
-func preSilaAmsterdamChainConfig() *chain.Config {
+func preAmsterdamChainConfig() *chain.Config {
 	cfg := allForksChainConfig()
 	cfg.SilaAmsterdamTime = nil
 	return cfg
@@ -247,11 +247,11 @@ func getHeaderReturning(expectedHash common.Hash, hdr *types.Header) func(ctx co
 
 // validPayloadAttrs returns payload attributes valid for an all-forks chain
 // (including Glamsterdam) with timestamp greater than parentTimestamp.
-func validPayloadAttrs(parentTimestamp uint64) *engine_types.PayloadAttributes {
+func validPayloadAttrs(parentTimestamp uint64) *silaEngine_types.PayloadAttributes {
 	beaconRoot := common.Hash{0xbe, 0xac}
 	slotNumber := hexutil.Uint64(1)
 	targetGasLimit := hexutil.Uint64(30_000_000)
-	return &engine_types.PayloadAttributes{
+	return &silaEngine_types.PayloadAttributes{
 		Timestamp:             hexutil.Uint64(parentTimestamp + 1),
 		PrevRandao:            common.Hash{0xaa},
 		SuggestedFeeRecipient: common.HexToAddress("0x1111111111111111111111111111111111111111"),
@@ -471,7 +471,7 @@ func TestBuildBlockV1(t *testing.T) {
 			getHeaderFunc: getHeaderReturning(parentHash, parentHdr),
 		}
 		// Use a pre-SilaCancun config (SilaShanghai only).
-		api := newTestingAPI(preSilaCancunChainConfig(), stub)
+		api := newTestingAPI(preCancunChainConfig(), stub)
 		attrs := validPayloadAttrs(parentTimestamp)
 		// attrs already has ParentBeaconBlockRoot set, which is invalid pre-SilaCancun.
 		resp, err := api.BuildBlockV1(context.Background(), parentHash, attrs, nil, nil)
@@ -519,7 +519,7 @@ func TestBuildBlockV1(t *testing.T) {
 		stub := &stubExecutionModule{
 			getHeaderFunc: getHeaderReturning(parentHash, parentHdr),
 		}
-		api := newTestingAPI(preSilaAmsterdamChainConfig(), stub)
+		api := newTestingAPI(preAmsterdamChainConfig(), stub)
 		attrs := validPayloadAttrs(parentTimestamp)
 		attrs.SlotNumber = nil
 		// attrs already has TargetGasLimit set, which is invalid pre-Glamsterdam.
@@ -536,7 +536,7 @@ func TestBuildBlockV1(t *testing.T) {
 		stub := &stubExecutionModule{
 			getHeaderFunc: getHeaderReturning(parentHash, parentHdr),
 		}
-		api := newTestingAPI(preSilaAmsterdamChainConfig(), stub)
+		api := newTestingAPI(preAmsterdamChainConfig(), stub)
 		attrs := validPayloadAttrs(parentTimestamp)
 		attrs.TargetGasLimit = nil
 		resp, err := api.BuildBlockV1(context.Background(), parentHash, attrs, nil, nil)
@@ -552,7 +552,7 @@ func TestBuildBlockV1(t *testing.T) {
 	// terminates quickly while still validating the busy-path logic.
 	shortSlotCfg := allForksChainConfig()
 	shortSlotCfg.Aura = &chain.AuRaConfig{} // SecondsPerSlot() == 5
-	shortSlotCfg.Silash = nil               // Aura and Silash are mutually exclusive
+	shortSlotCfg.Ethash = nil               // Aura and Ethash are mutually exclusive
 
 	t.Run("execution service busy on AssembleBlock", func(t *testing.T) {
 		t.Parallel()
@@ -704,8 +704,8 @@ func TestBuildBlockV1(t *testing.T) {
 			getHeaderFunc: getHeaderReturning(parentHash, parentHdr),
 		}
 		// Use pre-SilaCancun (SilaShanghai-only) config.
-		api := newTestingAPI(preSilaCancunChainConfig(), stub)
-		attrs := &engine_types.PayloadAttributes{
+		api := newTestingAPI(preCancunChainConfig(), stub)
+		attrs := &silaEngine_types.PayloadAttributes{
 			Timestamp:             hexutil.Uint64(parentTimestamp + 1),
 			PrevRandao:            common.Hash{0xaa},
 			SuggestedFeeRecipient: common.HexToAddress("0x1111111111111111111111111111111111111111"),
@@ -726,8 +726,8 @@ func TestBuildBlockV1(t *testing.T) {
 			getHeaderFunc: getHeaderReturning(parentHash, parentHdr),
 		}
 		// Use pre-SilaShanghai config.
-		api := newTestingAPI(preSilaShanghaiChainConfig(), stub)
-		attrs := &engine_types.PayloadAttributes{
+		api := newTestingAPI(preShanghaiChainConfig(), stub)
+		attrs := &silaEngine_types.PayloadAttributes{
 			Timestamp:             hexutil.Uint64(parentTimestamp + 1),
 			PrevRandao:            common.Hash{0xaa},
 			SuggestedFeeRecipient: common.HexToAddress("0x1111111111111111111111111111111111111111"),
@@ -911,7 +911,7 @@ func TestBuildBlockV1AssembleParamsVersion(t *testing.T) {
 		slotNum := hexutil.Uint64(1)
 		tgl := hexutil.Uint64(30_000_000)
 		withdrawals := []*types.Withdrawal{{Index: 1, Validator: 2, Address: common.Address{0x33}, Amount: 100}}
-		attrs := &engine_types.PayloadAttributes{
+		attrs := &silaEngine_types.PayloadAttributes{
 			Timestamp:             hexutil.Uint64(parentTimestamp + 1),
 			PrevRandao:            common.Hash{0xaa},
 			SuggestedFeeRecipient: common.HexToAddress("0x1111111111111111111111111111111111111111"),
@@ -938,7 +938,7 @@ func TestBuildBlockV1AssembleParamsVersion(t *testing.T) {
 	t.Run("SilaShanghai (pre-SilaCancun): Withdrawals set but no ParentBeaconBlockRoot", func(t *testing.T) {
 		t.Parallel()
 		withdrawals := []*types.Withdrawal{{Index: 5, Validator: 6, Address: common.Address{0x44}, Amount: 200}}
-		attrs := &engine_types.PayloadAttributes{
+		attrs := &silaEngine_types.PayloadAttributes{
 			Timestamp:             hexutil.Uint64(parentTimestamp + 1),
 			PrevRandao:            common.Hash{0xbb},
 			SuggestedFeeRecipient: common.HexToAddress("0x1111111111111111111111111111111111111111"),
@@ -951,7 +951,7 @@ func TestBuildBlockV1AssembleParamsVersion(t *testing.T) {
 			assembleBlockFunc:     captureAssembleParams(&captured),
 			getAssembledBlockFunc: nilGetAssembledBlock,
 		}
-		api := newTestingAPI(preSilaCancunChainConfig(), stub)
+		api := newTestingAPI(preCancunChainConfig(), stub)
 		_, _ = api.BuildBlockV1(context.Background(), parentHash, attrs, nil, nil)
 		require.NotNil(t, captured)
 		assert.Nil(t, captured.ParentBeaconBlockRoot, "ParentBeaconBlockRoot must NOT be set pre-SilaCancun")
@@ -1030,14 +1030,14 @@ func TestForkchoiceUpdatedV2PayloadAttributesWithdrawalsValidation(t *testing.T)
 	t.Parallel()
 
 	t.Run("missing withdrawals for SilaShanghai returns invalid payload attributes", func(t *testing.T) {
-		forkchoiceState := &engine_types.ForkChoiceState{
+		forkchoiceState := &silaEngine_types.ForkChoiceState{
 			HeadHash:           common.Hash{0x1},
 			SafeBlockHash:      common.Hash{0x2},
 			FinalizedBlockHash: common.Hash{0x3},
 		}
 		srv := NewEngineServer(
 			log.New(),
-			preSilaCancunChainConfig(),
+			preCancunChainConfig(),
 			&stubExecutionModule{
 				getForkChoiceFunc: func(_ context.Context) (execmodule.ForkChoiceState, error) {
 					return execmodule.ForkChoiceState{
@@ -1058,7 +1058,7 @@ func TestForkchoiceUpdatedV2PayloadAttributesWithdrawalsValidation(t *testing.T)
 			0,
 		)
 
-		resp, err := srv.forkchoiceUpdated(context.Background(), forkchoiceState, &engine_types.PayloadAttributes{
+		resp, err := srv.forkchoiceUpdated(context.Background(), forkchoiceState, &silaEngine_types.PayloadAttributes{
 			Timestamp:             hexutil.Uint64(1001),
 			PrevRandao:            common.Hash{0xaa},
 			SuggestedFeeRecipient: common.HexToAddress("0x1111111111111111111111111111111111111111"),
@@ -1070,14 +1070,14 @@ func TestForkchoiceUpdatedV2PayloadAttributesWithdrawalsValidation(t *testing.T)
 	})
 
 	t.Run("withdrawals before SilaShanghai returns invalid payload attributes", func(t *testing.T) {
-		forkchoiceState := &engine_types.ForkChoiceState{
+		forkchoiceState := &silaEngine_types.ForkChoiceState{
 			HeadHash:           common.Hash{0x4},
 			SafeBlockHash:      common.Hash{0x5},
 			FinalizedBlockHash: common.Hash{0x6},
 		}
 		srv := NewEngineServer(
 			log.New(),
-			preSilaShanghaiChainConfig(),
+			preShanghaiChainConfig(),
 			&stubExecutionModule{
 				getForkChoiceFunc: func(_ context.Context) (execmodule.ForkChoiceState, error) {
 					return execmodule.ForkChoiceState{
@@ -1098,7 +1098,7 @@ func TestForkchoiceUpdatedV2PayloadAttributesWithdrawalsValidation(t *testing.T)
 			0,
 		)
 
-		resp, err := srv.forkchoiceUpdated(context.Background(), forkchoiceState, &engine_types.PayloadAttributes{
+		resp, err := srv.forkchoiceUpdated(context.Background(), forkchoiceState, &silaEngine_types.PayloadAttributes{
 			Timestamp:             hexutil.Uint64(1001),
 			PrevRandao:            common.Hash{0xaa},
 			SuggestedFeeRecipient: common.HexToAddress("0x1111111111111111111111111111111111111111"),
@@ -1118,7 +1118,7 @@ func TestForkchoiceUpdatedV2PayloadAttributesWithdrawalsValidation(t *testing.T)
 func TestForkchoiceUpdatedV2ValidatesAttributesWhenSyncing(t *testing.T) {
 	t.Parallel()
 
-	forkchoiceState := &engine_types.ForkChoiceState{
+	forkchoiceState := &silaEngine_types.ForkChoiceState{
 		HeadHash:           common.Hash{0x1},
 		SafeBlockHash:      common.Hash{0x2},
 		FinalizedBlockHash: common.Hash{0x3},
@@ -1126,13 +1126,13 @@ func TestForkchoiceUpdatedV2ValidatesAttributesWhenSyncing(t *testing.T) {
 	stub := &stubExecutionModule{} // GetHeaderHashNumber returns nil -> HandleForkChoice -> SYNCING
 	srv := NewEngineServer(
 		log.New(),
-		preSilaCancunChainConfig(),
+		preCancunChainConfig(),
 		stub,
 		// minimal downloader just provides the badHeaders LRU used by
 		// getQuickPayloadStatusIfPossible; other deps are not touched because
 		// srv.test = true guards StartDownloading below.
-		engine_block_downloader.NewEngineBlockDownloader(
-			context.Background(), log.New(), stub, nil, nil, preSilaCancunChainConfig(), silconfig.Sync{}, nil,
+		silaEngine_block_downloader.NewEngineBlockDownloader(
+			context.Background(), log.New(), stub, nil, nil, preCancunChainConfig(), silconfig.Sync{}, nil,
 		),
 		false,
 		false,
@@ -1145,7 +1145,7 @@ func TestForkchoiceUpdatedV2ValidatesAttributesWhenSyncing(t *testing.T) {
 	)
 	srv.test = true // avoid invoking downloader.StartDownloading on the SYNCING path
 
-	resp, err := srv.forkchoiceUpdated(context.Background(), forkchoiceState, &engine_types.PayloadAttributes{
+	resp, err := srv.forkchoiceUpdated(context.Background(), forkchoiceState, &silaEngine_types.PayloadAttributes{
 		Timestamp:             hexutil.Uint64(1001),
 		PrevRandao:            common.Hash{0xaa},
 		SuggestedFeeRecipient: common.HexToAddress("0x1111111111111111111111111111111111111111"),
@@ -1158,7 +1158,7 @@ func TestForkchoiceUpdatedV2ValidatesAttributesWhenSyncing(t *testing.T) {
 
 // TestForkchoiceUpdatedV3DefersAttributesValidationWhenSyncing pins the
 // engine API spec rule that the "Extend point (8)" checks added by
-// engine_forkchoiceUpdatedV3 (cancun.md) — including the
+// silaEngine_forkchoiceUpdatedV3 (cancun.md) — including the
 // `parentBeaconBlockRoot != null` requirement — only run when the head is
 // VALID. The hive `engine-cancun / Invalid PayloadAttributes, Missing
 // BeaconRoot, Syncing=True` test exercises exactly this: CLMocker sends
@@ -1167,18 +1167,18 @@ func TestForkchoiceUpdatedV2ValidatesAttributesWhenSyncing(t *testing.T) {
 func TestForkchoiceUpdatedV3DefersAttributesValidationWhenSyncing(t *testing.T) {
 	t.Parallel()
 
-	forkchoiceState := &engine_types.ForkChoiceState{
+	forkchoiceState := &silaEngine_types.ForkChoiceState{
 		HeadHash:           common.Hash{0x1},
 		SafeBlockHash:      common.Hash{0x2},
 		FinalizedBlockHash: common.Hash{0x3},
 	}
 	stub := &stubExecutionModule{}   // GetForkChoice/GetHeaderByHash stubs -> SYNCING
-	cfg := preSilaAmsterdamChainConfig() // V3 is the correct FCU version pre-SilaAmsterdam
+	cfg := preAmsterdamChainConfig() // V3 is the correct FCU version pre-SilaAmsterdam
 	srv := NewEngineServer(
 		log.New(),
 		cfg,
 		stub,
-		engine_block_downloader.NewEngineBlockDownloader(
+		silaEngine_block_downloader.NewEngineBlockDownloader(
 			context.Background(), log.New(), stub, nil, nil, cfg, silconfig.Sync{}, nil,
 		),
 		false,
@@ -1192,7 +1192,7 @@ func TestForkchoiceUpdatedV3DefersAttributesValidationWhenSyncing(t *testing.T) 
 	)
 	srv.test = true // avoid invoking downloader.StartDownloading on the SYNCING path
 
-	resp, err := srv.forkchoiceUpdated(context.Background(), forkchoiceState, &engine_types.PayloadAttributes{
+	resp, err := srv.forkchoiceUpdated(context.Background(), forkchoiceState, &silaEngine_types.PayloadAttributes{
 		Timestamp:             hexutil.Uint64(1001),
 		PrevRandao:            common.Hash{0xaa},
 		SuggestedFeeRecipient: common.HexToAddress("0x1111111111111111111111111111111111111111"),
@@ -1201,7 +1201,7 @@ func TestForkchoiceUpdatedV3DefersAttributesValidationWhenSyncing(t *testing.T) 
 	}, clparams.SilaDenebVersion)
 	require.NoError(t, err)
 	require.NotNil(t, resp)
-	require.Equal(t, engine_types.SyncingStatus, resp.PayloadStatus.Status)
+	require.Equal(t, silaEngine_types.SyncingStatus, resp.PayloadStatus.Status)
 	require.Nil(t, resp.PayloadId)
 }
 
@@ -1211,14 +1211,14 @@ func TestForkchoiceUpdatedV3DefersAttributesValidationWhenSyncing(t *testing.T) 
 func TestForkchoiceUpdatedV3RejectsMissingBeaconRootWhenValid(t *testing.T) {
 	t.Parallel()
 
-	forkchoiceState := &engine_types.ForkChoiceState{
+	forkchoiceState := &silaEngine_types.ForkChoiceState{
 		HeadHash:           common.Hash{0x1},
 		SafeBlockHash:      common.Hash{0x2},
 		FinalizedBlockHash: common.Hash{0x3},
 	}
 	srv := NewEngineServer(
 		log.New(),
-		preSilaAmsterdamChainConfig(), // V3 is the correct FCU version pre-SilaAmsterdam
+		preAmsterdamChainConfig(), // V3 is the correct FCU version pre-SilaAmsterdam
 		&stubExecutionModule{
 			getForkChoiceFunc: func(_ context.Context) (execmodule.ForkChoiceState, error) {
 				return execmodule.ForkChoiceState{
@@ -1239,7 +1239,7 @@ func TestForkchoiceUpdatedV3RejectsMissingBeaconRootWhenValid(t *testing.T) {
 		0,
 	)
 
-	resp, err := srv.forkchoiceUpdated(context.Background(), forkchoiceState, &engine_types.PayloadAttributes{
+	resp, err := srv.forkchoiceUpdated(context.Background(), forkchoiceState, &silaEngine_types.PayloadAttributes{
 		Timestamp:             hexutil.Uint64(1001),
 		PrevRandao:            common.Hash{0xaa},
 		SuggestedFeeRecipient: common.HexToAddress("0x1111111111111111111111111111111111111111"),
@@ -1261,7 +1261,7 @@ func TestValidatePayloadAttributesPreFCU_SilaAmsterdamGate(t *testing.T) {
 	t.Run("V3 at SilaAmsterdam timestamp rejected", func(t *testing.T) {
 		t.Parallel()
 		srv := NewEngineServer(log.New(), allForksChainConfig(), &stubExecutionModule{}, nil, false, false, false, true, nil, nil, 0, 0)
-		attrs := &engine_types.PayloadAttributes{
+		attrs := &silaEngine_types.PayloadAttributes{
 			Timestamp:             hexutil.Uint64(100), // SilaAmsterdam active at ts=0
 			ParentBeaconBlockRoot: &common.Hash{},
 			Withdrawals:           make([]*types.Withdrawal, 0),
@@ -1274,8 +1274,8 @@ func TestValidatePayloadAttributesPreFCU_SilaAmsterdamGate(t *testing.T) {
 
 	t.Run("V3 at pre-SilaAmsterdam timestamp allowed", func(t *testing.T) {
 		t.Parallel()
-		srv := NewEngineServer(log.New(), preSilaAmsterdamChainConfig(), &stubExecutionModule{}, nil, false, false, false, true, nil, nil, 0, 0)
-		attrs := &engine_types.PayloadAttributes{
+		srv := NewEngineServer(log.New(), preAmsterdamChainConfig(), &stubExecutionModule{}, nil, false, false, false, true, nil, nil, 0, 0)
+		attrs := &silaEngine_types.PayloadAttributes{
 			Timestamp:             hexutil.Uint64(100),
 			ParentBeaconBlockRoot: &common.Hash{},
 			Withdrawals:           make([]*types.Withdrawal, 0),
@@ -1290,10 +1290,10 @@ func TestValidatePayloadAttributesPostFCU_SilaAmsterdamGate(t *testing.T) {
 
 	t.Run("V4 at pre-SilaAmsterdam timestamp rejected", func(t *testing.T) {
 		t.Parallel()
-		srv := NewEngineServer(log.New(), preSilaAmsterdamChainConfig(), &stubExecutionModule{}, nil, false, false, false, true, nil, nil, 0, 0)
+		srv := NewEngineServer(log.New(), preAmsterdamChainConfig(), &stubExecutionModule{}, nil, false, false, false, true, nil, nil, 0, 0)
 		slotNumber := hexutil.Uint64(1)
 		targetGasLimit := hexutil.Uint64(30_000_000)
-		attrs := &engine_types.PayloadAttributes{
+		attrs := &silaEngine_types.PayloadAttributes{
 			Timestamp:             hexutil.Uint64(100),
 			ParentBeaconBlockRoot: &common.Hash{},
 			Withdrawals:           make([]*types.Withdrawal, 0),
@@ -1311,7 +1311,7 @@ func TestValidatePayloadAttributesPostFCU_SilaAmsterdamGate(t *testing.T) {
 		srv := NewEngineServer(log.New(), allForksChainConfig(), &stubExecutionModule{}, nil, false, false, false, true, nil, nil, 0, 0)
 		slotNumber := hexutil.Uint64(1)
 		targetGasLimit := hexutil.Uint64(30_000_000)
-		attrs := &engine_types.PayloadAttributes{
+		attrs := &silaEngine_types.PayloadAttributes{
 			Timestamp:             hexutil.Uint64(100),
 			ParentBeaconBlockRoot: &common.Hash{},
 			Withdrawals:           make([]*types.Withdrawal, 0),
@@ -1324,9 +1324,9 @@ func TestValidatePayloadAttributesPostFCU_SilaAmsterdamGate(t *testing.T) {
 
 	t.Run("pre-V4 with SlotNumber rejected", func(t *testing.T) {
 		t.Parallel()
-		srv := NewEngineServer(log.New(), preSilaAmsterdamChainConfig(), &stubExecutionModule{}, nil, false, false, false, true, nil, nil, 0, 0)
+		srv := NewEngineServer(log.New(), preAmsterdamChainConfig(), &stubExecutionModule{}, nil, false, false, false, true, nil, nil, 0, 0)
 		slotNumber := hexutil.Uint64(1)
-		attrs := &engine_types.PayloadAttributes{
+		attrs := &silaEngine_types.PayloadAttributes{
 			Timestamp:             hexutil.Uint64(100),
 			ParentBeaconBlockRoot: &common.Hash{},
 			Withdrawals:           make([]*types.Withdrawal, 0),
@@ -1339,8 +1339,8 @@ func TestValidatePayloadAttributesPostFCU_SilaAmsterdamGate(t *testing.T) {
 
 	t.Run("pre-V4 without SlotNumber allowed", func(t *testing.T) {
 		t.Parallel()
-		srv := NewEngineServer(log.New(), preSilaAmsterdamChainConfig(), &stubExecutionModule{}, nil, false, false, false, true, nil, nil, 0, 0)
-		attrs := &engine_types.PayloadAttributes{
+		srv := NewEngineServer(log.New(), preAmsterdamChainConfig(), &stubExecutionModule{}, nil, false, false, false, true, nil, nil, 0, 0)
+		attrs := &silaEngine_types.PayloadAttributes{
 			Timestamp:             hexutil.Uint64(100),
 			ParentBeaconBlockRoot: &common.Hash{},
 			Withdrawals:           make([]*types.Withdrawal, 0),

@@ -130,7 +130,7 @@ func signOverlayRaceTestTx(t *testing.T, m *execmoduletester.ExecModuleTester, n
 	t.Helper()
 	signer := types.LatestSigner(m.ChainConfig)
 	txn, err := types.SignTx(
-		types.NewSIP1559Transaction(*m.ChainConfig.ChainID, nonce, common.HexToAddress("deadbeef"), uint256.NewInt(1), 21000, nil, uint256.NewInt(0), uint256.NewInt(1_000_000_000_000), nil),
+		types.NewEIP1559Transaction(*m.ChainConfig.ChainID, nonce, common.HexToAddress("deadbeef"), uint256.NewInt(1), 21000, nil, uint256.NewInt(0), uint256.NewInt(1_000_000_000_000), nil),
 		*signer, m.Key,
 	)
 	require.NoError(t, err)
@@ -171,7 +171,7 @@ func TestGetTransactionByHash_PendingTx_UsesOverlayHead(t *testing.T) {
 	pool := &overlayRaceTxPoolClient{
 		transactionsReply: &txpoolproto.TransactionsReply{RlpTxs: [][]byte{marshalOverlayRaceTestTx(t, pendingTxn)}},
 	}
-	api := newSilApiForTest(base, m.DB, pool, nil)
+	api := newEthApiForTest(base, m.DB, pool, nil)
 
 	got, err := api.GetTransactionByHash(m.Ctx, pendingTxn.Hash())
 	require.NoError(t, err)

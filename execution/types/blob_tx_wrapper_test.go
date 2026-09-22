@@ -3,7 +3,7 @@ package types
 import (
 	"testing"
 
-	gosilkzg "github.com/crate-crypto/go-sil-kzg"
+	goethkzg "github.com/crate-crypto/go-eth-kzg"
 	"github.com/holiman/uint256"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -62,18 +62,18 @@ func (txw *BlobTxWrapper) blobBytes() [][]byte {
 	return out
 }
 
-func (txw *BlobTxWrapper) commitmentValues() []gosilkzg.KZGCommitment {
-	out := make([]gosilkzg.KZGCommitment, len(txw.Commitments))
+func (txw *BlobTxWrapper) commitmentValues() []goethkzg.KZGCommitment {
+	out := make([]goethkzg.KZGCommitment, len(txw.Commitments))
 	for i, c := range txw.Commitments {
-		out[i] = gosilkzg.KZGCommitment(c)
+		out[i] = goethkzg.KZGCommitment(c)
 	}
 	return out
 }
 
-func (txw *BlobTxWrapper) proofValues() []gosilkzg.KZGProof {
-	out := make([]gosilkzg.KZGProof, len(txw.Proofs))
+func (txw *BlobTxWrapper) proofValues() []goethkzg.KZGProof {
+	out := make([]goethkzg.KZGProof, len(txw.Proofs))
 	for i, p := range txw.Proofs {
-		out[i] = gosilkzg.KZGProof(p)
+		out[i] = goethkzg.KZGProof(p)
 	}
 	return out
 }

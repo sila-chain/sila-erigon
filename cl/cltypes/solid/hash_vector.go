@@ -19,10 +19,10 @@ package solid
 import (
 	"encoding/json"
 
-	"github.com/sila-chain/sila-erigon/cl/merkle_tree"
 	"github.com/sila-chain/sila-erigon/common"
 	"github.com/sila-chain/sila-erigon/common/clonable"
 	"github.com/sila-chain/sila-erigon/common/length"
+	"github.com/sila-chain/sila-erigon/common/math"
 	"github.com/sila-chain/sila-erigon/common/ssz"
 )
 
@@ -34,7 +34,7 @@ func NewHashVector(s int) HashVectorSSZ {
 	return &hashVector{
 		u: &hashList{
 			u: make([]byte, s*length.Hash),
-			c: int(merkle_tree.NextPowerOfTwo(uint64(s))),
+			c: int(math.NextPowerOfTwo(uint64(s))),
 			l: s,
 		},
 	}

@@ -45,7 +45,7 @@ import (
 // only via copier.CopyWithOption(..., DeepCopy: true) — a shallow copy leaves
 // pointer/map fields (ChainID, *Time, BlobSchedule, etc.) shared with the source.
 type Config struct {
-	ChainName string       `json:"chainName"` // chain name, eg: sila-mainnet, sepolia, bor-sila-mainnet
+	ChainName string       `json:"chainName"` // chain name, eg: sila-mainnet, sepolia, bor-mainnet
 	ChainID   *uint256.Int `json:"chainId"`   // chainId identifies the current chain and is used for replay protection
 
 	Rules RulesName `json:"consensus,omitempty"` // aura, bor, or silash
@@ -56,7 +56,7 @@ type Config struct {
 	// while 0 means that it's already activated from genesis.
 
 	// SIL sila-mainnet upgrades
-	// See https://github.com/sila-chain/execution-specs/blob/master/network-upgrades/sila-mainnet-upgrades
+	// See https://github.com/ethereum/execution-specs/blob/master/network-upgrades/sila-mainnet-upgrades
 	HomesteadBlock        *uint64 `json:"homesteadBlock,omitempty"`
 	DAOForkBlock          *uint64 `json:"daoForkBlock,omitempty"`
 	TangerineWhistleBlock *uint64 `json:"sip150Block,omitempty"`
@@ -124,7 +124,7 @@ type Config struct {
 	DefaultBlockGasLimit *uint64 `json:"defaultBlockGasLimit,omitempty"`
 
 	// Various rules engines
-	Silash *SilashConfig `json:"silash,omitempty"`
+	Ethash *EthashConfig `json:"silash,omitempty"`
 	Aura   *AuRaConfig   `json:"aura,omitempty"`
 
 	Bor     BorConfig       `json:"-"`
@@ -136,18 +136,18 @@ type Config struct {
 	L2     L2Config        `json:"-"`
 	L2JSON json.RawMessage `json:"l2,omitempty"`
 
-	// DisabledSIPs lists SIPs that are disabled for this chain, even when
+	// DisabledEIPs lists SIPs that are disabled for this chain, even when
 	// their parent fork is active. Used for devnets where the reference
 	// client doesn't yet implement certain SIPs (e.g. [7708, 7778, 7928]).
-	DisabledSIPs []int `json:"disabledSIPs,omitempty"`
+	DisabledEIPs []int `json:"disabledEIPs,omitempty"`
 
 	// Account Abstraction
 	AllowAA bool
 }
 
-// IsSIPDisabled returns true if the given SIP number is in the DisabledSIPs list.
-func (c *Config) IsSIPDisabled(sip int) bool {
-	return slices.Contains(c.DisabledSIPs, sip)
+// IsEIPDisabled returns true if the given SIP number is in the DisabledEIPs list.
+func (c *Config) IsEIPDisabled(sip int) bool {
+	return slices.Contains(c.DisabledEIPs, sip)
 }
 
 // IsL2 returns whether this chain config carries L2-chain-specific config,
@@ -173,7 +173,7 @@ var (
 		BerlinBlock:           common.NewUint64(0),
 		LondonBlock:           common.NewUint64(0),
 		Aura:                  &AuRaConfig{},
-		DisabledSIPs:          []int{170},
+		DisabledEIPs:          []int{170},
 	}
 
 	TestChainBerlinConfig = &Config{
@@ -188,10 +188,10 @@ var (
 		IstanbulBlock:         common.NewUint64(0),
 		MuirGlacierBlock:      common.NewUint64(0),
 		BerlinBlock:           common.NewUint64(0),
-		Silash:                new(SilashConfig),
+		Ethash:                new(EthashConfig),
 	}
 
-	TestChainSilaOsakaConfig = &Config{
+	TestChainOsakaConfig = &Config{
 		ChainID:                       uint256.NewInt(1337),
 		Rules:                         EtHashRules,
 		HomesteadBlock:                common.NewUint64(0),
@@ -213,7 +213,7 @@ var (
 		SilaPragueTime:                    common.NewUint64(0),
 		SilaOsakaTime:                     common.NewUint64(0),
 		DepositContract:               common.HexToAddress("0x00000000219ab540356cBB839Cbe05303d7705Fa"),
-		Silash:                        new(SilashConfig),
+		Ethash:                        new(EthashConfig),
 	}
 
 	// AllProtocolChanges contains every protocol change (SIPs) introduced
@@ -241,7 +241,7 @@ var (
 		SilaOsakaTime:                     common.NewUint64(0),
 		SilaAmsterdamTime:                 common.NewUint64(0),
 		DepositContract:               common.HexToAddress("0x00000000219ab540356cBB839Cbe05303d7705Fa"),
-		Silash:                        new(SilashConfig),
+		Ethash:                        new(EthashConfig),
 	}
 )
 
@@ -271,7 +271,7 @@ type L2Config interface {
 	Name() string
 
 	// ResolveRules lets an L2 stack finalize the per-block Rules after the
-	// standard fork resolution: set L2Version and flip any SAVM-fork booleans
+	// standard fork resolution: set L2Version and flip any EVM-fork booleans
 	// that the L2 gates on its own version ladder instead of L1 time/number.
 	ResolveRules(l2Version, blockNum, blockTime uint64, rules *Rules)
 }
@@ -337,8 +337,8 @@ func (c *Config) String() string {
 
 func (c *Config) getEngine() string {
 	switch {
-	case c.Silash != nil:
-		return c.Silash.String()
+	case c.Ethash != nil:
+		return c.Ethash.String()
 	case c.Bor != nil:
 		return c.Bor.String()
 	case c.Aura != nil:
@@ -368,10 +368,10 @@ func (c *Config) IsSpuriousDragon(num uint64) bool {
 	return isForked(c.SpuriousDragonBlock, num)
 }
 
-// IsSIP161Enabled reports whether SIP-161 empty-account clearing applies at num:
+// IsEIP161Enabled reports whether SIP-161 empty-account clearing applies at num:
 // Spurious Dragon is active and SIP-161 has not been disabled.
-func (c *Config) IsSIP161Enabled(num uint64) bool {
-	return c.IsSpuriousDragon(num) && !c.IsSIPDisabled(161)
+func (c *Config) IsEIP161Enabled(num uint64) bool {
+	return c.IsSpuriousDragon(num) && !c.IsEIPDisabled(161)
 }
 
 // IsByzantium returns whether num is either equal to the Byzantium fork block or greater.
@@ -419,8 +419,8 @@ func (c *Config) IsGrayGlacier(num uint64) bool {
 	return isForked(c.GrayGlacierBlock, num)
 }
 
-// IsSilaShanghai returns whether time is either equal to the SilaShanghai fork time or greater.
-func (c *Config) IsSilaShanghai(time uint64) bool {
+// IsShanghai returns whether time is either equal to the SilaShanghai fork time or greater.
+func (c *Config) IsShanghai(time uint64) bool {
 	return isForked(c.SilaShanghaiTime, time)
 }
 
@@ -446,23 +446,23 @@ func (c *Config) IsBhilai(num uint64) bool {
 	return (c != nil) && (c.Bor != nil) && c.Bor.IsBhilai(num)
 }
 
-// IsSilaCancun returns whether time is either equal to the SilaCancun fork time or greater.
-func (c *Config) IsSilaCancun(time uint64) bool {
+// IsCancun returns whether time is either equal to the SilaCancun fork time or greater.
+func (c *Config) IsCancun(time uint64) bool {
 	return isForked(c.SilaCancunTime, time)
 }
 
-// IsSilaAmsterdam returns whether time is either equal to the SilaAmsterdam fork time or greater.
-func (c *Config) IsSilaAmsterdam(time uint64) bool {
+// IsAmsterdam returns whether time is either equal to the SilaAmsterdam fork time or greater.
+func (c *Config) IsAmsterdam(time uint64) bool {
 	return isForked(c.SilaAmsterdamTime, time)
 }
 
-// IsSilaPrague returns whether time is either equal to the SilaPrague fork time or greater.
-func (c *Config) IsSilaPrague(time uint64) bool {
+// IsPrague returns whether time is either equal to the SilaPrague fork time or greater.
+func (c *Config) IsPrague(time uint64) bool {
 	return isForked(c.SilaPragueTime, time)
 }
 
-// IsSilaOsaka returns whether time is either equal to the SilaOsaka fork time or greater.
-func (c *Config) IsSilaOsaka(time uint64) bool {
+// IsOsaka returns whether time is either equal to the SilaOsaka fork time or greater.
+func (c *Config) IsOsaka(time uint64) bool {
 	return isForked(c.SilaOsakaTime, time)
 }
 
@@ -486,10 +486,10 @@ func (c *Config) GetBlobConfig(time uint64) *params.BlobConfig {
 		// Populate with default values
 		c.parsedBlobSchedule = make(map[uint64]*params.BlobConfig)
 		if c.SilaCancunTime != nil {
-			c.parsedBlobSchedule[*c.SilaCancunTime] = &params.DefaultSilaCancunBlobConfig
+			c.parsedBlobSchedule[*c.SilaCancunTime] = &params.DefaultCancunBlobConfig
 		}
 		if c.SilaPragueTime != nil {
-			c.parsedBlobSchedule[*c.SilaPragueTime] = &params.DefaultSilaPragueBlobConfig
+			c.parsedBlobSchedule[*c.SilaPragueTime] = &params.DefaultPragueBlobConfig
 		}
 
 		// Override with supplied values
@@ -560,7 +560,7 @@ func (c *Config) GetBlobGasPriceUpdateFraction(time uint64) uint64 {
 }
 
 func (c *Config) GetMaxRlpBlockSize(time uint64) int {
-	if c.IsSilaOsaka(time) {
+	if c.IsOsaka(time) {
 		return params.MaxRlpBlockSize
 	}
 	return math.MaxInt
@@ -578,14 +578,14 @@ func (c *Config) SecondsPerSlot() uint64 {
 
 func (c *Config) SystemContracts(time uint64) map[string]accounts.Address {
 	contracts := map[string]accounts.Address{}
-	if c.IsSilaAmsterdam(time) {
+	if c.IsAmsterdam(time) {
 		contracts["BUILDER_DEPOSIT_CONTRACT_ADDRESS"] = c.GetBuilderDepositContract()
 		contracts["BUILDER_EXIT_CONTRACT_ADDRESS"] = c.GetBuilderExitContract()
 	}
-	if c.IsSilaCancun(time) {
+	if c.IsCancun(time) {
 		contracts["BEACON_ROOTS_ADDRESS"] = params.BeaconRootsAddress
 	}
-	if c.IsSilaPrague(time) {
+	if c.IsPrague(time) {
 		contracts["CONSOLIDATION_REQUEST_PREDEPLOY_ADDRESS"] = c.GetConsolidationRequestContract()
 		contracts["DEPOSIT_CONTRACT_ADDRESS"] = accounts.InternAddress(c.DepositContract)
 		contracts["HISTORY_STORAGE_ADDRESS"] = params.HistoryStorageAddress
@@ -822,11 +822,11 @@ func (err *ConfigCompatError) Error() string {
 	return fmt.Sprintf("mismatching %s in database (have %s, want %s, rewindto %d)", err.What, uint64PtrStr(err.StoredConfig), uint64PtrStr(err.NewConfig), err.RewindTo)
 }
 
-// SilashConfig is the rules engine configs for proof-of-work based sealing.
-type SilashConfig struct{}
+// EthashConfig is the rules engine configs for proof-of-work based sealing.
+type EthashConfig struct{}
 
 // String implements the stringer interface, returning the rules engine details.
-func (c *SilashConfig) String() string {
+func (c *EthashConfig) String() string {
 	return "silash"
 }
 
@@ -858,10 +858,10 @@ type Rules struct {
 	ChainID                                           *uint256.Int
 	IsHomestead, IsTangerineWhistle, IsSpuriousDragon bool
 	IsByzantium, IsConstantinople, IsPetersburg       bool
-	IsIstanbul, IsBerlin, IsLondon, IsSilaShanghai        bool
-	IsSilaCancun, IsNapoli, IsAhmedabad, IsBhilai         bool
-	IsSilaPrague, IsSilaOsaka, IsSilaAmsterdam                    bool
-	DisabledSIPs                                      []int
+	IsIstanbul, IsBerlin, IsLondon, IsShanghai        bool
+	IsCancun, IsNapoli, IsAhmedabad, IsBhilai         bool
+	IsPrague, IsOsaka, IsAmsterdam                    bool
+	DisabledEIPs                                      []int
 	IsAura                                            bool
 
 	// L2Version is the L2 stack's own upgrade version (e.g. an ArbOS-style
@@ -870,23 +870,23 @@ type Rules struct {
 	L2Version uint64
 }
 
-// IsSIPDisabled returns true if the given SIP number has been disabled for this chain.
-func (r *Rules) IsSIPDisabled(sip int) bool {
-	return slices.Contains(r.DisabledSIPs, sip)
+// IsEIPDisabled returns true if the given SIP number has been disabled for this chain.
+func (r *Rules) IsEIPDisabled(sip int) bool {
+	return slices.Contains(r.DisabledEIPs, sip)
 }
 
-// IsSIP161Enabled reports whether SIP-161 is in effect: the Spurious Dragon fork
+// IsEIP161Enabled reports whether SIP-161 is in effect: the Spurious Dragon fork
 // is active and SIP-161 is not disabled (genesis/pre-state loads disable it via
-// DisabledSIPs to retain declared empty accounts).
-func (r *Rules) IsSIP161Enabled() bool {
-	return r.IsSpuriousDragon && !r.IsSIPDisabled(161)
+// DisabledEIPs to retain declared empty accounts).
+func (r *Rules) IsEIP161Enabled() bool {
+	return r.IsSpuriousDragon && !r.IsEIPDisabled(161)
 }
 
-// IsSIP170Enabled reports whether SIP-170 (the contract code-size limit) is
+// IsEIP170Enabled reports whether SIP-170 (the contract code-size limit) is
 // enabled: Spurious Dragon is active and SIP-170 is not disabled (Gnosis/Chiado
-// disable it via DisabledSIPs).
-func (r *Rules) IsSIP170Enabled() bool {
-	return r.IsSpuriousDragon && !r.IsSIPDisabled(170)
+// disable it via DisabledEIPs).
+func (r *Rules) IsEIP170Enabled() bool {
+	return r.IsSpuriousDragon && !r.IsEIPDisabled(170)
 }
 
 // isForked returns whether a fork scheduled at block s is active at the given head block.

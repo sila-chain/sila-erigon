@@ -100,7 +100,7 @@ This command will display a list of convenience commands available in the Makefi
  graphql:                           generate graphql code
  gen:                               generate all auto-generated code in the codebase
  bindings:                          generate test contracts and core contracts
- promsileus:                        run promsileus and grafana with docker-compose
+ prometheus:                        run prometheus and grafana with docker-compose
  escape:                            run escape path={path} to check for memory leaks e.g. run escape path=cmd/erigon
  git-submodules:                    update git submodules
  install:                           copies binaries and libraries to DIST

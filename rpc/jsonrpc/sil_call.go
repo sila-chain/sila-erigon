@@ -44,7 +44,7 @@ import (
 	"github.com/sila-chain/sila-erigon/execution/types"
 	"github.com/sila-chain/sila-erigon/execution/types/accounts"
 	"github.com/sila-chain/sila-erigon/execution/vm"
-	"github.com/sila-chain/sila-erigon/execution/vm/savmtypes"
+	"github.com/sila-chain/sila-erigon/execution/vm/evmtypes"
 	"github.com/sila-chain/sila-erigon/node/gointerfaces"
 	"github.com/sila-chain/sila-erigon/node/gointerfaces/txpoolproto"
 	"github.com/sila-chain/sila-erigon/rpc"
@@ -132,7 +132,7 @@ func (api *APIImpl) Call(ctx context.Context, args silapi2.CallArgs, requestedBl
 		return nil, err
 	}
 
-	result, err := transactions.DoCall(ctx, engine, args, tx, blockNrOrHash, header, stateOverrides, blockOverrides, api.GasCap, chainConfig, stateReader, api._blockReader, api.savmCallTimeout)
+	result, err := transactions.DoCall(ctx, engine, args, tx, blockNrOrHash, header, stateOverrides, blockOverrides, api.GasCap, chainConfig, stateReader, api._blockReader, api.evmCallTimeout)
 	if err != nil {
 		return nil, err
 	}
@@ -233,7 +233,7 @@ func (api *APIImpl) EstimateGas(ctx context.Context, argsOrNil *silapi2.CallArgs
 		// Retrieve the block to act as the gas ceiling
 		hi = effectiveHeader.GasLimit
 	}
-	if hi > params.MaxTxnGasLimit && chainConfig.IsSilaOsaka(effectiveHeader.Time) && !chainConfig.IsSilaAmsterdam(effectiveHeader.Time) {
+	if hi > params.MaxTxnGasLimit && chainConfig.IsOsaka(effectiveHeader.Time) && !chainConfig.IsAmsterdam(effectiveHeader.Time) {
 		// Cap the maximum gas allowance according to SIP-7825 if SilaOsaka (but not SilaAmsterdam).
 		// In SilaAmsterdam (SIP-8037), transactions can provide state gas via a total gas limit > MaxTxnGasLimit.
 		hi = params.MaxTxnGasLimit
@@ -289,7 +289,7 @@ func (api *APIImpl) EstimateGas(ctx context.Context, argsOrNil *silapi2.CallArgs
 		hi = api.GasCap
 	}
 
-	caller, err := transactions.NewReusableCaller(engine, stateReader, stateOverrides, blockOverrides, effectiveHeader, args, api.GasCap, *blockNrOrHash, dbtx, api._blockReader, chainConfig, api.savmCallTimeout)
+	caller, err := transactions.NewReusableCaller(engine, stateReader, stateOverrides, blockOverrides, effectiveHeader, args, api.GasCap, *blockNrOrHash, dbtx, api._blockReader, chainConfig, api.evmCallTimeout)
 	if err != nil {
 		return 0, err
 	}
@@ -391,7 +391,7 @@ func (api *APIImpl) EstimateGas(ctx context.Context, argsOrNil *silapi2.CallArgs
 // returns true if the transaction fails for a reason that might be related to
 // not enough gas. A non-nil error means execution failed due to reasons unrelated
 // to the gas limit.
-func doCall(ctx context.Context, caller *transactions.ReusableCaller, gasLimit uint64, engine rules.EngineReader) (bool, *savmtypes.ExecutionResult, error) {
+func doCall(ctx context.Context, caller *transactions.ReusableCaller, gasLimit uint64, engine rules.EngineReader) (bool, *evmtypes.ExecutionResult, error) {
 	result, err := caller.DoCallWithNewGas(ctx, gasLimit, engine)
 	if err != nil {
 		if errors.Is(err, protocol.ErrIntrinsicGas) {
@@ -411,7 +411,7 @@ type StorageKeysInfo struct {
 	KeyLength int
 }
 
-// GetProof implements sil_getProof partially; Proofs are available only with the `latest` block tag.
+// GetProof implements sil_getProof; historical blocks are supported as far back as the commitment history allows.
 func (api *APIImpl) GetProof(ctx context.Context, address common.Address, storageKeys []hexutil.Bytes, blockNrOrHashArg *rpc.BlockNumberOrHash) (*accounts.AccProofResult, error) {
 	blockNrOrHash := orLatest(blockNrOrHashArg)
 	if len(storageKeys) > maxGetProofKeys {
@@ -430,8 +430,6 @@ func (api *APIImpl) GetProof(ctx context.Context, address common.Address, storag
 	requestedBlockNr, _, _, err := rpchelper.GetCanonicalBlockNumber(ctx, blockNrOrHash, roTx, api._blockReader, api.filters)
 	if err != nil {
 		return nil, err
-	} else if requestedBlockNr == 0 {
-		return nil, errors.New("block not found")
 	}
 
 	err = api.BaseAPI.checkPruneHistory(ctx, roTx, uint64(requestedBlockNr))
@@ -473,6 +471,9 @@ func (api *APIImpl) getProof(ctx context.Context, roTx kv.TemporalTx, address co
 	header, err := api._blockReader.HeaderByNumber(ctx, roTx, blockNrOrHash.BlockNumber.Uint64())
 	if err != nil {
 		return nil, err
+	}
+	if header == nil {
+		return nil, fmt.Errorf("header not found for block %d", blockNrOrHash.BlockNumber.Uint64())
 	}
 
 	domains, err := execctx.NewSharedDomains(ctx, tx, log.New(), execctx.WithoutDeferredBranchUpdates(), execctx.WithSequentialCommitment())
@@ -595,8 +596,8 @@ func (api *APIImpl) getProof(ctx context.Context, roTx kv.TemporalTx, address co
 		}
 
 		// prepare key path (keccak(address) | keccak(key))
-		addrHash := crypto.HashData(address[:])
-		keyHash := crypto.HashData(storageKey.Hash[:])
+		addrHash := crypto.Keccak256Hash(address[:])
+		keyHash := crypto.Keccak256Hash(storageKey.Hash[:])
 		fullKey := make([]byte, 0, 64)
 		fullKey = append(fullKey, addrHash[:]...)
 		fullKey = append(fullKey, keyHash[:]...)
@@ -791,7 +792,7 @@ func (api *BaseAPI) getWitness(ctx context.Context, db kv.TemporalRoDB, blockNrO
 		sdCtx.TouchHashedKey(siblingPath)
 	}
 
-	// Serialize the lean (rsil-aligned) node set debug_executionWitness emits, not the full
+	// Serialize the lean (reth-aligned) node set debug_executionWitness emits, not the full
 	// fold superset, so the op-stream carries the same data and the stateless verifier isn't
 	// fed redundant memoizationOff nodes. leanNodes is the same set, root first, without code
 	// attached — the form the node-set self-verifier consumes.
@@ -852,7 +853,7 @@ func (api *BaseAPI) getWitness(ctx context.Context, db kv.TemporalRoDB, blockNrO
 		logger.Warn("state root mismatch after stateless execution", "actual", newStateRoot, "expected", block.Root())
 	}
 
-	return common.Copy(witnessBuffer.Bytes()), nil
+	return bytes.Clone(witnessBuffer.Bytes()), nil
 }
 
 // emptyWitnessBytes serializes an empty op-stream witness, used for genesis and
@@ -970,7 +971,7 @@ func (api *APIImpl) CreateAccessList(ctx context.Context, args silapi2.CallArgs,
 	}
 
 	// Retrieve the precompiles since they don't need to be added to the access list
-	blockCtx := transactions.NewSAVMBlockContext(engine, header, bNrOrHash.RequireCanonical, tx, api._blockReader, chainConfig)
+	blockCtx := transactions.NewEVMBlockContext(engine, header, bNrOrHash.RequireCanonical, tx, api._blockReader, chainConfig)
 	precompiles := vm.ActivePrecompiles(blockCtx.Rules(chainConfig))
 	excl := make(map[common.Address]struct{})
 	// Exclude 'from' and precompiles — they are pre-warmed by SIP-2929.
@@ -1049,11 +1050,11 @@ func (api *APIImpl) CreateAccessList(ctx context.Context, args silapi2.CallArgs,
 		// Apply the transaction with the access list tracer
 		tracer := logger.NewAccessListTracer(accessList, excl, ibs)
 		config := vm.Config{Tracer: tracer.Hooks(), NoBaseFee: true}
-		txCtx := protocol.NewSAVMTxContext(msg)
+		txCtx := protocol.NewEVMTxContext(msg)
 
-		savm := vm.NewSAVM(blockCtx, txCtx, ibs, chainConfig, config)
+		evm := vm.NewEVM(blockCtx, txCtx, ibs, chainConfig, config)
 		gp := new(protocol.GasPool).AddGas(msg.Gas()).AddBlobGas(msg.BlobGas())
-		res, err := protocol.ApplyMessage(savm, msg, gp, true /* refunds */, false /* gasBailout */, engine)
+		res, err := protocol.ApplyMessage(evm, msg, gp, true /* refunds */, false /* gasBailout */, engine)
 		if err != nil {
 			return nil, err
 		}
@@ -1093,7 +1094,7 @@ func optimizeWarmAddrInAccessList(accessList *accessListResult, addr common.Addr
 		}
 
 		// https://sips.sila.org/SIPS/sip-2930#charging-less-for-accesses-in-the-access-list
-		accessListSavingPerSlot := params.ColdSloadCostSIP2929 - params.WarmStorageReadCostSIP2929 - params.TxAccessListStorageKeyGas
+		accessListSavingPerSlot := params.ColdSloadCostEIP2929 - params.WarmStorageReadCostEIP2929 - params.TxAccessListStorageKeyGas
 
 		numSlots := uint64(len(entry.StorageKeys))
 		if numSlots*accessListSavingPerSlot <= params.TxAccessListAddressGas {
@@ -1113,7 +1114,7 @@ func removeIndex(s types.AccessList, index int) types.AccessList {
 // optimizeWarmAddrAndAdjustGas removes a zero-slot entry for addr from the access list
 // and subtracts TxAccessListAddressGas from GasUsed. Use for the recipient address:
 // SIP-2929 pre-warms it for free, so an address-only entry is pure intrinsic-gas overhead
-// with no SAVM benefit. Entries with storage keys are left untouched.
+// with no EVM benefit. Entries with storage keys are left untouched.
 func optimizeWarmAddrAndAdjustGas(accessList *accessListResult, addr common.Address) {
 	for i, entry := range *accessList.Accesslist {
 		if entry.Address != addr {

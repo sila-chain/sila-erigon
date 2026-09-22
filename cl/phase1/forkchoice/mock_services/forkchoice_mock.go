@@ -31,7 +31,7 @@ import (
 	"github.com/sila-chain/sila-erigon/cl/phase1/execution_client"
 	"github.com/sila-chain/sila-erigon/cl/phase1/forkchoice"
 	"github.com/sila-chain/sila-erigon/cl/pool"
-	"github.com/sila-chain/sila-erigon/cl/transition/impl/sil2"
+	"github.com/sila-chain/sila-erigon/cl/transition/impl/eth2"
 	"github.com/sila-chain/sila-erigon/cl/validator/sync_contribution_pool"
 	syncpoolmock "github.com/sila-chain/sila-erigon/cl/validator/sync_contribution_pool/mock_services"
 	"github.com/sila-chain/sila-erigon/common"
@@ -58,6 +58,8 @@ type ForkChoiceStorageMock struct {
 
 	ParticipationVal map[uint64]*solid.ParticipationBitList
 
+	IsRootOptimisticVal bool
+
 	StateAtBlockRootVal          map[common.Hash]*state.CachingBeaconState
 	StateAtSlotVal               map[uint64]*state.CachingBeaconState
 	GetSyncCommitteesVal         map[uint64][2]*solid.SyncCommittee
@@ -79,7 +81,7 @@ type ForkChoiceStorageMock struct {
 
 	Pool pool.OperationsPool
 
-	Sil1Hashes map[common.Hash]common.Hash
+	Eth1Hashes map[common.Hash]common.Hash
 
 	// Mock for PeerDas
 	MockPeerDas *mock_services.MockPeerDas
@@ -215,7 +217,7 @@ func NewForkChoiceStorageMock(t *testing.T) *ForkChoiceStorageMock {
 		Blocks:                      make(map[common.Hash]*cltypes.SignedBeaconBlock),
 		Envelopes:                   make(map[common.Hash]*cltypes.SignedExecutionPayloadEnvelope),
 		GetBeaconCommitteeMock:      nil,
-		Sil1Hashes:                  make(map[common.Hash]common.Hash),
+		Eth1Hashes:                  make(map[common.Hash]common.Hash),
 		ShouldExtendPayloadVal:      true,
 		SyncContributionPool:        makeSyncContributionPoolMock(t),
 		MockPeerDas:                 mockPeerDas,
@@ -253,15 +255,15 @@ func (f *ForkChoiceStorageMock) FinalizedSlot() uint64 {
 	return f.FinalizedSlotVal
 }
 
-func (f *ForkChoiceStorageMock) GetSil1Hash(sil2Root common.Hash) common.Hash {
-	if f.Sil1Hashes != nil {
-		return f.Sil1Hashes[sil2Root]
+func (f *ForkChoiceStorageMock) GetEth1Hash(eth2Root common.Hash) common.Hash {
+	if f.Eth1Hashes != nil {
+		return f.Eth1Hashes[eth2Root]
 	}
 	return common.Hash{}
 }
 
-func (f *ForkChoiceStorageMock) GetFinalizedExecutionHash(sil2Root common.Hash) common.Hash {
-	return f.GetSil1Hash(sil2Root)
+func (f *ForkChoiceStorageMock) GetFinalizedExecutionHash(eth2Root common.Hash) common.Hash {
+	return f.GetEth1Hash(eth2Root)
 }
 
 func (f *ForkChoiceStorageMock) GetHead(_ *state.CachingBeaconState) (common.Hash, uint64, error) {
@@ -369,7 +371,7 @@ func (f *ForkChoiceStorageMock) OnTick(time uint64) {
 	panic("implement me")
 }
 
-func (f *ForkChoiceStorageMock) BlockRewards(root common.Hash) (*sil2.BlockRewardsCollector, bool) {
+func (f *ForkChoiceStorageMock) BlockRewards(root common.Hash) (*eth2.BlockRewardsCollector, bool) {
 	panic("implement me")
 }
 
@@ -522,7 +524,7 @@ func (f *ForkChoiceStorageMock) ProcessAttestingIndicies(
 }
 
 func (f *ForkChoiceStorageMock) IsRootOptimistic(root common.Hash) bool {
-	return false
+	return f.IsRootOptimisticVal
 }
 
 func (f *ForkChoiceStorageMock) IsHeadOptimistic() bool {

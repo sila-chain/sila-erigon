@@ -20,9 +20,9 @@ import (
 	"github.com/sila-chain/sila-erigon/common"
 )
 
-func setupProposerPreferencesService(t *testing.T, ctrl *gomock.Controller) (*proposerPreferencesService, *synced_data_mock.MockSyncedData, *sil_clock.MockSilaClock, *pool.EpbsPool, *forkchoice_mock.ForkChoiceStorageMock) {
+func setupProposerPreferencesService(t *testing.T, ctrl *gomock.Controller) (*proposerPreferencesService, *synced_data_mock.MockSyncedData, *sil_clock.MockEthereumClock, *pool.EpbsPool, *forkchoice_mock.ForkChoiceStorageMock) {
 	mockSyncedData := synced_data_mock.NewMockSyncedData(ctrl)
-	silClockMock := sil_clock.NewMockSilaClock(ctrl)
+	silClockMock := sil_clock.NewMockEthereumClock(ctrl)
 	epbsPool := pool.NewEpbsPool()
 	beaconCfg := clparams.SilaMainnetBeaconConfig
 	beaconCfg.SlotsPerEpoch = 32
@@ -59,7 +59,7 @@ var testDependentRoot = common.HexToHash("0xabcdef0123456789abcdef0123456789abcd
 func newProposerPreferencesState(cfg *clparams.BeaconChainConfig, proposers map[uint64]uint64) *state2.CachingBeaconState {
 	s := state2.New(cfg)
 	s.SetSlot(64)
-	for i := 0; i < 100; i++ {
+	for i := range 100 {
 		var pk common.Bytes48
 		pk[0] = byte(i)
 		s.AddValidator(solid.NewValidatorFromParameters(pk, common.Hash{}, 0, false, 0, 0, cfg.FarFutureEpoch, cfg.FarFutureEpoch), 0)

@@ -28,7 +28,7 @@ import (
 )
 
 // Regression test for #21066: getCertifier must fail closed (return nil)
-// instead of panicking when the SAVM syscall into the registrar returns an
+// instead of panicking when the EVM syscall into the registrar returns an
 // error or unexpected bytes. Prior to the fix this crashed the sil_call RPC
 // handler on Gnosis with "invalid opcode: SHR" propagating up as a panic.
 func TestGetCertifierFailsClosed(t *testing.T) {

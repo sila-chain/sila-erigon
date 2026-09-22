@@ -122,7 +122,7 @@ func (c *ConsensusHandlers) metadataV3Handler(s network.Stream) error {
 }
 
 func (c *ConsensusHandlers) statusHandler(s network.Stream) error {
-	// Per sil2 spec the responder must read the peer's Status before replying.
+	// Per eth2 spec the responder must read the peer's Status before replying.
 	// Read and discard the incoming request body so the stream advances correctly.
 	peerStatus := &cltypes.Status{}
 	if err := ssz_snappy.DecodeAndReadNoForkDigest(s, peerStatus, clparams.Phase0Version); err != nil {
@@ -135,7 +135,7 @@ func (c *ConsensusHandlers) statusHandler(s network.Stream) error {
 }
 
 func (c *ConsensusHandlers) statusV2Handler(s network.Stream) error {
-	// Per sil2 spec the responder must read the peer's Status before replying.
+	// Per eth2 spec the responder must read the peer's Status before replying.
 	peerStatus := &cltypes.Status{}
 	if err := ssz_snappy.DecodeAndReadNoForkDigest(s, peerStatus, clparams.Phase0Version); err != nil {
 		_, _ = io.Copy(io.Discard, s)

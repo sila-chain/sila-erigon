@@ -22,17 +22,18 @@ import (
 	"slices"
 	"sync"
 
+	"github.com/libp2p/go-libp2p/core/peer"
+
 	"github.com/sila-chain/sila-erigon/cl/beacon/synced_data"
 	"github.com/sila-chain/sila-erigon/cl/clparams"
 	"github.com/sila-chain/sila-erigon/cl/cltypes"
 	"github.com/sila-chain/sila-erigon/cl/gossip"
 	"github.com/sila-chain/sila-erigon/cl/phase1/core/state"
 	"github.com/sila-chain/sila-erigon/cl/phase1/network/subnets"
-	"github.com/sila-chain/sila-erigon/cl/utils"
 	"github.com/sila-chain/sila-erigon/cl/utils/sil_clock"
 	"github.com/sila-chain/sila-erigon/cl/validator/sync_contribution_pool"
+	"github.com/sila-chain/sila-erigon/common/crypto"
 	"github.com/sila-chain/sila-erigon/node/gointerfaces/sentinelproto"
-	"github.com/libp2p/go-libp2p/core/peer"
 )
 
 type seenSyncCommitteeMessage struct {
@@ -199,6 +200,6 @@ func verifySyncCommitteeMessageSignature(s *state.CachingBeaconState, msg *cltyp
 	if err != nil {
 		return nil, nil, nil, err
 	}
-	signingRoot := utils.Sha256(msg.BeaconBlockRoot[:], domain)
+	signingRoot := crypto.Sha256(msg.BeaconBlockRoot[:], domain)
 	return msg.Signature[:], signingRoot[:], publicKey[:], nil
 }

@@ -32,7 +32,7 @@ The `debug` namespace is intended for debugging and development purposes, not fo
 
 * Debug methods leverage Erigon's temporal database for historical state access;
 * The implementation uses `kv.TemporalRoDB` for efficient historical queries;
-* Tracing functionality integrates with Erigon's execution engine and SAVM implementation.
+* Tracing functionality integrates with Erigon's execution engine and EVM implementation.
 
 #### Usage in Development and Testing
 

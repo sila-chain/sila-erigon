@@ -40,7 +40,7 @@ type ReceiptsFilterAggregator struct {
 type ReceiptsFilter struct {
 	allTxHashes int
 	txHashes    map[common.Hash]int
-	sender      remoteproto.SILBACKEND_SubscribeReceiptsServer
+	sender      remoteproto.ETHBACKEND_SubscribeReceiptsServer
 }
 
 func NewReceiptsFilterAggregator(events *shards.Events) *ReceiptsFilterAggregator {
@@ -54,7 +54,7 @@ func NewReceiptsFilterAggregator(events *shards.Events) *ReceiptsFilterAggregato
 	}
 }
 
-func (a *ReceiptsFilterAggregator) insertReceiptsFilter(sender remoteproto.SILBACKEND_SubscribeReceiptsServer) (uint64, *ReceiptsFilter) {
+func (a *ReceiptsFilterAggregator) insertReceiptsFilter(sender remoteproto.ETHBACKEND_SubscribeReceiptsServer) (uint64, *ReceiptsFilter) {
 	a.receiptsFilterLock.Lock()
 	defer a.receiptsFilterLock.Unlock()
 	filterId := a.nextFilterId
@@ -122,7 +122,7 @@ func (a *ReceiptsFilterAggregator) subtractReceiptsFilters(filter *ReceiptsFilte
 	}
 }
 
-func (a *ReceiptsFilterAggregator) subscribeReceipts(server remoteproto.SILBACKEND_SubscribeReceiptsServer) error {
+func (a *ReceiptsFilterAggregator) subscribeReceipts(server remoteproto.ETHBACKEND_SubscribeReceiptsServer) error {
 	filterId, filter := a.insertReceiptsFilter(server)
 	defer a.removeReceiptsFilter(filterId, filter)
 	var filterReq *remoteproto.ReceiptsFilterRequest

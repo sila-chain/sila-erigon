@@ -74,7 +74,7 @@ func TestMaxWireResponseBytesBoundsStreamEncoding(t *testing.T) {
 			"raw=%d: snappy stream output %d exceeds the block bound %d the budget is built on",
 			raw, streamLen, snappy.MaxEncodedLen(raw))
 
-		// The full per-item budget must also cover a worst-case sil2 chunk envelope (result byte +
+		// The full per-item budget must also cover a worst-case eth2 chunk envelope (result byte +
 		// 10-byte length varint + 4 context bytes), which reqRespChunkFraming is sized to absorb.
 		const maxEnvelope = 1 + 10 + 4
 		require.GreaterOrEqualf(t, MaxWireResponseBytes(raw, 1), streamLen+maxEnvelope,
@@ -100,5 +100,5 @@ func TestIsMultiChunkProtocol(t *testing.T) {
 	require.True(t, IsMultiChunkProtocol(BeaconBlocksByHeadProtocolV1))
 	require.False(t, IsMultiChunkProtocol(StatusProtocolV1))
 	// Unknown protocols fail closed to single-object.
-	require.False(t, IsMultiChunkProtocol("/sil2/beacon_chain/req/unknown/1/ssz_snappy"))
+	require.False(t, IsMultiChunkProtocol("/sila/beacon_chain/req/unknown/1/ssz_snappy"))
 }

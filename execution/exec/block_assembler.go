@@ -20,7 +20,7 @@ import (
 	"github.com/sila-chain/sila-erigon/execution/types"
 	"github.com/sila-chain/sila-erigon/execution/types/accounts"
 	"github.com/sila-chain/sila-erigon/execution/vm"
-	"github.com/sila-chain/sila-erigon/execution/vm/savmtypes"
+	"github.com/sila-chain/sila-erigon/execution/vm/evmtypes"
 
 	"github.com/sila-chain/sila-erigon/db/dbservices"
 )
@@ -101,6 +101,7 @@ type BlockAssembler struct {
 	*AssembledBlock
 	cfg         AssemblerCfg
 	balIO       *state.VersionedIO
+	blockRules  *chain.Rules
 	stateWriter state.StateWriter // optional: if set, domain writes go here instead of NoopWriter
 	gasUsed     protocol.GasUsed  // SIP-8037: cumulative per-dimension gas across AddTransactions calls
 }
@@ -108,16 +109,15 @@ type BlockAssembler struct {
 func (ba *BlockAssembler) CumulativeGasUsed() protocol.GasUsed { return ba.gasUsed }
 
 func NewBlockAssembler(cfg AssemblerCfg, block *AssembledBlock) *BlockAssembler {
-	var balIO *state.VersionedIO
-
-	if cfg.ChainConfig.IsSilaAmsterdam(block.Header.Time) || cfg.ExperimentalBAL {
-		balIO = &state.VersionedIO{}
+	ba := &BlockAssembler{AssembledBlock: block, cfg: cfg}
+	if cfg.ChainConfig.IsAmsterdam(block.Header.Time) || cfg.ExperimentalBAL {
+		ba.balIO = &state.VersionedIO{}
+		blockContext := protocol.NewEVMBlockContext(
+			block.Header, protocol.GetHashFn(block.Header, nil), cfg.Engine, accounts.NilAddress, cfg.ChainConfig,
+		)
+		ba.blockRules = blockContext.Rules(cfg.ChainConfig)
 	}
-	return &BlockAssembler{
-		AssembledBlock: block,
-		cfg:            cfg,
-		balIO:          balIO,
-	}
+	return ba
 }
 
 func (ba *BlockAssembler) HasBAL() bool {
@@ -155,7 +155,8 @@ func (ba *BlockAssembler) Initialize(ibs *state.IntraBlockState, tx kv.TemporalT
 		return err
 	}
 	if ba.HasBAL() {
-		ibs.MergeTxIOInto(ba.balIO)
+		writes := ibs.FinalizedWrites(ba.blockRules, false)
+		ibs.MergeTxIOInto(ba.balIO, writes)
 		ibs.ResetVersionedIO()
 	}
 	return nil
@@ -206,7 +207,8 @@ func (ba *BlockAssembler) AddTransactions(
 	writer := state.NewNoopWriter()
 	recordTxIO := func() {
 		if ba.HasBAL() {
-			ibs.MergeTxIOInto(ba.balIO)
+			writes := ibs.FinalizedWrites(ba.blockRules, false)
+			ibs.MergeTxIOInto(ba.balIO, writes)
 		}
 		ibs.ResetVersionedIO()
 	}
@@ -235,16 +237,16 @@ func (ba *BlockAssembler) AddTransactions(
 
 		if txn.Type() == types.AccountAbstractionTxType {
 			aaTxn := txn.(*types.AccountAbstractionTransaction)
-			blockContext := protocol.NewSAVMBlockContext(header, protocol.GetHashFn(header, getHeader), ba.cfg.Engine, coinbase, chainConfig)
-			savm := vm.NewSAVM(blockContext, savmtypes.TxContext{}, ibs, chainConfig, *vmConfig)
-			paymasterContext, validationGasUsed, err := aa.ValidateAATransaction(aaTxn, ibs, gasPool, header, savm, chainConfig)
+			blockContext := protocol.NewEVMBlockContext(header, protocol.GetHashFn(header, getHeader), ba.cfg.Engine, coinbase, chainConfig)
+			evm := vm.NewEVM(blockContext, evmtypes.TxContext{}, ibs, chainConfig, *vmConfig)
+			paymasterContext, validationGasUsed, err := aa.ValidateAATransaction(aaTxn, ibs, gasPool, header, evm, chainConfig)
 			if err != nil {
 				ibs.RevertToSnapshot(snap, err)
 				gasPool = protocol.NewBlockGasPool(regularGasSnap, stateGasSnap, blobGasSnap)
 				return nil, err
 			}
 
-			status, aaGasUsed, err := aa.ExecuteAATransaction(aaTxn, paymasterContext, validationGasUsed, gasPool, savm, header, ibs)
+			status, aaGasUsed, err := aa.ExecuteAATransaction(aaTxn, paymasterContext, validationGasUsed, gasPool, evm, header, ibs)
 			if err != nil {
 				ibs.RevertToSnapshot(snap, err)
 				gasPool = protocol.NewBlockGasPool(regularGasSnap, stateGasSnap, blobGasSnap)
@@ -397,8 +399,9 @@ func (ba *BlockAssembler) AssembleBlock(stateReader state.StateReader, ibs *stat
 	// so we must modify the block's header directly, not ba.Header.
 	header := block.HeaderNoCopy()
 	if ba.HasBAL() {
+		writes := ibs.FinalizedWrites(ba.blockRules, false)
 		// Record finalize system call I/O (SIP-7002, SIP-7251, etc.)
-		ibs.MergeTxIOInto(ba.balIO)
+		ibs.MergeTxIOInto(ba.balIO, writes)
 		ibs.ResetVersionedIO()
 		ba.BlockAccessList = ba.balIO.AsBlockAccessList()
 		// Only embed the BAL hash in the header for SilaAmsterdam+ chains.
@@ -407,7 +410,7 @@ func (ba *BlockAssembler) AssembleBlock(stateReader state.StateReader, ibs *stat
 		// header RLP encoding is positional and skipping intermediate nil
 		// fields (BlobGasUsed, ExcessBlobGas, etc.) would cause a
 		// marshaling mismatch on decode.
-		if ba.cfg.ChainConfig.IsSilaAmsterdam(header.Time) && !ba.cfg.ChainConfig.IsSIPDisabled(7928) {
+		if ba.cfg.ChainConfig.IsAmsterdam(header.Time) && !ba.cfg.ChainConfig.IsEIPDisabled(7928) {
 			balHash := ba.BlockAccessList.Hash()
 			header.BlockAccessListHash = &balHash
 		}

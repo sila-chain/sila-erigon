@@ -44,6 +44,11 @@ var decompressorPool = sync.Pool{
 	},
 }
 
+func putDecoder(reader *zstd.Decoder) {
+	_ = reader.Reset(nil)
+	decompressorPool.Put(reader)
+}
+
 type BeaconSnapshotReader interface {
 	// ReadBlockBySlot reads the block at the given slot.
 	// If the block is not present, it returns nil.
@@ -64,12 +69,12 @@ type BeaconSnapshotReader interface {
 type beaconSnapshotReader struct {
 	sn *CaplinSnapshots
 
-	sil1Getter snapshot_format.ExecutionBlockReaderByNumber
+	eth1Getter snapshot_format.ExecutionBlockReaderByNumber
 	cfg        *clparams.BeaconChainConfig
 }
 
-func NewBeaconSnapshotReader(snapshots *CaplinSnapshots, sil1Getter snapshot_format.ExecutionBlockReaderByNumber, cfg *clparams.BeaconChainConfig) BeaconSnapshotReader {
-	return &beaconSnapshotReader{sn: snapshots, sil1Getter: sil1Getter, cfg: cfg}
+func NewBeaconSnapshotReader(snapshots *CaplinSnapshots, eth1Getter snapshot_format.ExecutionBlockReaderByNumber, cfg *clparams.BeaconChainConfig) BeaconSnapshotReader {
+	return &beaconSnapshotReader{sn: snapshots, eth1Getter: eth1Getter, cfg: cfg}
 }
 
 func (r *beaconSnapshotReader) FrozenSlots() uint64 {
@@ -77,13 +82,13 @@ func (r *beaconSnapshotReader) FrozenSlots() uint64 {
 }
 
 func (r *beaconSnapshotReader) CacheBlockBody(blockNumber uint64, transactions [][]byte, withdrawals []*types.Withdrawal) {
-	if r.sil1Getter != nil {
-		r.sil1Getter.CacheBody(blockNumber, transactions, withdrawals)
+	if r.eth1Getter != nil {
+		r.eth1Getter.CacheBody(blockNumber, transactions, withdrawals)
 	}
 }
 
 func (r *beaconSnapshotReader) ReadBlockBySlot(ctx context.Context, tx kv.Tx, slot uint64) (*cltypes.SignedBeaconBlock, error) {
-	if r.sil1Getter == nil {
+	if r.eth1Getter == nil {
 		return nil, nil
 	}
 	view := r.sn.View()
@@ -132,11 +137,11 @@ func (r *beaconSnapshotReader) ReadBlockBySlot(ctx context.Context, tx kv.Tx, sl
 
 	// Decompress this thing
 	reader := decompressorPool.Get().(*zstd.Decoder)
-	defer decompressorPool.Put(reader)
+	defer putDecoder(reader)
 	reader.Reset(bytes.NewReader(buf))
 
 	// Use pooled readers to avoid allocations.
-	return snapshot_format.ReadBlockFromSnapshot(reader, r.sil1Getter, r.cfg)
+	return snapshot_format.ReadBlockFromSnapshot(reader, r.eth1Getter, r.cfg)
 }
 
 func (r *beaconSnapshotReader) ReadBeaconBlockBodyBySlot(ctx context.Context, tx kv.Tx, slot uint64) (*cltypes.SignedBeaconBlock, error) {
@@ -189,7 +194,7 @@ func (r *beaconSnapshotReader) ReadBeaconBlockBodyBySlot(ctx context.Context, tx
 
 	// Decompress this thing
 	reader := decompressorPool.Get().(*zstd.Decoder)
-	defer decompressorPool.Put(reader)
+	defer putDecoder(reader)
 	reader.Reset(bytes.NewReader(buf))
 
 	// Use pooled readers to avoid allocations.
@@ -262,11 +267,11 @@ func (r *beaconSnapshotReader) ReadBlockByRoot(ctx context.Context, tx kv.Tx, ro
 	}
 	// Decompress this thing
 	reader := decompressorPool.Get().(*zstd.Decoder)
-	defer decompressorPool.Put(reader)
+	defer putDecoder(reader)
 	reader.Reset(bytes.NewReader(buf))
 
 	// Use pooled readers to avoid allocations.
-	return snapshot_format.ReadBlockFromSnapshot(reader, r.sil1Getter, r.cfg)
+	return snapshot_format.ReadBlockFromSnapshot(reader, r.eth1Getter, r.cfg)
 }
 
 func (r *beaconSnapshotReader) ReadHeaderByRoot(ctx context.Context, tx kv.Tx, root common.Hash) (*cltypes.SignedBeaconBlockHeader, error) {

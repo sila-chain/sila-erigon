@@ -34,15 +34,15 @@ import (
 	"github.com/sila-chain/sila-erigon/common/log/v3"
 	"github.com/sila-chain/sila-erigon/execution/types"
 	"github.com/sila-chain/sila-erigon/execution/types/accounts"
-	shuttsrcrypto "github.com/sila-chain/sila-erigon/txnprovider/shutter/internal/crypto"
+	shuttercrypto "github.com/sila-chain/sila-erigon/txnprovider/shutter/internal/crypto"
 	"github.com/sila-chain/sila-erigon/txnprovider/shutter/internal/proto"
-	"github.com/sila-chain/sila-erigon/txnprovider/shutter/shuttsrcfg"
+	"github.com/sila-chain/sila-erigon/txnprovider/shutter/shuttercfg"
 	"github.com/sila-chain/sila-erigon/txnprovider/txpool"
 )
 
 type DecryptionKeysProcessor struct {
 	logger            log.Logger
-	config            shuttsrcfg.Config
+	config            shuttercfg.Config
 	encryptedTxnsPool *EncryptedTxnsPool
 	decryptedTxnsPool *DecryptedTxnsPool
 	blockListener     *BlockListener
@@ -55,7 +55,7 @@ type DecryptionKeysProcessor struct {
 
 func NewDecryptionKeysProcessor(
 	logger log.Logger,
-	config shuttsrcfg.Config,
+	config shuttercfg.Config,
 	encryptedTxnsPool *EncryptedTxnsPool,
 	decryptedTxnsPool *DecryptedTxnsPool,
 	blockListener *BlockListener,
@@ -237,7 +237,7 @@ func (dkp *DecryptionKeysProcessor) decryptTxn(keys map[IdentityPreimage]*proto.
 		return nil, fmt.Errorf("failed to decode epoch secret key during txn decryption: %w", err)
 	}
 
-	encryptedMessage := new(shuttsrcrypto.EncryptedMessage)
+	encryptedMessage := new(shuttercrypto.EncryptedMessage)
 	err = encryptedMessage.Unmarshal(sub.EncryptedTransaction)
 	if err != nil {
 		return nil, fmt.Errorf("failed to unmarshal encrypted message: %w", err)

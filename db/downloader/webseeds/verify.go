@@ -147,7 +147,7 @@ func (checker *webseedChecker) submitChain(
 			return context.Cause(ctx)
 		}
 		state := itemState{
-			// This needs to always be lowsrcase hex string?
+			// This needs to always be lowercase hex string?
 			ExpectedInfoHash: item.Hash,
 		}
 		g.MapMustAssignNew(chainState, item.Name, &state)

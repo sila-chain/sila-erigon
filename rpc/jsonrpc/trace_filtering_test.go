@@ -75,7 +75,7 @@ func TestCallBlockParallelMatchesSequential(t *testing.T) {
 	signer := types.MakeSigner(cfg, blockNum, block.Time())
 
 	// Derive chain rules from the block context (matches how callBlock does it).
-	blockCtx := transactions.NewSAVMBlockContext(engine, header, true /* requireCanonical */, tx, api._blockReader, cfg)
+	blockCtx := transactions.NewEVMBlockContext(engine, header, true /* requireCanonical */, tx, api._blockReader, cfg)
 	rules := blockCtx.Rules(cfg)
 
 	// Build msgs and callParams — identical inputs for both paths.
@@ -112,6 +112,7 @@ func TestCallBlockParallelMatchesSequential(t *testing.T) {
 	noop := state.NewNoopWriter()
 	cachedWriter := state.NewCachedWriter(noop, sc)
 	ibs := state.New(cachedReader)
+	defer ibs.Release(false)
 
 	consensusHeaderReader := consensuschain.NewReader(cfg, tx, api._blockReader, nil)
 	logger := log.New("trace_filtering_test")
@@ -142,6 +143,37 @@ func TestCallBlockParallelMatchesSequential(t *testing.T) {
 		require.Equal(t, string(seqJSON), string(parJSON),
 			"tx %d: parallel and sequential traces differ", i)
 	}
+}
+
+// TestCallTransactionNilTxnReturnsError reproduces
+// https://github.com/sila-chain/sila-erigon/issues/22643: at the live chain tip,
+// TxnByIdxInBlock can resolve a txIndex whose body hasn't materialized yet and
+// return (nil, nil) rather than an error. callTransaction must turn that into
+// a JSON-RPC error instead of dereferencing the nil transaction.
+func TestCallTransactionNilTxnReturnsError(t *testing.T) {
+	m, _, _ := rpcdaemontest.CreateTestExecModule(t)
+	api := NewTraceAPI(newBaseApiForTest(m), m.DB, &httpcfg.HttpCfg{})
+
+	ctx := context.Background()
+	const blockNum = uint64(6)
+
+	tx, err := m.DB.BeginTemporalRo(ctx)
+	require.NoError(t, err)
+	defer tx.Rollback()
+
+	block, err := m.BlockReader.BlockByNumber(ctx, tx, blockNum)
+	require.NoError(t, err)
+	require.NotNil(t, block, "block %d not found", blockNum)
+
+	chainConfig, err := api.chainConfig(ctx, tx)
+	require.NoError(t, err)
+
+	// Far past the last real transaction in the block, so TxnByIdxInBlock
+	// finds the body but no matching entry in kv.SilTx and returns (nil, nil).
+	unresolvedTxIndex := len(block.Transactions()) + 1_000_000
+
+	_, err = api.callTransaction(ctx, tx, block.Header(), []string{TraceTypeTrace}, unresolvedTxIndex, false, chainConfig, nil)
+	require.Error(t, err)
 }
 
 func testBankFunds() *big.Int {
@@ -239,9 +271,9 @@ func TestBlockWithdrawalNoEntriesWithoutFlag(t *testing.T) {
 	assertNoWithdrawalTraces(t, traces)
 }
 
-// TestBlockWithdrawalNoEntriesPreSilaShanghai verifies that blocks before SilaShanghai
+// TestBlockWithdrawalNoEntriesPreShanghai verifies that blocks before SilaShanghai
 // (no withdrawals) do not produce any withdrawal trace entries.
-func TestBlockWithdrawalNoEntriesPreSilaShanghai(t *testing.T) {
+func TestBlockWithdrawalNoEntriesPreShanghai(t *testing.T) {
 	// Default test chain uses TestChainBerlinConfig which has no SilaShanghaiTime.
 	m, _, _ := rpcdaemontest.CreateTestExecModule(t)
 	api := NewTraceAPI(newBaseApiForTest(m), m.DB, &httpcfg.HttpCfg{})

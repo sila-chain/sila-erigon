@@ -35,8 +35,8 @@ import (
 
 	"github.com/sila-chain/sila-erigon/common/log/v3"
 	"github.com/sila-chain/sila-erigon/db/datadir"
-	"github.com/sila-chain/sila-erigon/db/downloader/downloadsrcfg"
-	downloadsrcomp "github.com/sila-chain/sila-erigon/node/components/downloader"
+	"github.com/sila-chain/sila-erigon/db/downloader/downloadercfg"
+	downloadercomp "github.com/sila-chain/sila-erigon/node/components/downloader"
 	storagecomp "github.com/sila-chain/sila-erigon/node/components/storage"
 	"github.com/sila-chain/sila-erigon/node/silconfig"
 )
@@ -44,20 +44,20 @@ import (
 // Builder holds all extracted node component providers.
 // Fields are added here as components graduate from backend.go.
 type Builder struct {
-	Downloader *downloadsrcomp.Provider
+	Downloader *downloadercomp.Provider
 	Storage    *storagecomp.Provider
 }
 
 // New allocates a Builder with all providers pre-initialized.
 func New() *Builder {
 	return &Builder{
-		Downloader: &downloadsrcomp.Provider{},
+		Downloader: &downloadercomp.Provider{},
 		Storage:    &storagecomp.Provider{},
 	}
 }
 
 // BuildDownloader configures and initializes the downloader component.
-func (b *Builder) BuildDownloader(ctx context.Context, dlCfg *downloadsrcfg.Cfg, snapCfg silconfig.BlocksFreezing, dirs datadir.Dirs, logger log.Logger, debugMux *http.ServeMux) error {
+func (b *Builder) BuildDownloader(ctx context.Context, dlCfg *downloadercfg.Cfg, snapCfg silconfig.BlocksFreezing, dirs datadir.Dirs, logger log.Logger, debugMux *http.ServeMux) error {
 	b.Downloader.Configure(dlCfg, snapCfg, dirs, logger, debugMux)
 	return b.Downloader.Initialize(ctx)
 }

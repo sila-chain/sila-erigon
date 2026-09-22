@@ -41,7 +41,7 @@ import (
 	"github.com/sila-chain/sila-erigon/rpc/rpchelper"
 )
 
-func TestSilSubscribe(t *testing.T) {
+func TestEthSubscribe(t *testing.T) {
 	ctx := t.Context()
 	logger := log.New()
 	m := execmoduletester.New(t)
@@ -49,8 +49,8 @@ func TestSilSubscribe(t *testing.T) {
 		b.SetCoinbase(common.Address{1})
 	})
 	require.NoError(t, err)
-	backendServer := privateapi.NewSilBackendServer(ctx, nil, m.DB, m.Notifications, m.BlockReader, nil, logger, builder.NewLatestBlockBuiltStore(), nil)
-	backendClient := direct.NewSilBackendClientDirect(backendServer)
+	backendServer := privateapi.NewEthBackendServer(ctx, nil, m.DB, m.Notifications, m.BlockReader, nil, logger, builder.NewLatestBlockBuiltStore(), nil)
+	backendClient := direct.NewEthBackendClientDirect(backendServer)
 	backend := rpcservices.NewRemoteBackend(backendClient, m.DB, m.BlockReader)
 	// Creating a new filter will set up new internal subscription channels actively managed by subscription tasks.
 	// We must wait for the first NEW_SNAPSHOT notification, which is always sent unconditionally by SilBackendServer
@@ -72,7 +72,7 @@ func TestSilSubscribe(t *testing.T) {
 	}
 }
 
-func TestSilSubscribeReceipts(t *testing.T) {
+func TestEthSubscribeReceipts(t *testing.T) {
 	ctx := t.Context()
 	logger := log.New()
 	m := execmoduletester.New(t)
@@ -83,8 +83,8 @@ func TestSilSubscribeReceipts(t *testing.T) {
 		b.AddTx(tx)
 	})
 	require.NoError(t, err)
-	backendServer := privateapi.NewSilBackendServer(ctx, nil, m.DB, m.Notifications, m.BlockReader, nil, logger, builder.NewLatestBlockBuiltStore(), nil)
-	backendClient := direct.NewSilBackendClientDirect(backendServer)
+	backendServer := privateapi.NewEthBackendServer(ctx, nil, m.DB, m.Notifications, m.BlockReader, nil, logger, builder.NewLatestBlockBuiltStore(), nil)
+	backendClient := direct.NewEthBackendClientDirect(backendServer)
 	backend := rpcservices.NewRemoteBackend(backendClient, m.DB, m.BlockReader)
 	subscriptionReadyWg := sync.WaitGroup{}
 	subscriptionReadyWg.Add(1)

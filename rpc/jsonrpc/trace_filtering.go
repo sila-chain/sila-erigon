@@ -17,6 +17,7 @@
 package jsonrpc
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -46,7 +47,7 @@ import (
 	"github.com/sila-chain/sila-erigon/execution/types"
 	"github.com/sila-chain/sila-erigon/execution/types/accounts"
 	"github.com/sila-chain/sila-erigon/execution/vm"
-	"github.com/sila-chain/sila-erigon/execution/vm/savmtypes"
+	"github.com/sila-chain/sila-erigon/execution/vm/evmtypes"
 	"github.com/sila-chain/sila-erigon/node/shards"
 	bortypes "github.com/sila-chain/sila-erigon/polygon/bor/types"
 	"github.com/sila-chain/sila-erigon/rpc"
@@ -365,7 +366,7 @@ func (api *TraceAPIImpl) Filter(ctx context.Context, req TraceFilterRequest, gas
 		return err
 	}
 
-	if err := overrideBlockContext(traceConfig, &savmtypes.BlockContext{}); err != nil {
+	if err := overrideBlockContext(traceConfig, &evmtypes.BlockContext{}); err != nil {
 		return err
 	}
 
@@ -478,7 +479,7 @@ func (api *TraceAPIImpl) filterV3(ctx context.Context, dbtx kv.TemporalTx, fromB
 			}
 
 			lastBlockHash = lastHeader.Hash()
-			blockCtx := transactions.NewSAVMBlockContext(engine, lastHeader, true /* requireCanonical */, dbtx, api._blockReader, chainConfig)
+			blockCtx := transactions.NewEVMBlockContext(engine, lastHeader, true /* requireCanonical */, dbtx, api._blockReader, chainConfig)
 			if err := overrideBlockContext(traceConfig, &blockCtx); err != nil {
 				return err
 			}
@@ -620,34 +621,34 @@ func (api *TraceAPIImpl) filterV3(ctx context.Context, dbtx kv.TemporalTx, fromB
 		vmConfig.Tracer = ot.Tracer().Hooks
 		ibs := state.New(cachedReader)
 
-		blockCtx := transactions.NewSAVMBlockContext(engine, lastHeader, true /* requireCanonical */, dbtx, api._blockReader, chainConfig)
+		blockCtx := transactions.NewEVMBlockContext(engine, lastHeader, true /* requireCanonical */, dbtx, api._blockReader, chainConfig)
 		if err := overrideBlockContext(traceConfig, &blockCtx); err != nil {
 			return err
 		}
-		savmTxCtx := protocol.NewSAVMTxContext(msg)
-		savm := vm.NewSAVM(blockCtx, savmTxCtx, ibs, chainConfig, vmConfig)
+		evmTxCtx := protocol.NewEVMTxContext(msg)
+		evm := vm.NewEVM(blockCtx, evmTxCtx, ibs, chainConfig, vmConfig)
 
 		gp := new(protocol.GasPool).AddGas(msg.Gas()).AddBlobGas(msg.BlobGas())
 		ibs.SetTxContext(blockNum, txIndex)
 		ibs.SetHooks(ot.Tracer().Hooks)
 
 		if ot.Tracer() != nil && ot.Tracer().Hooks.OnTxStart != nil {
-			ot.Tracer().OnTxStart(savm.GetVMContext(), txn, msg.From())
+			ot.Tracer().OnTxStart(evm.GetVMContext(), txn, msg.From())
 		}
 
 		var timer *time.Timer
-		if api.savmCallTimeout > 0 {
-			timer = time.AfterFunc(api.savmCallTimeout, savm.Cancel)
+		if api.evmCallTimeout > 0 {
+			timer = time.AfterFunc(api.evmCallTimeout, evm.Cancel)
 		}
-		var execResult *savmtypes.ExecutionResult
-		execResult, err = protocol.ApplyMessage(savm, msg, gp, true /* refunds */, gasBailOut, engine)
+		var execResult *evmtypes.ExecutionResult
+		execResult, err = protocol.ApplyMessage(evm, msg, gp, true /* refunds */, gasBailOut, engine)
 		if timer != nil {
 			timer.Stop()
 		}
-		timedOut := timer != nil && savm.Cancelled()
+		timedOut := timer != nil && evm.Cancelled()
 
 		if timedOut {
-			timeoutErr := fmt.Errorf("execution aborted (timeout = %v)", api.savmCallTimeout)
+			timeoutErr := fmt.Errorf("execution aborted (timeout = %v)", api.evmCallTimeout)
 			if ot.Tracer() != nil && ot.Tracer().Hooks.OnTxEnd != nil {
 				ot.Tracer().OnTxEnd(nil, timeoutErr)
 			}
@@ -681,8 +682,8 @@ func (api *TraceAPIImpl) filterV3(ctx context.Context, dbtx kv.TemporalTx, fromB
 		if ot.Tracer() != nil && ot.Tracer().Hooks.OnTxEnd != nil {
 			ot.Tracer().OnTxEnd(&types.Receipt{GasUsed: execResult.ReceiptGasUsed}, nil)
 		}
-		traceResult.Output = common.Copy(execResult.ReturnData)
-		if err = ibs.FinalizeTx(savm.ChainRules(), noop); err != nil {
+		traceResult.Output = bytes.Clone(execResult.ReturnData)
+		if err = ibs.FinalizeTx(evm.ChainRules(), noop); err != nil {
 			if first {
 				first = false
 			} else {
@@ -693,7 +694,7 @@ func (api *TraceAPIImpl) filterV3(ctx context.Context, dbtx kv.TemporalTx, fromB
 			stream.WriteObjectEnd()
 			continue
 		}
-		if err = ibs.CommitBlock(savm.ChainRules(), cachedWriter); err != nil {
+		if err = ibs.CommitBlock(evm.ChainRules(), cachedWriter); err != nil {
 			if first {
 				first = false
 			} else {
@@ -786,7 +787,7 @@ func (api *TraceAPIImpl) callBlock(
 	parentNo := rpc.BlockNumber(pNo)
 	header := block.Header()
 	engine := api.engine()
-	blockCtx := transactions.NewSAVMBlockContext(engine, header, true /* requireCanonical */, dbtx, api._blockReader, cfg)
+	blockCtx := transactions.NewEVMBlockContext(engine, header, true /* requireCanonical */, dbtx, api._blockReader, cfg)
 	if err := overrideBlockContext(traceConfig, &blockCtx); err != nil {
 		return nil, nil, nil, err
 	}
@@ -983,8 +984,8 @@ func (api *TraceAPIImpl) doCallBlockParallel(
 	engine := api.engine()
 
 	var cancel context.CancelFunc
-	if api.savmCallTimeout > 0 {
-		ctx, cancel = context.WithTimeout(ctx, api.savmCallTimeout)
+	if api.evmCallTimeout > 0 {
+		ctx, cancel = context.WithTimeout(ctx, api.evmCallTimeout)
 	} else {
 		ctx, cancel = context.WithCancel(ctx)
 	}
@@ -1008,11 +1009,8 @@ func (api *TraceAPIImpl) doCallBlockParallel(
 	var errOnce sync.Once
 	var firstErr error
 
-	for i := 0; i < numWorkers; i++ {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-
+	for range numWorkers {
+		wg.Go(func() {
 			workerTx, err := api.kv.BeginTemporalRo(ctx)
 			if err != nil {
 				errOnce.Do(func() { firstErr = err; cancel() })
@@ -1023,7 +1021,7 @@ func (api *TraceAPIImpl) doCallBlockParallel(
 			// Per-worker constants: same for every job this worker processes.
 			// blockCtx captures workerTx in its GetHash closure, so it cannot
 			// be shared across workers (each needs its own copy).
-			blockCtx := transactions.NewSAVMBlockContext(engine, header, true /* requireCanonical */, workerTx, api._blockReader, chainConfig)
+			blockCtx := transactions.NewEVMBlockContext(engine, header, true /* requireCanonical */, workerTx, api._blockReader, chainConfig)
 			if err := overrideBlockContext(traceConfig, &blockCtx); err != nil {
 				errOnce.Do(func() { firstErr = err; cancel() })
 				return
@@ -1042,6 +1040,8 @@ func (api *TraceAPIImpl) doCallBlockParallel(
 					return
 				}
 
+				// Copy is needed since each worker has its own independent state.
+				// workerReader reads state up to but not including the current transaction.
 				workerReader := state.NewHistoryReaderV3(workerTx, baseTxNum+uint64(job.txIndex))
 				workerIbs := state.New(workerReader)
 
@@ -1052,7 +1052,6 @@ func (api *TraceAPIImpl) doCallBlockParallel(
 				ot.compat = api.compatibility
 				ot.r = traceResult
 				ot.idx = []string{fmt.Sprintf("%d-", job.txIndex)}
-				// The parallel path only activates when !hasStateDiff && !hasVmTrace, so
 				// TraceTypeTrace is always active here; initialise traceAddr unconditionally.
 				ot.traceAddr = []int{}
 
@@ -1062,15 +1061,15 @@ func (api *TraceAPIImpl) doCallBlockParallel(
 				workerIbs.SetTxContext(blockCtx.BlockNumber, job.txIndex)
 				workerIbs.SetHooks(tracer.Hooks)
 
-				txCtx := protocol.NewSAVMTxContext(job.msg)
-				savm := vm.NewSAVM(blockCtx, txCtx, workerIbs, chainConfig, vmConfig)
+				txCtx := protocol.NewEVMTxContext(job.msg)
+				evm := vm.NewEVM(blockCtx, txCtx, workerIbs, chainConfig, vmConfig)
 				gp := new(protocol.GasPool).AddGas(job.msg.Gas()).AddBlobGas(job.msg.BlobGas())
 
 				if tracer.Hooks.OnTxStart != nil {
-					tracer.Hooks.OnTxStart(savm.GetVMContext(), job.txn, job.msg.From())
+					tracer.Hooks.OnTxStart(evm.GetVMContext(), job.txn, job.msg.From())
 				}
 
-				execResult, execErr := protocol.ApplyMessage(savm, job.msg, gp, true /* refunds */, gasBailout, engine)
+				execResult, execErr := protocol.ApplyMessage(evm, job.msg, gp, true /* refunds */, gasBailout, engine)
 				if execErr != nil {
 					if tracer.Hooks.OnTxEnd != nil {
 						tracer.Hooks.OnTxEnd(nil, execErr)
@@ -1088,10 +1087,10 @@ func (api *TraceAPIImpl) doCallBlockParallel(
 					return
 				}
 
-				traceResult.Output = common.Copy(execResult.ReturnData)
+				traceResult.Output = bytes.Clone(execResult.ReturnData)
 				results[job.txIndex] = traceResult
 			}
-		}()
+		})
 	}
 
 	wg.Wait()
@@ -1120,7 +1119,7 @@ func (api *TraceAPIImpl) callTransaction(
 
 	parentNo := rpc.BlockNumber(pNo)
 	engine := api.engine()
-	blockCtx := transactions.NewSAVMBlockContext(engine, header, true /* requireCanonical */, dbtx, api._blockReader, cfg)
+	blockCtx := transactions.NewEVMBlockContext(engine, header, true /* requireCanonical */, dbtx, api._blockReader, cfg)
 	if err := overrideBlockContext(traceConfig, &blockCtx); err != nil {
 		return nil, err
 	}
@@ -1147,6 +1146,9 @@ func (api *TraceAPIImpl) callTransaction(
 		txn, err = api._txnReader.TxnByIdxInBlock(ctx, dbtx, blockNumber, txIndex)
 		if err != nil {
 			return nil, err
+		}
+		if txn == nil {
+			return nil, fmt.Errorf("transaction not found at block %d, index %d", blockNumber, txIndex)
 		}
 	}
 

@@ -45,9 +45,9 @@ type CaplinCliCfg struct {
 	BeaconAddr            string        `json:"beacon_addr"`
 	BeaconProtocol        string        `json:"beacon_protocol"`
 	DataDir               string        `json:"data_dir"`
-	RunEngineAPI          bool          `json:"run_engine_api"`
-	EngineAPIAddr         string        `json:"engine_api_addr"`
-	EngineAPIPort         int           `json:"engine_api_port"`
+	RunEngineAPI          bool          `json:"run_silaEngine_api"`
+	EngineAPIAddr         string        `json:"silaEngine_api_addr"`
+	EngineAPIPort         int           `json:"silaEngine_api_port"`
 	MevRelayUrl           string        `json:"mev_relay_url"`
 	CustomConfig          string        `json:"custom_config"`
 	CustomGenesisState    string        `json:"custom_genesis_state"`

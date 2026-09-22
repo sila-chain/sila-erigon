@@ -90,7 +90,7 @@ func TestHashRate(t *testing.T) {
 	}
 
 	api := &API{silash}
-	for i := 0; i < len(hashrate); i += 1 {
+	for i := range hashrate {
 		if res := api.SubmitHashRate(hashrate[i], ids[i]); !res {
 			t.Error("remote miner submit hashrate failed")
 		}
@@ -111,7 +111,7 @@ func TestClosedRemoteSealer(t *testing.T) {
 	_ = silash.Close()
 
 	api := &API{silash}
-	if _, err := api.GetWork(); err != errSilashStopped {
+	if _, err := api.GetWork(); err != errEthashStopped {
 		t.Error("expect to return an error to indicate silash is stopped")
 	}
 

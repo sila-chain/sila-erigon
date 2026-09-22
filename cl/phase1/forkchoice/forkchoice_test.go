@@ -29,7 +29,7 @@ import (
 	"github.com/sila-chain/sila-erigon/cl/cltypes/solid"
 	"github.com/sila-chain/sila-erigon/cl/phase1/core/state"
 	"github.com/sila-chain/sila-erigon/cl/phase1/forkchoice/fork_graph"
-	"github.com/sila-chain/sila-erigon/cl/transition/impl/sil2"
+	"github.com/sila-chain/sila-erigon/cl/transition/impl/eth2"
 	"github.com/sila-chain/sila-erigon/common"
 )
 
@@ -62,7 +62,7 @@ func TestGetFinalizedExecutionHash(t *testing.T) {
 				preGloasRoot: preGloasBlock,
 			},
 		},
-		sil2Roots: cache,
+		eth2Roots: cache,
 	}
 
 	require.Equal(t, gloasParentBlockHash, store.GetFinalizedExecutionHash(gloasRoot))
@@ -110,11 +110,15 @@ func TestAddChainSegmentQueuesLightClientEventsOnSuccess(t *testing.T) {
 
 type getFinalizedExecutionHashForkGraph struct {
 	blocks                map[common.Hash]*cltypes.SignedBeaconBlock
+	headers               map[common.Hash]*cltypes.BeaconBlockHeader
 	beforeUpdate          *cltypes.LightClientUpdate
 	afterUpdate           *cltypes.LightClientUpdate
 	addChainSegmentStatus fork_graph.ChainSegmentInsertionResult
 	addChainSegmentErr    error
 	addChainSegmentCalled bool
+	anchorRoot            common.Hash
+	anchorSlot            uint64
+	currentJustified      solid.Checkpoint
 }
 
 func (g *getFinalizedExecutionHashForkGraph) AddChainSegment(*cltypes.SignedBeaconBlock, bool) (*state.CachingBeaconState, fork_graph.ChainSegmentInsertionResult, error) {
@@ -122,8 +126,9 @@ func (g *getFinalizedExecutionHashForkGraph) AddChainSegment(*cltypes.SignedBeac
 	return nil, g.addChainSegmentStatus, g.addChainSegmentErr
 }
 
-func (g *getFinalizedExecutionHashForkGraph) GetHeader(common.Hash) (*cltypes.BeaconBlockHeader, bool) {
-	panic("not used")
+func (g *getFinalizedExecutionHashForkGraph) GetHeader(blockRoot common.Hash) (*cltypes.BeaconBlockHeader, bool) {
+	header := g.headers[blockRoot]
+	return header, header != nil
 }
 
 func (g *getFinalizedExecutionHashForkGraph) GetBlock(blockRoot common.Hash) (*cltypes.SignedBeaconBlock, bool) {
@@ -136,7 +141,7 @@ func (g *getFinalizedExecutionHashForkGraph) GetState(common.Hash, bool) (*state
 }
 
 func (g *getFinalizedExecutionHashForkGraph) GetCurrentJustifiedCheckpoint(common.Hash) (solid.Checkpoint, bool) {
-	panic("not used")
+	return g.currentJustified, true
 }
 
 func (g *getFinalizedExecutionHashForkGraph) GetFinalizedCheckpoint(common.Hash) (solid.Checkpoint, bool) {
@@ -152,18 +157,18 @@ func (g *getFinalizedExecutionHashForkGraph) MarkHeaderAsInvalid(common.Hash) {
 }
 
 func (g *getFinalizedExecutionHashForkGraph) AnchorSlot() uint64 {
-	panic("not used")
+	return g.anchorSlot
 }
 
 func (g *getFinalizedExecutionHashForkGraph) AnchorRoot() common.Hash {
-	panic("not used")
+	return g.anchorRoot
 }
 
 func (g *getFinalizedExecutionHashForkGraph) Prune(uint64) error {
 	panic("not used")
 }
 
-func (g *getFinalizedExecutionHashForkGraph) GetBlockRewards(common.Hash) (*sil2.BlockRewardsCollector, bool) {
+func (g *getFinalizedExecutionHashForkGraph) GetBlockRewards(common.Hash) (*eth2.BlockRewardsCollector, bool) {
 	panic("not used")
 }
 

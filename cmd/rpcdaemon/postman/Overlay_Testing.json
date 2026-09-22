@@ -16,7 +16,7 @@
 							"name": "CREATE",
 							"item": [
 								{
-									"name": "WSIL [0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2]",
+									"name": "WETH [0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2]",
 									"event": [
 										{
 											"listen": "test",
@@ -60,7 +60,7 @@
 									"response": []
 								},
 								{
-									"name": "WSIL mod [0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2]",
+									"name": "WETH mod [0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2]",
 									"event": [
 										{
 											"listen": "test",
@@ -297,7 +297,7 @@
 					"name": "sila",
 					"item": [
 						{
-							"name": "WSIL [0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2]",
+							"name": "WETH [0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2]",
 							"event": [
 								{
 									"listen": "test",
@@ -1280,7 +1280,7 @@
 							"response": []
 						},
 						{
-							"name": "WSIL no state overrides [0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2]",
+							"name": "WETH no state overrides [0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2]",
 							"event": [
 								{
 									"listen": "test",
@@ -2263,7 +2263,7 @@
 							"response": []
 						},
 						{
-							"name": "WSIL mod [0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2]",
+							"name": "WETH mod [0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2]",
 							"event": [
 								{
 									"listen": "test",

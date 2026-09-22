@@ -38,7 +38,7 @@ var (
 		StateRoot:  common.Hash{1},
 		ParentRoot: common.Hash{0},
 		Body: &cltypes.BeaconBody{
-			ExecutionPayload: &cltypes.Sil1Block{
+			ExecutionPayload: &cltypes.Eth1Block{
 				BlockNumber: 1,
 			},
 		},
@@ -47,7 +47,7 @@ var (
 		StateRoot:  common.Hash{2},
 		ParentRoot: mockBlock1Root,
 		Body: &cltypes.BeaconBody{
-			ExecutionPayload: &cltypes.Sil1Block{
+			ExecutionPayload: &cltypes.Eth1Block{
 				BlockNumber: 2,
 			},
 		},
@@ -56,7 +56,7 @@ var (
 		StateRoot:  common.Hash{3},
 		ParentRoot: mockBlock2Root,
 		Body: &cltypes.BeaconBody{
-			ExecutionPayload: &cltypes.Sil1Block{
+			ExecutionPayload: &cltypes.Eth1Block{
 				BlockNumber: 3,
 			},
 		},
@@ -65,7 +65,7 @@ var (
 		StateRoot:  common.Hash{4},
 		ParentRoot: mockBlock2Root,
 		Body: &cltypes.BeaconBody{
-			ExecutionPayload: &cltypes.Sil1Block{
+			ExecutionPayload: &cltypes.Eth1Block{
 				BlockNumber: 3,
 			},
 		},

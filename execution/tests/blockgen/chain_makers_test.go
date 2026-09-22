@@ -72,11 +72,11 @@ func TestGenerateChain(t *testing.T) {
 	chain, err := blockgen.GenerateChain(m.ChainConfig, m.Genesis, m.Engine, m.DB, 5, func(i int, gen *blockgen.BlockGen) {
 		switch i {
 		case 0:
-			// In block 1, addr1 sends addr2 some siler.
+			// In block 1, addr1 sends addr2 some sila.
 			tx, _ := types.SignTx(types.NewTransaction(gen.TxNonce(addr1), addr2, uint256.NewInt(10000), params.TxGas, nil, nil), *signer, key1)
 			gen.AddTx(tx)
 		case 1:
-			// In block 2, addr1 sends some more siler to addr2.
+			// In block 2, addr1 sends some more sila to addr2.
 			// addr2 passes it on to addr3.
 			tx1, _ := types.SignTx(types.NewTransaction(gen.TxNonce(addr1), addr2, uint256.NewInt(1000), params.TxGas, nil, nil), *signer, key1)
 			tx2, _ := types.SignTx(types.NewTransaction(gen.TxNonce(addr2), addr3, uint256.NewInt(1000), params.TxGas, nil, nil), *signer, key2)
@@ -112,6 +112,7 @@ func TestGenerateChain(t *testing.T) {
 	defer tx.Rollback()
 
 	st := state.New(m.NewStateReader(tx))
+	defer st.Release(false)
 
 	if m.Current(tx).NumberU64() != 5 {
 		t.Errorf("wrong block number: %d", m.Current(tx).Number())

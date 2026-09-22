@@ -36,7 +36,7 @@ import (
 
 	"github.com/sila-chain/sila-erigon/common/log/v3"
 	"github.com/sila-chain/sila-erigon/db/version"
-	"github.com/sila-chain/sila-erigon/txnprovider/shutter/shuttsrcfg"
+	"github.com/sila-chain/sila-erigon/txnprovider/shutter/shuttercfg"
 )
 
 type DecryptionKeysSource interface {
@@ -55,7 +55,7 @@ const (
 	DecryptionKeysTopic = "decryptionKeys"
 )
 
-func NewPubSubDecryptionKeysSource(logger log.Logger, config shuttsrcfg.P2pConfig, validator pubsub.ValidatorEx) *PubSubDecryptionKeysSource {
+func NewPubSubDecryptionKeysSource(logger log.Logger, config shuttercfg.P2pConfig, validator pubsub.ValidatorEx) *PubSubDecryptionKeysSource {
 	return &PubSubDecryptionKeysSource{
 		logger:            logger,
 		config:            config,
@@ -66,7 +66,7 @@ func NewPubSubDecryptionKeysSource(logger log.Logger, config shuttsrcfg.P2pConfi
 
 type PubSubDecryptionKeysSource struct {
 	logger            log.Logger
-	config            shuttsrcfg.P2pConfig
+	config            shuttercfg.P2pConfig
 	validator         pubsub.ValidatorEx
 	topic             *pubsub.Topic
 	running           atomic.Bool

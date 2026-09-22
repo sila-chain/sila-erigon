@@ -30,26 +30,26 @@ import (
 )
 
 const (
-	SIL68 = 68
-	SIL69 = 69
-	SIL70 = 70
-	SIL71 = 71
+	ETH68 = 68
+	ETH69 = 69
+	ETH70 = 70
+	ETH71 = 71
 
 	WIT0 = 1
 )
 
 var (
 	ProtocolToUintMap = map[sentryproto.Protocol]uint{
-		sentryproto.Protocol_SIL68: SIL68,
-		sentryproto.Protocol_SIL69: SIL69,
-		sentryproto.Protocol_SIL70: SIL70,
-		sentryproto.Protocol_SIL71: SIL71,
+		sentryproto.Protocol_ETH68: ETH68,
+		sentryproto.Protocol_ETH69: ETH69,
+		sentryproto.Protocol_ETH70: ETH70,
+		sentryproto.Protocol_ETH71: ETH71,
 	}
 	UintToProtocolMap = map[uint]sentryproto.Protocol{
-		SIL68: sentryproto.Protocol_SIL68,
-		SIL69: sentryproto.Protocol_SIL69,
-		SIL70: sentryproto.Protocol_SIL70,
-		SIL71: sentryproto.Protocol_SIL71,
+		ETH68: sentryproto.Protocol_ETH68,
+		ETH69: sentryproto.Protocol_ETH69,
+		ETH70: sentryproto.Protocol_ETH70,
+		ETH71: sentryproto.Protocol_ETH71,
 	}
 	SupportedSideProtocols = map[sentryproto.Protocol]struct{}{
 		sentryproto.Protocol_WIT0: {},

@@ -33,7 +33,7 @@ import (
 	"github.com/sila-chain/sila-erigon/cl/clparams"
 	"github.com/sila-chain/sila-erigon/cl/cltypes"
 	"github.com/sila-chain/sila-erigon/common"
-	"github.com/sila-chain/sila-erigon/execution/engineapi/engine_types"
+	"github.com/sila-chain/sila-erigon/execution/engineapi/silaEngine_types"
 )
 
 type mockRoundTripper func(req *http.Request) (*http.Response, error)
@@ -61,7 +61,7 @@ var (
 
 func TestGetStatus(t *testing.T) {
 	ctx := context.Background()
-	expectPath := mockUrl.JoinPath("/sil/v1/builder/status").String()
+	expectPath := mockUrl.JoinPath("/sila/v1/builder/status").String()
 	expectMethod := http.MethodGet
 	t.Run("No content", func(t *testing.T) {
 		mockHttpClient := &http.Client{
@@ -133,7 +133,7 @@ func TestGetStatus(t *testing.T) {
 
 func TestRegisterValidator(t *testing.T) {
 	ctx := context.Background()
-	expectPath := mockUrl.JoinPath("/sil/v1/builder/validators").String()
+	expectPath := mockUrl.JoinPath("/sila/v1/builder/validators").String()
 	expectMethod := http.MethodPost
 
 	t.Run("empty validators get error", func(t *testing.T) {
@@ -202,7 +202,7 @@ func TestGetHeader(t *testing.T) {
 	mockSlot := int64(123)
 	mockParentHash := common.HexToHash("0x1234567")
 	mockPubKey := newBytes48FromString("0x1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef")
-	path := fmt.Sprintf("/sil/v1/builder/header/%d/%s/%s", mockSlot, mockParentHash.Hex(), mockPubKey.Hex())
+	path := fmt.Sprintf("/sila/v1/builder/header/%d/%s/%s", mockSlot, mockParentHash.Hex(), mockPubKey.Hex())
 	expectPath := mockUrl.JoinPath(path).String()
 	t.Run("success", func(t *testing.T) {
 		mockHttpClient := &http.Client{
@@ -259,7 +259,7 @@ func TestGetHeader(t *testing.T) {
 func TestSubmitBlindedBlocks(t *testing.T) {
 	ctx := context.Background()
 	expectMethod := http.MethodPost
-	expectPath := mockUrl.JoinPath("/sil/v1/builder/blinded_blocks").String()
+	expectPath := mockUrl.JoinPath("/sila/v1/builder/blinded_blocks").String()
 	mockBlindedBlock := &cltypes.SignedBlindedBeaconBlock{}
 	err := json.Unmarshal(mockBlindedBlockBytes, mockBlindedBlock)
 	require.NoError(t, err)
@@ -291,14 +291,14 @@ func TestSubmitBlindedBlocks(t *testing.T) {
 		result := struct {
 			Version string `json:"version"`
 			Data    struct {
-				ExecutionPayload *cltypes.Sil1Block        `json:"execution_payload"`
-				BlobsBundle      *engine_types.BlobsBundle `json:"blobs_bundle"`
+				ExecutionPayload *cltypes.Eth1Block        `json:"execution_payload"`
+				BlobsBundle      *silaEngine_types.BlobsBundle `json:"blobs_bundle"`
 			} `json:"data"`
 		}{
 			Version: "deneb",
 			Data: struct {
-				ExecutionPayload *cltypes.Sil1Block        `json:"execution_payload"`
-				BlobsBundle      *engine_types.BlobsBundle `json:"blobs_bundle"`
+				ExecutionPayload *cltypes.Eth1Block        `json:"execution_payload"`
+				BlobsBundle      *silaEngine_types.BlobsBundle `json:"blobs_bundle"`
 			}{
 				ExecutionPayload: block,
 				BlobsBundle:      bundle,
@@ -331,6 +331,61 @@ func TestSubmitBlindedBlocks(t *testing.T) {
 		require.Error(t, err)
 		require.Nil(t, block)
 		require.Nil(t, bundle)
+	})
+}
+
+func TestSubmitBlindedBlocksFulu(t *testing.T) {
+	ctx := context.Background()
+	expectPath := mockUrl.JoinPath("/sila/v2/builder/blinded_blocks").String()
+	block := cltypes.NewSignedBlindedBeaconBlock(&clparams.SilaMainnetBeaconConfig, clparams.SilaFuluVersion)
+
+	t.Run("empty accepted response", func(t *testing.T) {
+		mockHttpClient := &http.Client{
+			Transport: mockRoundTripper(func(req *http.Request) (*http.Response, error) {
+				require.Equal(t, expectPath, req.URL.String())
+				require.Equal(t, http.MethodPost, req.Method)
+				require.Equal(t, clparams.SilaFuluVersion.String(), req.Header.Get("Sil-Consensus-Version"))
+				return &http.Response{
+					StatusCode: http.StatusAccepted,
+					Body:       io.NopCloser(bytes.NewReader(nil)),
+					Request:    req.Clone(context.Background()),
+				}, nil
+			}),
+		}
+		builderClient := &builderClient{
+			httpClient:   mockHttpClient,
+			url:          mockUrl,
+			beaconConfig: mockBeaconConfig,
+		}
+
+		payload, bundle, requests, err := builderClient.SubmitBlindedBlocks(ctx, block)
+		require.NoError(t, err)
+		require.Nil(t, payload)
+		require.Nil(t, bundle)
+		require.Nil(t, requests)
+	})
+
+	t.Run("server error", func(t *testing.T) {
+		mockHttpClient := &http.Client{
+			Transport: mockRoundTripper(func(req *http.Request) (*http.Response, error) {
+				return &http.Response{
+					StatusCode: http.StatusInternalServerError,
+					Body:       io.NopCloser(bytes.NewBufferString("builder error")),
+					Request:    req.Clone(context.Background()),
+				}, nil
+			}),
+		}
+		builderClient := &builderClient{
+			httpClient:   mockHttpClient,
+			url:          mockUrl,
+			beaconConfig: mockBeaconConfig,
+		}
+
+		payload, bundle, requests, err := builderClient.SubmitBlindedBlocks(ctx, block)
+		require.Error(t, err)
+		require.Nil(t, payload)
+		require.Nil(t, bundle)
+		require.Nil(t, requests)
 	})
 }
 

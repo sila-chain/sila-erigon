@@ -8,13 +8,13 @@ import (
 	"iter"
 	"maps"
 	"slices"
-	"sort"
 	"strconv"
 	"sync"
 
 	"github.com/heimdalr/dag"
 	"github.com/holiman/uint256"
 
+	"github.com/sila-chain/sila-erigon/common/dbg"
 	"github.com/sila-chain/sila-erigon/common/log/v3"
 	"github.com/sila-chain/sila-erigon/execution/commitment"
 	"github.com/sila-chain/sila-erigon/execution/protocol/params"
@@ -1119,53 +1119,62 @@ func (s *WriteSet) AllHeaders() iter.Seq[WriteHeader] {
 // ReleaseAndReset returns every *VersionedWrite[T] held by the set to its
 // typed sync.Pool, then returns the per-path maps to their map-pools.
 // Called at tx-finalize so both the VW values and the map buckets cycle
-// through pools rather than getting GC'd.
-//
-// Per-path sequence: walk the map releasing each value first; then the
-// map-pool's put() does clear() + Put, preserving the bucket array for
-// the next tx's checkout.  Pool-resident containers want clear() — the
-// usual "clear doesn't free memory" critique becomes a feature here.
+// through pools rather than getting GC'd. The values must go back before
+// ReleaseMaps clears the maps that hold them.
 func (s *WriteSet) ReleaseAndReset() {
 	for _, vw := range s.address {
 		releaseVWAddress(vw)
 	}
-	wsMapPoolAddress.put(s.address)
 	for _, vw := range s.balance {
 		releaseVWBalance(vw)
 	}
-	wsMapPoolBalance.put(s.balance)
 	for _, vw := range s.nonce {
 		releaseVWNonce(vw)
 	}
-	wsMapPoolNonce.put(s.nonce)
 	for _, vw := range s.incarnation {
 		releaseVWIncarnation(vw)
 	}
-	wsMapPoolIncarnation.put(s.incarnation)
 	for _, vw := range s.selfDestruct {
 		releaseVWSelfDestruct(vw)
 	}
-	wsMapPoolSelfDestruct.put(s.selfDestruct)
 	for _, vw := range s.createContract {
 		releaseVWCreateContract(vw)
 	}
-	wsMapPoolCreateContract.put(s.createContract)
 	for _, vw := range s.code {
 		releaseVWCode(vw)
 	}
-	wsMapPoolCode.put(s.code)
 	for _, vw := range s.codeHash {
 		releaseVWCodeHash(vw)
 	}
-	wsMapPoolCodeHash.put(s.codeHash)
 	for _, vw := range s.codeSize {
 		releaseVWCodeSize(vw)
 	}
-	wsMapPoolCodeSize.put(s.codeSize)
 	for _, inner := range s.storage {
 		for _, vw := range inner {
 			releaseVWStorage(vw)
 		}
+	}
+	s.ReleaseMaps()
+}
+
+// ReleaseMaps returns the map containers to their pools without releasing the
+// VersionedWrite values, which stay owned by GC — they may be shared with other
+// sets after MergeInto. Use ReleaseAndReset only for sets whose VWs came from
+// the vwPools and are exclusively owned.
+func (s *WriteSet) ReleaseMaps() {
+	if s == nil {
+		return
+	}
+	wsMapPoolAddress.put(s.address)
+	wsMapPoolBalance.put(s.balance)
+	wsMapPoolNonce.put(s.nonce)
+	wsMapPoolIncarnation.put(s.incarnation)
+	wsMapPoolSelfDestruct.put(s.selfDestruct)
+	wsMapPoolCreateContract.put(s.createContract)
+	wsMapPoolCode.put(s.code)
+	wsMapPoolCodeHash.put(s.codeHash)
+	wsMapPoolCodeSize.put(s.codeSize)
+	for _, inner := range s.storage {
 		wsPutStorageInner(inner)
 	}
 	wsPutStorageOuter(s.storage)
@@ -1327,7 +1336,8 @@ func (vr *versionedStateReader) TracePrefix() string {
 }
 
 func (vr *versionedStateReader) ReadAccountData(address accounts.Address) (*accounts.Account, error) {
-	if r, ok := vr.reads.GetAddress(address); ok && r.Val != nil && !r.Val.IsNil() {
+	r, recorded := vr.reads.GetAddress(address)
+	if recorded && r.Val != nil && !r.Val.IsNil() {
 		account := r.Val.Account()
 		updated := vr.applyVersionedUpdates(address, *account)
 		return &updated, nil
@@ -1378,7 +1388,9 @@ func (vr *versionedStateReader) ReadAccountData(address accounts.Address) (*acco
 		}
 	}
 
-	if vr.stateReader != nil {
+	// A recorded AddressPath read with no account is the tx's own conclusion that
+	// the address holds nothing; the domain cannot say otherwise.
+	if vr.stateReader != nil && !recorded {
 		account, err := vr.stateReader.ReadAccountData(address)
 
 		if err != nil {
@@ -1430,44 +1442,12 @@ func versionedUpdateAddress(vm *VersionMap, addr accounts.Address, txIndex int) 
 	return nil, false
 }
 
-func versionedUpdateBalance(vm *VersionMap, addr accounts.Address, txIndex int) (uint256.Int, bool) {
-	val, res, ok := vm.ReadBalance(addr, txIndex)
-	if ok && res.Status() != MVReadResultNone {
-		return val, true
-	}
-	return uint256.Int{}, false
-}
-
-func versionedUpdateNonce(vm *VersionMap, addr accounts.Address, txIndex int) (uint64, bool) {
-	val, res, ok := vm.ReadNonce(addr, txIndex)
-	if ok && res.Status() != MVReadResultNone {
-		return val, true
-	}
-	return 0, false
-}
-
-func versionedUpdateIncarnation(vm *VersionMap, addr accounts.Address, txIndex int) (uint64, bool) {
-	val, res, ok := vm.ReadIncarnation(addr, txIndex)
-	if ok && res.Status() != MVReadResultNone {
-		return val, true
-	}
-	return 0, false
-}
-
 func versionedUpdateCode(vm *VersionMap, addr accounts.Address, txIndex int) ([]byte, bool) {
 	val, res, ok := vm.ReadCode(addr, txIndex)
 	if ok && res.Status() != MVReadResultNone {
 		return val.Bytes, true
 	}
 	return nil, false
-}
-
-func versionedUpdateCodeHash(vm *VersionMap, addr accounts.Address, txIndex int) (accounts.CodeHash, bool) {
-	val, res, ok := vm.ReadCodeHash(addr, txIndex)
-	if ok && res.Status() != MVReadResultNone {
-		return val, true
-	}
-	return accounts.CodeHash{}, false
 }
 
 func versionedUpdateStorage(vm *VersionMap, addr accounts.Address, key accounts.StorageKey, txIndex int) (uint256.Int, bool) {
@@ -1478,24 +1458,12 @@ func versionedUpdateStorage(vm *VersionMap, addr accounts.Address, key accounts.
 	return uint256.Int{}, false
 }
 
-// applyVersionedUpdates applies updated from the version map to the account before returning it, this is necessary
-// for the account obkect becuase the state reader/.writer api's treat the subfileds as a group and this
-// may lead to updated from pervious transactions being missed where we only update a subset of the fiels as these won't
-// be recored as reads and hence the varification process will miss them.  We don't want to creat a fail but
-// we do  want to capture the updates
+// applyVersionedUpdates overlays the version map's per-field writes onto account.
+// The reader/writer API treats an account's sub-fields as one group, so a prior
+// tx that wrote only a subset would otherwise be lost here — and those fields are
+// not recorded as reads, so validation would not catch the miss either.
 func (vr versionedStateReader) applyVersionedUpdates(address accounts.Address, account accounts.Account) accounts.Account {
-	if update, ok := versionedUpdateBalance(vr.versionMap, address, vr.txIndex); ok {
-		account.Balance = update
-	}
-	if update, ok := versionedUpdateNonce(vr.versionMap, address, vr.txIndex); ok {
-		account.Nonce = update
-	}
-	if update, ok := versionedUpdateIncarnation(vr.versionMap, address, vr.txIndex); ok {
-		account.Incarnation = update
-	}
-	if update, ok := versionedUpdateCodeHash(vr.versionMap, address, vr.txIndex); ok {
-		account.CodeHash = update
-	}
+	vr.versionMap.applySubFieldWrites(address, vr.txIndex, &account)
 	return account
 }
 
@@ -1766,15 +1734,17 @@ func (s *WriteSet) TouchUpdates(updates *commitment.Updates) {
 // processing order; WriteSet map iteration is non-deterministic in Go.
 // The sort relies on the AccountPath enum ordering defined in versionmap.go.
 func sortWriteHeaders(headers []WriteHeader) {
-	sort.Slice(headers, func(i, j int) bool {
-		hi, hj := headers[i], headers[j]
-		if c := hi.Address.Cmp(hj.Address); c != 0 {
-			return c < 0
+	slices.SortFunc(headers, func(a, b WriteHeader) int {
+		if c := a.Address.Cmp(b.Address); c != 0 {
+			return c
 		}
-		if hi.Path != hj.Path {
-			return hi.Path < hj.Path
+		if a.Path != b.Path {
+			if a.Path < b.Path {
+				return -1
+			}
+			return 1
 		}
-		return hi.Key.Cmp(hj.Key) < 0
+		return a.Key.Cmp(b.Key)
 	})
 }
 
@@ -1861,6 +1831,68 @@ func (s *WriteSet) copyFrom(src *WriteSet) {
 	}
 }
 
+// copyMissingFrom adds the entries s does not already hold, sharing src's
+// *VersionedWrite pointers rather than cloning them — see MergeInto for what
+// the sharing costs the caller.
+func (s *WriteSet) copyMissingFrom(src *WriteSet) {
+	if src == nil {
+		return
+	}
+	for a, vw := range src.address {
+		if _, ok := s.address[a]; !ok {
+			s.SetAddress(a, vw)
+		}
+	}
+	for a, vw := range src.balance {
+		if _, ok := s.balance[a]; !ok {
+			s.SetBalance(a, vw)
+		}
+	}
+	for a, vw := range src.nonce {
+		if _, ok := s.nonce[a]; !ok {
+			s.SetNonce(a, vw)
+		}
+	}
+	for a, vw := range src.incarnation {
+		if _, ok := s.incarnation[a]; !ok {
+			s.SetIncarnation(a, vw)
+		}
+	}
+	for a, vw := range src.selfDestruct {
+		if _, ok := s.selfDestruct[a]; !ok {
+			s.SetSelfDestruct(a, vw)
+		}
+	}
+	for a, vw := range src.createContract {
+		if _, ok := s.createContract[a]; !ok {
+			s.SetCreateContract(a, vw)
+		}
+	}
+	for a, vw := range src.code {
+		if _, ok := s.code[a]; !ok {
+			s.SetCode(a, vw)
+		}
+	}
+	for a, vw := range src.codeHash {
+		if _, ok := s.codeHash[a]; !ok {
+			s.SetCodeHash(a, vw)
+		}
+	}
+	for a, vw := range src.codeSize {
+		if _, ok := s.codeSize[a]; !ok {
+			s.SetCodeSize(a, vw)
+		}
+	}
+	for a, inner := range src.storage {
+		own := s.storage[a]
+		for key, vw := range inner {
+			if _, ok := own[key]; !ok {
+				s.SetStorage(a, key, vw)
+			}
+		}
+	}
+}
+
 // Merge returns the union of prev and next, with next winning on (addr,path,key).
 func (prev *WriteSet) Merge(next *WriteSet) *WriteSet {
 	if prev.IsEmpty() {
@@ -1873,6 +1905,25 @@ func (prev *WriteSet) Merge(next *WriteSet) *WriteSet {
 	out.copyFrom(prev)
 	out.copyFrom(next)
 	return out
+}
+
+// MergeInto folds prev's entries into next in place and returns the surviving
+// set, next winning on (addr, path, key). That is next, except that an empty
+// side short-circuits to the other one — so the result can be prev, and a
+// caller that releases or mutates it must compare identity first. Unlike Merge
+// it shares *VersionedWrite pointers instead of cloning, so next must be
+// exclusively owned by the caller and neither side may mutate a shared
+// VersionedWrite in place afterwards; prev's maps are never touched, so
+// map-level deletes on prev stay safe.
+func (prev *WriteSet) MergeInto(next *WriteSet) *WriteSet {
+	if prev.IsEmpty() {
+		return next
+	}
+	if next.IsEmpty() {
+		return prev
+	}
+	next.copyMissingFrom(prev)
+	return next
 }
 
 // hasNewWrite: returns true if the current set has a new write compared to the input
@@ -1985,6 +2036,11 @@ type VersionedIO struct {
 	inputs   []versionedReadSet
 	outputs  []*WriteSet // write sets that should be checked during validation
 	accessed []AccessSet
+
+	// outputsReleased marks ReleaseOutputMaps having run. A read after that
+	// point sees emptied sets rather than failing, so under assertions the
+	// accessors panic instead. Only written when dbg.AssertEnabled.
+	outputsReleased bool
 }
 
 func NewVersionedIO(numTx int) *VersionedIO {
@@ -2028,6 +2084,7 @@ func (io *VersionedIO) ReadSetIncarnation(txnIdx int) int {
 }
 
 func (io *VersionedIO) WriteSet(txnIdx int) *WriteSet {
+	io.assertOutputsLive("WriteSet")
 	if len(io.outputs) <= txnIdx+1 {
 		return nil
 	}
@@ -2035,11 +2092,30 @@ func (io *VersionedIO) WriteSet(txnIdx int) *WriteSet {
 }
 
 func (io *VersionedIO) WriteCount() (count int64) {
+	io.assertOutputsLive("WriteCount")
 	for _, output := range io.outputs {
 		count += int64(output.Count())
 	}
 
 	return count
+}
+
+func (io *VersionedIO) assertOutputsLive(op string) {
+	if dbg.AssertEnabled && io != nil && io.outputsReleased {
+		panic("VersionedIO." + op + " after ReleaseOutputMaps: the write sets are emptied, so this read silently sees nothing")
+	}
+}
+
+// ReleaseOutputMaps returns every recorded write set's map containers to their
+// pools and empties the slots. Only for a VersionedIO whose last reader is
+// done; the shared VersionedWrite values are left to GC.
+func (io *VersionedIO) ReleaseOutputMaps() {
+	for _, output := range io.outputs {
+		output.ReleaseMaps()
+	}
+	if dbg.AssertEnabled {
+		io.outputsReleased = true
+	}
 }
 
 func (io *VersionedIO) ReadCount() (count int64) {
@@ -2096,7 +2172,7 @@ func (io *VersionedIO) Merge(other *VersionedIO) *VersionedIO {
 	mergedLen := max(io.Len(), other.Len())
 	merged := NewVersionedIO(mergedLen - 1)
 
-	for i := 0; i < mergedLen; i++ {
+	for i := range mergedLen {
 		if i < len(io.inputs) {
 			if i < len(other.inputs) {
 				merged.inputs[i] = io.inputs[i].Merge(other.inputs[i])
@@ -2161,6 +2237,9 @@ func (io *VersionedIO) mergeTx(version Version, reads ReadSet, writes *WriteSet,
 	}
 }
 
+// AsBlockAccessList assembles the SIP-7928 block access list. SIP-7928 and
+// SIP-8246 both activate with SilaAmsterdam, so balance writes always use the
+// no-burn SELFDESTRUCT semantics.
 func (io *VersionedIO) AsBlockAccessList() types.BlockAccessList {
 	if io == nil {
 		return nil
@@ -2236,7 +2315,14 @@ func (io *VersionedIO) AsBlockAccessList() types.BlockAccessList {
 			if addr.IsNil() || tr.internal {
 				continue
 			}
-			ensureAccountState(ac, addr)
+			account := ensureAccountState(ac, addr)
+			// A pre-block-empty code hash marks the baseline empty so applyToCode drops a
+			// net-zero same-tx set-then-clear. Only an empty read seen before any code
+			// change is the pre-block value — a later read of an already-cleared delegation
+			// also reads empty and must not poison the baseline into dropping that clear.
+			if tr.Val.IsEmpty() && len(account.code.changes.entries) == 0 {
+				account.initialCodeEmpty = true
+			}
 		}
 		for addr, tr := range rs.codeSize {
 			if addr.IsNil() || tr.internal {
@@ -2250,10 +2336,10 @@ func (io *VersionedIO) AsBlockAccessList() types.BlockAccessList {
 			// burn (zeroing a non-zero balance written by the destroying tx) fires
 			// — the priority is explicit in loop order.
 			for addr, w := range writes.SelfDestructs() {
-				if addr.IsNil() {
+				if addr.IsNil() || !w.Val {
 					continue
 				}
-				ensureAccountState(ac, addr).applyWriteSelfDestruct(w.Val, w.Version.blockAccessIndex())
+				ensureAccountState(ac, addr)
 			}
 			for addr, w := range writes.Balances() {
 				if addr.IsNil() {
@@ -2288,8 +2374,14 @@ func (io *VersionedIO) AsBlockAccessList() types.BlockAccessList {
 			// codeSize/address) and can't silently miss a future path — the repeat
 			// ensureAccountState is a harmless get-or-create.
 			for addr := range writes.addrs() {
-				if !addr.IsNil() {
-					ensureAccountState(ac, addr)
+				if addr.IsNil() {
+					continue
+				}
+				account := ensureAccountState(ac, addr)
+				// A contract created this block did not exist pre-block, so its pre-block
+				// code is empty; applyToCode uses this to drop a net-zero empty code change.
+				if vw, ok := writes.GetCreateContract(addr); ok && vw.Val {
+					account.initialCodeEmpty = true
 				}
 			}
 		}
@@ -2302,7 +2394,7 @@ func (io *VersionedIO) AsBlockAccessList() types.BlockAccessList {
 
 			account := ensureAccountState(ac, addr)
 			// A non-revertable access means the address was the target of
-			// an actual SAVM operation (savm.Call, savm.Create, SELFDESTRUCT
+			// an actual EVM operation (evm.Call, evm.Create, SELFDESTRUCT
 			// with non-zero balance, BALANCE, EXTCODESIZE, etc.) — not just
 			// a gas-calculation read. This is used to distinguish real state
 			// access from incidental reads (e.g. Empty() in gas calc) for
@@ -2321,7 +2413,7 @@ func (io *VersionedIO) AsBlockAccessList() types.BlockAccessList {
 		// call (SIP-4788 beacon root) because it is msg.sender. Per SIP-7928,
 		// "SYSTEM_ADDRESS MUST NOT be included unless it experiences state access
 		// itself." We use the non-revertable access flag from MarkAddressAccess
-		// to distinguish real state access (savm.Call target, SELFDESTRUCT
+		// to distinguish real state access (evm.Call target, SELFDESTRUCT
 		// beneficiary, BALANCE opcode, etc.) from incidental gas-calculation
 		// reads (Empty() in statefulGasCall). Keep it when it has actual state
 		// changes or when a user tx performed a non-revertable access to it.
@@ -2331,8 +2423,8 @@ func (io *VersionedIO) AsBlockAccessList() types.BlockAccessList {
 		bal = append(bal, account.changes)
 	}
 
-	sort.Slice(bal, func(i, j int) bool {
-		return bal[i].Address.Cmp(bal[j].Address) < 0
+	slices.SortFunc(bal, func(a, b *types.AccountChanges) int {
+		return a.Address.Cmp(b.Address)
 	})
 
 	return bal
@@ -2353,17 +2445,16 @@ type accountState struct {
 	code                    *fieldTracker[accounts.Code]
 	balanceValue            *uint256.Int                        // tracks latest seen balance
 	initialBalanceValue     *uint256.Int                        // tracks pre-block balance for net-zero detection
-	selfDestructed          bool                                //
-	selfDestructedAt        uint32                              // access index of the selfdestruct
 	storageReadValues       map[accounts.StorageKey]uint256.Int // original read values for net-zero detection
 	nonRevertableUserAccess bool                                // true if a user tx (txIndex >= 0) has non-revertable access
+	initialCodeEmpty        bool                                // pre-block code was empty (created contract or empty-codehash read)
 }
 
 // check pre- and post-values, add to BAL if different
 func (a *accountState) finalize() {
 	applyToBalance(a.balance, a.changes, a.initialBalanceValue)
 	applyToNonce(a.nonce, a.changes)
-	applyToCode(a.code, a.changes)
+	applyToCode(a.code, a.changes, a.initialCodeEmpty)
 }
 
 type fieldTracker[T any] struct {
@@ -2416,8 +2507,18 @@ func newCodeTracker() *fieldTracker[accounts.Code] {
 	return &fieldTracker[accounts.Code]{}
 }
 
-func applyToCode(ct *fieldTracker[accounts.Code], ac *types.AccountChanges) {
+func applyToCode(ct *fieldTracker[accounts.Code], ac *types.AccountChanges, initialCodeEmpty bool) {
+	// A first code change back to empty when pre-block code was already empty
+	// (e.g. an SIP-7702 delegation set then cleared in the same tx) is a net-zero
+	// change and is omitted, matching EELS's post-vs-pre code-hash diff.
+	firstFiltered := false
 	ct.changes.apply(func(idx uint32, value accounts.Code) {
+		if !firstFiltered {
+			firstFiltered = true
+			if initialCodeEmpty && len(value.Bytes) == 0 {
+				return
+			}
+		}
 		ac.CodeChanges = append(ac.CodeChanges, &types.CodeChange{
 			Index:    idx,
 			Bytecode: bytes.Clone(value.Bytes),
@@ -2496,24 +2597,8 @@ func (account *accountState) applyWriteCode(val accounts.Code, accessIndex uint3
 	account.code.recordWrite(accessIndex, val)
 }
 
-func (account *accountState) applyWriteSelfDestruct(val bool, accessIndex uint32) {
-	if val {
-		account.selfDestructed = true
-		account.selfDestructedAt = accessIndex
-	}
-}
-
 func (account *accountState) applyWriteBalance(val uint256.Int, accessIndex uint32) {
 	{
-		// account.selfDestructed is set only for a same-tx deleting SELFDESTRUCT
-		// (the SIP-6780 new-contract case); a non-zero balance written in that
-		// tx — a transfer to the pending-destroyed account, or the finalize-time
-		// priority fee — burns when the account is destroyed at end of tx, so per
-		// SIP-7928 its post-tx balance is zero. Writes from LATER transactions are
-		// real state changes and pass through unchanged.
-		if account.selfDestructed && accessIndex == account.selfDestructedAt && !val.IsZero() {
-			val.Clear()
-		}
 		// If we haven't seen a balance and the first write is zero, treat it
 		// as a touch only when the pre-block balance is (or is implicitly) zero:
 		//   - No prior read: the account wasn't accessed before, so its
@@ -2774,4 +2859,30 @@ func GetDep(deps *VersionedIO) map[int]map[int]bool {
 	}
 
 	return newDependencies
+}
+
+func (s *WriteSet) createdEmpty(addr accounts.Address) bool {
+	created, ok := s.address[addr]
+	if !ok || created.Val == nil {
+		return false
+	}
+	account := *created.Val
+	if written, ok := s.balance[addr]; ok {
+		account.Balance = written.Val
+	}
+	if written, ok := s.nonce[addr]; ok {
+		account.Nonce = written.Val
+	}
+	if written, ok := s.codeHash[addr]; ok {
+		account.CodeHash = written.Val
+	}
+	if !account.Empty() {
+		return false
+	}
+	_, hasCode := s.code[addr]
+	_, hasIncarnation := s.incarnation[addr]
+	_, destroyed := s.selfDestruct[addr]
+	_, createdContract := s.createContract[addr]
+	_, hasCodeSize := s.codeSize[addr]
+	return !hasCode && !hasIncarnation && !destroyed && !createdContract && !hasCodeSize && len(s.storage[addr]) == 0
 }

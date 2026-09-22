@@ -31,7 +31,7 @@ import (
 	"github.com/sila-chain/sila-erigon/common/dbg"
 	"github.com/sila-chain/sila-erigon/execution/abi/bind"
 	"github.com/sila-chain/sila-erigon/execution/engineapi/engineapitester"
-	shuttsrcontracts "github.com/sila-chain/sila-erigon/txnprovider/shutter/internal/contracts"
+	shuttercontracts "github.com/sila-chain/sila-erigon/txnprovider/shutter/internal/contracts"
 )
 
 // nonceAtProvider allows reading committed (not pending) account nonce.
@@ -101,7 +101,7 @@ func (d ContractsDeployer) DeployCore(ctx context.Context) (_ ContractsDeploymen
 		return ContractsDeployment{}, err
 	}
 
-	sequencerAddr, sequencerDeployTxn, _, err := shuttsrcontracts.DeploySequencer(
+	sequencerAddr, sequencerDeployTxn, _, err := shuttercontracts.DeploySequencer(
 		transactOpts,
 		d.contractBackend,
 	)
@@ -109,7 +109,7 @@ func (d ContractsDeployer) DeployCore(ctx context.Context) (_ ContractsDeploymen
 		return ContractsDeployment{}, err
 	}
 
-	ksmAddr, ksmDeployTxn, ksm, err := shuttsrcontracts.DeployKeyperSetManager(
+	ksmAddr, ksmDeployTxn, ksm, err := shuttercontracts.DeployKeyperSetManager(
 		transactOpts,
 		d.contractBackend,
 		d.address,
@@ -118,7 +118,7 @@ func (d ContractsDeployer) DeployCore(ctx context.Context) (_ ContractsDeploymen
 		return ContractsDeployment{}, err
 	}
 
-	keyBroadcastAddr, keyBroadcastDeployTxn, _, err := shuttsrcontracts.DeployKeyBroadcastContract(
+	keyBroadcastAddr, keyBroadcastDeployTxn, _, err := shuttercontracts.DeployKeyBroadcastContract(
 		transactOpts,
 		d.contractBackend,
 		ksmAddr,
@@ -166,7 +166,7 @@ func (d ContractsDeployer) DeployKeyperSet(
 	ctx context.Context,
 	dep ContractsDeployment,
 	ekg EonKeyGeneration,
-) (common.Address, *shuttsrcontracts.KeyperSet, error) {
+) (common.Address, *shuttercontracts.KeyperSet, error) {
 	transactOpts, err := bind.NewKeyedTransactorWithChainID(d.key, d.chainId)
 	if err != nil {
 		return common.Address{}, nil, err
@@ -177,7 +177,7 @@ func (d ContractsDeployer) DeployKeyperSet(
 		return common.Address{}, nil, err
 	}
 
-	keyperSetAddr, keyperSetDeployTxn, keyperSet, err := shuttsrcontracts.DeployKeyperSet(transactOpts, d.contractBackend)
+	keyperSetAddr, keyperSetDeployTxn, keyperSet, err := shuttercontracts.DeployKeyperSet(transactOpts, d.contractBackend)
 	if err != nil {
 		return common.Address{}, nil, err
 	}
@@ -212,7 +212,7 @@ func (d ContractsDeployer) DeployKeyperSet(
 	// AddKeyperSet and BroadcastEonKey also go in the same block — they
 	// depend on SetFinalized having run and the KSM/KeyBroadcast contracts
 	// from DeployCore being accessible.
-	ksm, err := shuttsrcontracts.NewKeyperSetManager(dep.KsmAddr, d.contractBackend)
+	ksm, err := shuttercontracts.NewKeyperSetManager(dep.KsmAddr, d.contractBackend)
 	if err != nil {
 		return common.Address{}, nil, err
 	}
@@ -222,7 +222,7 @@ func (d ContractsDeployer) DeployKeyperSet(
 		return common.Address{}, nil, err
 	}
 
-	keyBroadcast, err := shuttsrcontracts.NewKeyBroadcastContract(dep.KeyBroadcastAddr, d.contractBackend)
+	keyBroadcast, err := shuttercontracts.NewKeyBroadcastContract(dep.KeyBroadcastAddr, d.contractBackend)
 	if err != nil {
 		return common.Address{}, nil, err
 	}

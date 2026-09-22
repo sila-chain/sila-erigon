@@ -26,7 +26,7 @@ import (
 )
 
 // EOASigner verifies UCAN token signatures from Sila EOA accounts.
-// It uses SRC-191 personal_sign format: keccak256("\x19Sila Signed Message:\n32" + hash).
+// It uses SRC-191 personal_sign format: keccak256("\x19Ethereum Signed Message:\n32" + hash).
 type EOASigner struct{}
 
 // NewEOASigner creates an EOA signature verifier.
@@ -98,6 +98,6 @@ func (s *EOASigner) Sign(payload []byte, key *ecdsa.PrivateKey) ([]byte, error) 
 
 // personalSignHash applies the SRC-191 personal_sign prefix to a 32-byte hash.
 func personalSignHash(hash []byte) []byte {
-	prefix := fmt.Sprintf("\x19Sila Signed Message:\n%d", len(hash))
+	prefix := fmt.Sprintf("\x19Ethereum Signed Message:\n%d", len(hash))
 	return crypto.Keccak256([]byte(prefix), hash)
 }

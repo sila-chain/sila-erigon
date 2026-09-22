@@ -28,7 +28,7 @@ import (
 	"github.com/sila-chain/sila-erigon/cl/cltypes/solid"
 	"github.com/sila-chain/sila-erigon/cl/persistence/beacon_indicies"
 	state_accessors "github.com/sila-chain/sila-erigon/cl/persistence/state"
-	"github.com/sila-chain/sila-erigon/cl/transition/impl/sil2/statechange"
+	"github.com/sila-chain/sila-erigon/cl/transition/impl/sila/statechange"
 	"github.com/sila-chain/sila-erigon/cl/utils"
 	"github.com/sila-chain/sila-erigon/common"
 	"github.com/sila-chain/sila-erigon/db/kv"
@@ -57,7 +57,7 @@ type attestationsRewardsResponse struct {
 	TotalRewards []TotalReward `json:"total_rewards"`
 }
 
-func (a *ApiHandler) PostSilV1BeaconRewardsAttestations(w http.ResponseWriter, r *http.Request) (*beaconhttp.BeaconResponse, error) {
+func (a *ApiHandler) PostEthV1BeaconRewardsAttestations(w http.ResponseWriter, r *http.Request) (*beaconhttp.BeaconResponse, error) {
 	ctx := r.Context()
 
 	tx, err := a.indiciesDB.BeginRo(ctx)
@@ -92,7 +92,7 @@ func (a *ApiHandler) PostSilV1BeaconRewardsAttestations(w http.ResponseWriter, r
 	if err != nil {
 		return nil, err
 	}
-	_, headSlot, statusCode, err := a.getHead()
+	_, headSlot, statusCode, err := a.getSelectedHead()
 	if err != nil {
 		return nil, beaconhttp.NewEndpointError(statusCode, err)
 	}

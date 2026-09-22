@@ -33,13 +33,13 @@ func (b *BeaconState) CopyInto(dst *BeaconState) error {
 	b.blockRoots.CopyTo(dst.blockRoots)
 	b.stateRoots.CopyTo(dst.stateRoots)
 	b.historicalRoots.CopyTo(dst.historicalRoots)
-	dst.sil1Data = b.sil1Data.Copy()
-	dst.sil1DataVotes = solid.NewStaticListSSZ[*cltypes.Sil1Data](int(b.beaconConfig.Sil1DataVotesLength()), 72)
-	b.sil1DataVotes.Range(func(index int, value *cltypes.Sil1Data, length int) bool {
-		dst.sil1DataVotes.Append(value.Copy())
+	dst.eth1Data = b.eth1Data.Copy()
+	dst.eth1DataVotes = solid.NewStaticListSSZ[*cltypes.Eth1Data](int(b.beaconConfig.Eth1DataVotesLength()), 72)
+	b.eth1DataVotes.Range(func(index int, value *cltypes.Eth1Data, length int) bool {
+		dst.eth1DataVotes.Append(value.Copy())
 		return true
 	})
-	dst.sil1DepositIndex = b.sil1DepositIndex
+	dst.eth1DepositIndex = b.eth1DepositIndex
 	b.validators.CopyTo(dst.validators)
 	b.balances.CopyTo(dst.balances)
 	b.randaoMixes.CopyTo(dst.randaoMixes)

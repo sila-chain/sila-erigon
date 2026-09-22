@@ -102,13 +102,13 @@ func CreateRulesEngine(ctx context.Context, nodeConfig *nodecfg.Config, chainCon
 	case *silashcfg.Config:
 		switch consensusCfg.PowMode {
 		case silashcfg.ModeFake:
-			logger.Warn("Silash used in fake mode")
+			logger.Warn("Ethash used in fake mode")
 			eng = silash.NewFaker()
 		case silashcfg.ModeTest:
-			logger.Warn("Silash used in test mode")
+			logger.Warn("Ethash used in test mode")
 			eng = silash.NewTester(noVerify)
 		case silashcfg.ModeShared:
-			logger.Warn("Silash used in shared mode")
+			logger.Warn("Ethash used in shared mode")
 			eng = silash.NewShared()
 		default:
 			eng = silash.New(silashcfg.Config{

@@ -25,7 +25,7 @@ import (
 	"github.com/sila-chain/sila-erigon/execution/types/accounts"
 )
 
-// See https://github.com/sila-chain/SIPs/blob/master/SIPS/sip-7251.md#system-call
+// See https://github.com/ethereum/SIPs/blob/master/SIPS/sip-7251.md#system-call
 func DequeueConsolidationRequests7251(syscall rules.SystemCall, state *state.IntraBlockState, consolidationRequestAddress accounts.Address) (*types.FlatRequest, error) {
 	codeSize, err := state.GetCodeSize(consolidationRequestAddress)
 	if err != nil {

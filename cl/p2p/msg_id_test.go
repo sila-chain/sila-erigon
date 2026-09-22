@@ -26,6 +26,7 @@ import (
 
 	"github.com/sila-chain/sila-erigon/cl/clparams"
 	"github.com/sila-chain/sila-erigon/cl/utils"
+	"github.com/sila-chain/sila-erigon/common/crypto"
 	chainspec "github.com/sila-chain/sila-erigon/execution/chain/spec"
 )
 
@@ -38,7 +39,7 @@ func TestMsgID(t *testing.T) {
 		},
 	}
 	d := [4]byte{108, 122, 33, 65}
-	tpc := fmt.Sprintf("/sil2/%x/beacon_block", d)
+	tpc := fmt.Sprintf("/sila/%x/beacon_block", d)
 	topicLen := uint64(len(tpc))
 	topicLenBytes := utils.Uint64ToLE(topicLen)
 	invalidSnappy := [32]byte{'J', 'U', 'N', 'K'}
@@ -47,7 +48,7 @@ func TestMsgID(t *testing.T) {
 	combinedObj := append(n.MessageDomainInvalidSnappy[:], topicLenBytes...)
 	combinedObj = append(combinedObj, tpc...)
 	combinedObj = append(combinedObj, pMsg.Data...)
-	hashedData := utils.Sha256(combinedObj)
+	hashedData := crypto.Sha256(combinedObj)
 	msgID := string(hashedData[:20])
 	require.Equal(t, msgID, s.msgId(pMsg), "Got incorrect msg id")
 
@@ -58,7 +59,7 @@ func TestMsgID(t *testing.T) {
 	combinedObj = append(n.MessageDomainValidSnappy[:], topicLenBytes...)
 	combinedObj = append(combinedObj, tpc...)
 	combinedObj = append(combinedObj, validObj[:]...)
-	hashedData = utils.Sha256(combinedObj)
+	hashedData = crypto.Sha256(combinedObj)
 	msgID = string(hashedData[:20])
 	require.Equal(t, msgID, s.msgId(nMsg), "Got incorrect msg id")
 }

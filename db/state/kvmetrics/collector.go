@@ -6,7 +6,7 @@ import (
 )
 
 // Source identifies which read path produced a batch of metrics, so the
-// Collector can group (and Promsileus can label) IO by subsystem. The previous
+// Collector can group (and Prometheus can label) IO by subsystem. The previous
 // design only ever metered exec + commitment-during-exec; with the channel
 // collector every read path contributes, tagged by Source.
 type Source uint8
@@ -20,7 +20,7 @@ const (
 	sourceCount
 )
 
-// String is the Promsileus label value for the source.
+// String is the Prometheus label value for the source.
 func (s Source) String() string {
 	switch s {
 	case SourceExec:

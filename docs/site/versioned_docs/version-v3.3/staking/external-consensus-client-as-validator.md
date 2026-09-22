@@ -55,5 +55,5 @@ erigon \
 * `--ws`: enables WebSocket-based communication, which is optional.
 
 :::note
-Note that many pre-merge flags, such as `--miner.silerbase`, are no longer useful, as block rewards and other validator-related configurations are now controlled by the Consensus Layer (CL).
+Note that many pre-merge flags, such as `--miner.etherbase`, are no longer useful, as block rewards and other validator-related configurations are now controlled by the Consensus Layer (CL).
 :::

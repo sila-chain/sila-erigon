@@ -474,7 +474,7 @@ func (tx *AccountAbstractionTransaction) MarshalBinary(w io.Writer) error {
 	return nil
 }
 
-func (tx *AccountAbstractionTransaction) PreTransactionGasCost(rules *chain.Rules, hasSIP3860 bool) (uint64, error) {
+func (tx *AccountAbstractionTransaction) PreTransactionGasCost(rules *chain.Rules, hasEIP3860 bool) (uint64, error) {
 	// data should have tx.SenderValidationData, tx.DeployerData, tx.ExecutionData, tx.PaymasterData
 	data := make([]byte, 0, len(tx.SenderValidationData)+len(tx.DeployerData)+len(tx.ExecutionData)+len(tx.PaymasterData))
 	data = append(data, tx.SenderValidationData...)
@@ -486,13 +486,13 @@ func (tx *AccountAbstractionTransaction) PreTransactionGasCost(rules *chain.Rule
 		AuthorizationsLen: uint64(len(tx.Authorizations)),
 		AccessListLen:     uint64(len(tx.AccessList)),
 		StorageKeysLen:    uint64(tx.AccessList.StorageKeys()),
-		IsSIP2:            rules.IsHomestead,
-		IsSIP2028:         rules.IsIstanbul,
-		IsSIP3860:         hasSIP3860,
-		IsSIP7623:         rules.IsSilaPrague,
-		IsSIP7976:         rules.IsSilaAmsterdam,
-		IsSIP7981:         rules.IsSilaAmsterdam,
-		IsSIP8037:         rules.IsSilaAmsterdam,
+		IsEIP2:            rules.IsHomestead,
+		IsEIP2028:         rules.IsIstanbul,
+		IsEIP3860:         hasEIP3860,
+		IsEIP7623:         rules.IsPrague,
+		IsEIP7976:         rules.IsAmsterdam,
+		IsEIP7981:         rules.IsAmsterdam,
+		IsEIP8037:         rules.IsAmsterdam,
 		IsAATxn:           true,
 	})
 
@@ -503,8 +503,8 @@ func (tx *AccountAbstractionTransaction) PreTransactionGasCost(rules *chain.Rule
 	return intrinsicGasResult.RegularGas, nil
 }
 
-func (tx *AccountAbstractionTransaction) DeployerFrame(rules *chain.Rules, hasSIP3860 bool) *Message {
-	intrinsicGas, _ := tx.PreTransactionGasCost(rules, hasSIP3860)
+func (tx *AccountAbstractionTransaction) DeployerFrame(rules *chain.Rules, hasEIP3860 bool) *Message {
+	intrinsicGas, _ := tx.PreTransactionGasCost(rules, hasEIP3860)
 	deployerGasLimit := tx.ValidationGasLimit - intrinsicGas
 	var to accounts.Address
 	if tx.Deployer == nil {
@@ -578,7 +578,7 @@ func (tx *AccountAbstractionTransaction) PaymasterFrame(chainID *uint256.Int) (*
 	}, nil
 }
 
-func (tx *AccountAbstractionTransaction) ValidationFrame(chainID *uint256.Int, deploymentGasUsed uint64, rules *chain.Rules, hasSIP3860 bool) (*Message, error) {
+func (tx *AccountAbstractionTransaction) ValidationFrame(chainID *uint256.Int, deploymentGasUsed uint64, rules *chain.Rules, hasEIP3860 bool) (*Message, error) {
 	signingHash := tx.SigningHash(chainID)
 	txAbiEncoding, err := tx.AbiEncode()
 	if err != nil {
@@ -590,7 +590,7 @@ func (tx *AccountAbstractionTransaction) ValidationFrame(chainID *uint256.Int, d
 		return nil, err
 	}
 
-	intrinsicGas, _ := tx.PreTransactionGasCost(rules, hasSIP3860)
+	intrinsicGas, _ := tx.PreTransactionGasCost(rules, hasEIP3860)
 	accountGasLimit := tx.ValidationGasLimit - intrinsicGas - deploymentGasUsed
 	return &Message{
 		to:       tx.SenderAddress,
@@ -625,7 +625,7 @@ func (tx *AccountAbstractionTransaction) AbiEncode() ([]byte, error) {
 		{Name: "paymasterData", Type: "bytes"},
 		{Name: "deployer", Type: "address"},
 		{Name: "deployerData", Type: "bytes"},
-		{Name: "executionData", Type: "bytes"}, // TODO: discuss how to pass authorization data to SAVM
+		{Name: "executionData", Type: "bytes"}, // TODO: discuss how to pass authorization data to EVM
 	})
 
 	args := abi.Arguments{

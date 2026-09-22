@@ -42,14 +42,14 @@ const (
 	MessageId_NEW_POOLED_TRANSACTION_HASHES_65 MessageId = 13
 	MessageId_GET_POOLED_TRANSACTIONS_65       MessageId = 14
 	MessageId_POOLED_TRANSACTIONS_65           MessageId = 15
-	// sil64 announcement messages (no id)
+	// eth64 announcement messages (no id)
 	MessageId_STATUS_66           MessageId = 17
 	MessageId_NEW_BLOCK_HASHES_66 MessageId = 18
 	MessageId_NEW_BLOCK_66        MessageId = 19
 	MessageId_TRANSACTIONS_66     MessageId = 20
-	// sil65 announcement messages (no id)
+	// eth65 announcement messages (no id)
 	MessageId_NEW_POOLED_TRANSACTION_HASHES_66 MessageId = 21
-	// sil66 messages with request-id
+	// eth66 messages with request-id
 	MessageId_GET_BLOCK_HEADERS_66       MessageId = 22
 	MessageId_GET_BLOCK_BODIES_66        MessageId = 23
 	MessageId_GET_NODE_DATA_66           MessageId = 24
@@ -246,36 +246,36 @@ func (PenaltyKind) EnumDescriptor() ([]byte, []int) {
 type Protocol int32
 
 const (
-	Protocol_SIL65 Protocol = 0
-	Protocol_SIL66 Protocol = 1
-	Protocol_SIL67 Protocol = 2
-	Protocol_SIL68 Protocol = 3
-	Protocol_SIL69 Protocol = 4
-	Protocol_SIL70 Protocol = 6
-	Protocol_SIL71 Protocol = 7
+	Protocol_ETH65 Protocol = 0
+	Protocol_ETH66 Protocol = 1
+	Protocol_ETH67 Protocol = 2
+	Protocol_ETH68 Protocol = 3
+	Protocol_ETH69 Protocol = 4
+	Protocol_ETH70 Protocol = 6
+	Protocol_ETH71 Protocol = 7
 	Protocol_WIT0  Protocol = 5
 )
 
 // Enum value maps for Protocol.
 var (
 	Protocol_name = map[int32]string{
-		0: "SIL65",
-		1: "SIL66",
-		2: "SIL67",
-		3: "SIL68",
-		4: "SIL69",
-		6: "SIL70",
-		7: "SIL71",
+		0: "ETH65",
+		1: "ETH66",
+		2: "ETH67",
+		3: "ETH68",
+		4: "ETH69",
+		6: "ETH70",
+		7: "ETH71",
 		5: "WIT0",
 	}
 	Protocol_value = map[string]int32{
-		"SIL65": 0,
-		"SIL66": 1,
-		"SIL67": 2,
-		"SIL68": 3,
-		"SIL69": 4,
-		"SIL70": 6,
-		"SIL71": 7,
+		"ETH65": 0,
+		"ETH66": 1,
+		"ETH67": 2,
+		"ETH68": 3,
+		"ETH69": 4,
+		"ETH70": 6,
+		"ETH71": 7,
 		"WIT0":  5,
 	}
 )
@@ -1208,7 +1208,7 @@ func (x *HandShakeReply) GetProtocol() Protocol {
 	if x != nil {
 		return x.Protocol
 	}
-	return Protocol_SIL65
+	return Protocol_ETH65
 }
 
 func (x *HandShakeReply) GetSideProtocols() []Protocol {
@@ -1384,7 +1384,7 @@ func (x *PeerCountPerProtocol) GetProtocol() Protocol {
 	if x != nil {
 		return x.Protocol
 	}
-	return Protocol_SIL65
+	return Protocol_ETH65
 }
 
 func (x *PeerCountPerProtocol) GetCount() uint64 {
@@ -1847,13 +1847,13 @@ const file_p2psentry_sentry_proto_rawDesc = "" +
 	"\vPenaltyKind\x12\b\n" +
 	"\x04Kick\x10\x00*a\n" +
 	"\bProtocol\x12\t\n" +
-	"\x05SIL65\x10\x00\x12\t\n" +
-	"\x05SIL66\x10\x01\x12\t\n" +
-	"\x05SIL67\x10\x02\x12\t\n" +
-	"\x05SIL68\x10\x03\x12\t\n" +
-	"\x05SIL69\x10\x04\x12\t\n" +
-	"\x05SIL70\x10\x06\x12\t\n" +
-	"\x05SIL71\x10\a\x12\b\n" +
+	"\x05ETH65\x10\x00\x12\t\n" +
+	"\x05ETH66\x10\x01\x12\t\n" +
+	"\x05ETH67\x10\x02\x12\t\n" +
+	"\x05ETH68\x10\x03\x12\t\n" +
+	"\x05ETH69\x10\x04\x12\t\n" +
+	"\x05ETH70\x10\x06\x12\t\n" +
+	"\x05ETH71\x10\a\x12\b\n" +
 	"\x04WIT0\x10\x052\xd5\n" +
 	"\n" +
 	"\x06Sentry\x127\n" +

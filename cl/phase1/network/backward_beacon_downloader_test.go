@@ -42,8 +42,8 @@ func makeGloasBlock(slot uint64, blockHash, parentBlockHash common.Hash) *cltype
 	return blk
 }
 
-// makeSilaDenebBlock creates a pre-GLOAS (SilaDeneb) SignedBeaconBlock.
-func makeSilaDenebBlock(slot uint64) *cltypes.SignedBeaconBlock {
+// makeDenebBlock creates a pre-GLOAS (SilaDeneb) SignedBeaconBlock.
+func makeDenebBlock(slot uint64) *cltypes.SignedBeaconBlock {
 	blk := cltypes.NewSignedBeaconBlock(&clparams.SilaMainnetBeaconConfig, clparams.SilaDenebVersion)
 	blk.Block.Slot = slot
 	blk.Block.Body.SyncAggregate = cltypes.NewSyncAggregate()
@@ -68,9 +68,9 @@ func TestDetermineGloasFullRoots_EmptyBatch(t *testing.T) {
 // TestDetermineGloasFullRoots_AllPreGloas verifies that pre-GLOAS blocks are ignored.
 func TestDetermineGloasFullRoots_AllPreGloas(t *testing.T) {
 	responses := []*cltypes.SignedBeaconBlock{
-		makeSilaDenebBlock(100),
-		makeSilaDenebBlock(101),
-		makeSilaDenebBlock(102),
+		makeDenebBlock(100),
+		makeDenebBlock(101),
+		makeDenebBlock(102),
 	}
 	roots := determineGloasFullRoots(responses, nil)
 	assert.Empty(t, roots)
@@ -184,7 +184,7 @@ func TestDetermineGloasFullRoots_Mixed(t *testing.T) {
 // TestDetermineGloasFullRoots_MixedVersions verifies that pre-GLOAS blocks in a mixed
 // batch are ignored and GLOAS blocks are processed correctly.
 func TestDetermineGloasFullRoots_MixedVersions(t *testing.T) {
-	deneb := makeSilaDenebBlock(99)
+	deneb := makeDenebBlock(99)
 	gloasFull := makeGloasBlock(100, hash(0xAA), hash(0x00))
 	// lookahead confirms gloasFull is FULL
 	lookahead := makeGloasBlock(101, hash(0xBB), hash(0xAA))

@@ -92,8 +92,8 @@ func (s *TopicSubscriptionsTestSuite) TestAllTopics_Empty() {
 }
 
 func (s *TopicSubscriptionsTestSuite) TestAllTopics_WithTopics() {
-	topic1 := "/sil2/abcd1234/beacon_block/ssz_snappy"
-	topic2 := "/sil2/abcd1234/beacon_aggregate_and_proof/ssz_snappy"
+	topic1 := "/sila/abcd1234/beacon_block/ssz_snappy"
+	topic2 := "/sila/abcd1234/beacon_aggregate_and_proof/ssz_snappy"
 
 	topicHandle1, err := s.ps.Join(topic1)
 	s.Require().NoError(err)
@@ -121,7 +121,7 @@ func (s *TopicSubscriptionsTestSuite) TestGet_NotFound() {
 }
 
 func (s *TopicSubscriptionsTestSuite) TestGet_Found() {
-	topic := "/sil2/abcd1234/beacon_block/ssz_snappy"
+	topic := "/sila/abcd1234/beacon_block/ssz_snappy"
 	topicHandle, err := s.ps.Join(topic)
 	s.Require().NoError(err)
 
@@ -139,7 +139,7 @@ func (s *TopicSubscriptionsTestSuite) TestGet_Found() {
 }
 
 func (s *TopicSubscriptionsTestSuite) TestAdd_Success() {
-	topic := "/sil2/abcd1234/beacon_block/ssz_snappy"
+	topic := "/sila/abcd1234/beacon_block/ssz_snappy"
 	topicHandle, err := s.ps.Join(topic)
 	s.Require().NoError(err)
 
@@ -158,7 +158,7 @@ func (s *TopicSubscriptionsTestSuite) TestAdd_Success() {
 }
 
 func (s *TopicSubscriptionsTestSuite) TestAdd_Duplicate() {
-	topic := "/sil2/abcd1234/beacon_block/ssz_snappy"
+	topic := "/sila/abcd1234/beacon_block/ssz_snappy"
 	topicHandle, err := s.ps.Join(topic)
 	s.Require().NoError(err)
 
@@ -178,7 +178,7 @@ func (s *TopicSubscriptionsTestSuite) TestAdd_Duplicate() {
 }
 
 func (s *TopicSubscriptionsTestSuite) TestAdd_WithPendingSubscription() {
-	topic := "/sil2/abcd1234/beacon_block/ssz_snappy"
+	topic := "/sila/abcd1234/beacon_block/ssz_snappy"
 	topicHandle, err := s.ps.Join(topic)
 	s.Require().NoError(err)
 
@@ -203,7 +203,7 @@ func (s *TopicSubscriptionsTestSuite) TestAdd_WithPendingSubscription() {
 }
 
 func (s *TopicSubscriptionsTestSuite) TestRemove_Success() {
-	topic := "/sil2/abcd1234/beacon_block/ssz_snappy"
+	topic := "/sila/abcd1234/beacon_block/ssz_snappy"
 	topicHandle, err := s.ps.Join(topic)
 	s.Require().NoError(err)
 
@@ -235,7 +235,7 @@ func (s *TopicSubscriptionsTestSuite) TestRemove_NotFound() {
 }
 
 func (s *TopicSubscriptionsTestSuite) TestUnsubscribe_Success() {
-	topic := "/sil2/abcd1234/beacon_block/ssz_snappy"
+	topic := "/sila/abcd1234/beacon_block/ssz_snappy"
 	topicHandle, err := s.ps.Join(topic)
 	s.Require().NoError(err)
 
@@ -271,7 +271,7 @@ func (s *TopicSubscriptionsTestSuite) TestUnsubscribe_NotFound() {
 }
 
 func (s *TopicSubscriptionsTestSuite) TestUnsubscribe_NotSubscribed() {
-	topic := "/sil2/abcd1234/beacon_block/ssz_snappy"
+	topic := "/sila/abcd1234/beacon_block/ssz_snappy"
 	topicHandle, err := s.ps.Join(topic)
 	s.Require().NoError(err)
 
@@ -288,7 +288,7 @@ func (s *TopicSubscriptionsTestSuite) TestUnsubscribe_NotSubscribed() {
 }
 
 func (s *TopicSubscriptionsTestSuite) TestSubscribeWithExpiry_Success() {
-	topic := "/sil2/abcd1234/beacon_block/ssz_snappy"
+	topic := "/sila/abcd1234/beacon_block/ssz_snappy"
 	topicHandle, err := s.ps.Join(topic)
 	s.Require().NoError(err)
 
@@ -344,7 +344,7 @@ func (s *TopicSubscriptionsTestSuite) TestSubscribeWithExpiry_TopicNotFound_Keep
 }
 
 func (s *TopicSubscriptionsTestSuite) TestSubscribeWithExpiry_ExpiryInPast() {
-	topic := "/sil2/abcd1234/beacon_block/ssz_snappy"
+	topic := "/sila/abcd1234/beacon_block/ssz_snappy"
 	topicHandle, err := s.ps.Join(topic)
 	s.Require().NoError(err)
 
@@ -363,7 +363,7 @@ func (s *TopicSubscriptionsTestSuite) TestSubscribeWithExpiry_ExpiryInPast() {
 }
 
 func (s *TopicSubscriptionsTestSuite) TestSubscribeWithExpiry_UpdateExpiry() {
-	topic := "/sil2/abcd1234/beacon_block/ssz_snappy"
+	topic := "/sila/abcd1234/beacon_block/ssz_snappy"
 	topicHandle, err := s.ps.Join(topic)
 	s.Require().NoError(err)
 
@@ -393,7 +393,7 @@ func (s *TopicSubscriptionsTestSuite) TestSubscribeWithExpiry_UpdateExpiry() {
 }
 
 func (s *TopicSubscriptionsTestSuite) TestSubscribeWithExpiry_DoesNotShortenExpiry() {
-	topic := "/sil2/abcd1234/beacon_block/ssz_snappy"
+	topic := "/sila/abcd1234/beacon_block/ssz_snappy"
 	topicHandle, err := s.ps.Join(topic)
 	s.Require().NoError(err)
 
@@ -418,7 +418,7 @@ func (s *TopicSubscriptionsTestSuite) TestSubscribeWithExpiry_DoesNotShortenExpi
 }
 
 func (s *TopicSubscriptionsTestSuite) TestSubscribeWithExpiry_BeaconAttestation() {
-	topic := "/sil2/abcd1234/beacon_attestation_3/ssz_snappy"
+	topic := "/sila/abcd1234/beacon_attestation_3/ssz_snappy"
 	topicHandle, err := s.ps.Join(topic)
 	s.Require().NoError(err)
 
@@ -440,7 +440,7 @@ func (s *TopicSubscriptionsTestSuite) TestSubscribeWithExpiry_BeaconAttestation(
 }
 
 func (s *TopicSubscriptionsTestSuite) TestSubscribeWithExpiry_SyncCommittee() {
-	topic := "/sil2/abcd1234/sync_committee_2/ssz_snappy"
+	topic := "/sila/abcd1234/sync_committee_2/ssz_snappy"
 	topicHandle, err := s.ps.Join(topic)
 	s.Require().NoError(err)
 
@@ -468,11 +468,11 @@ func (s *TopicSubscriptionsTestSuite) TestConcurrentAccess() {
 	done := make(chan bool, numGoroutines)
 
 	// Spawn multiple goroutines that perform operations concurrently
-	for i := 0; i < numGoroutines; i++ {
+	for i := range numGoroutines {
 		go func(id int) {
 			defer func() { done <- true }()
-			for j := 0; j < numOperations; j++ {
-				topic := "/sil2/abcd1234/test_topic/ssz_snappy"
+			for range numOperations {
+				topic := "/sila/abcd1234/test_topic/ssz_snappy"
 
 				// Try to get all topics
 				_ = s.ts.AllTopics()
@@ -484,7 +484,7 @@ func (s *TopicSubscriptionsTestSuite) TestConcurrentAccess() {
 	}
 
 	// Wait for all goroutines to complete
-	for i := 0; i < numGoroutines; i++ {
+	for range numGoroutines {
 		<-done
 	}
 

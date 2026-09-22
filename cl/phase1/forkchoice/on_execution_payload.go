@@ -180,7 +180,7 @@ func (f *ForkChoiceStore) verifyEnvelopeBuilderSignature(
 
 // checkDataAvailability checks if blob data is available for the execution payload.
 // For GLOAS, blob_kzg_commitments are in the committed bid, not directly in BeaconBlock.
-// Returns nil if data is available, ErrSIP7594ColumnDataNotAvailable if not available yet.
+// Returns nil if data is available, ErrEIP7594ColumnDataNotAvailable if not available yet.
 func (f *ForkChoiceStore) checkDataAvailability(
 	ctx context.Context,
 	block *cltypes.SignedBeaconBlock,
@@ -209,7 +209,7 @@ func (f *ForkChoiceStore) checkDataAvailability(
 	if !available {
 		if f.syncedDataManager.Syncing() {
 			// During sync, return error immediately to retry later
-			return ErrSIP7594ColumnDataNotAvailable
+			return ErrEIP7594ColumnDataNotAvailable
 		}
 		// Not syncing - schedule deferred column data sync
 		if err := f.peerDas.SyncColumnDataLater(block); err != nil {
@@ -217,7 +217,7 @@ func (f *ForkChoiceStore) checkDataAvailability(
 				"slot", block.Block.Slot, "beaconBlockRoot", beaconBlockRoot, "err", err)
 		}
 		// Return error so envelope can be queued for later processing
-		return ErrSIP7594ColumnDataNotAvailable
+		return ErrEIP7594ColumnDataNotAvailable
 	}
 
 	return nil
@@ -417,9 +417,9 @@ func (f *ForkChoiceStore) applyEnvelopeLocked(ctx context.Context, signedEnvelop
 		return false, fmt.Errorf("OnExecutionPayload: failed to verify execution payload: %w", err)
 	}
 
-	// Update sil2Roots mapping for FCU
+	// Update eth2Roots mapping for FCU
 	if envelope.Payload != nil {
-		f.sil2Roots.Add(beaconBlockRoot, envelope.Payload.BlockHash)
+		f.eth2Roots.Add(beaconBlockRoot, envelope.Payload.BlockHash)
 	}
 
 	// Persist envelope to disk — this marks the root as "has payload" in store.payloads
@@ -440,7 +440,7 @@ func (f *ForkChoiceStore) applyEnvelopeLocked(ctx context.Context, signedEnvelop
 	return true, nil
 }
 
-// StoreAnchorEnvelope persists an envelope to disk and updates sil2Roots without
+// StoreAnchorEnvelope persists an envelope to disk and updates eth2Roots without
 // running the CL state transition. Used during checkpoint sync where the finalized
 // state already includes the envelope's effects but forward sync needs the envelope
 // on disk to resolve parent execution payloads for subsequent blocks.
@@ -459,7 +459,7 @@ func (f *ForkChoiceStore) StoreAnchorEnvelope(blockRoot common.Hash, signedEnvel
 		f.mu.Unlock()
 		return fmt.Errorf("StoreAnchorEnvelope: failed to dump envelope: %w", err)
 	}
-	f.sil2Roots.Add(blockRoot, envelope.Payload.BlockHash)
+	f.eth2Roots.Add(blockRoot, envelope.Payload.BlockHash)
 	f.headHash = common.Hash{}
 	f.headPayloadStatus = cltypes.PayloadStatusPending
 	f.mu.Unlock()
@@ -617,7 +617,7 @@ func (f *ForkChoiceStore) applyLocalSelfBuildEnvelopeLocked(ctx context.Context,
 	}
 
 	if envelope.Payload != nil {
-		f.sil2Roots.Add(beaconBlockRoot, envelope.Payload.BlockHash)
+		f.eth2Roots.Add(beaconBlockRoot, envelope.Payload.BlockHash)
 	}
 
 	if err := f.forkGraph.DumpEnvelopeOnDisk(beaconBlockRoot, signedEnvelope); err != nil {

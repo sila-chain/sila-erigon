@@ -23,7 +23,7 @@ import (
 	"github.com/sila-chain/sila-erigon/common"
 )
 
-// Compares response of Erigon with OpenSila
+// Compares response of Erigon with OpenEthereum
 // but also can be used for comparing RPCDaemon with Geth
 // parameters:
 // needCompare - if false - doesn't call Erigon and doesn't compare responses
@@ -69,7 +69,7 @@ func BenchTraceFilter(erigonURL, oeURL string, needCompare bool, blockFrom uint6
 			}
 			// Randomly select 100 accounts
 			selects := min(len(accounts), 100)
-			for i := 0; i < selects; i++ {
+			for i := range selects {
 				idx := i
 				if len(accounts) > 100 {
 					idx = int(rnd.Int31n(int32(len(accounts))))

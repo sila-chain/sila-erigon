@@ -6,7 +6,7 @@ tests:
       fs: td
     actual:
       handler: i
-      path: /sil/v2/debug/beacon/heads
+      path: /sila/v2/debug/beacon/heads
     compare:
       exprs:
        - "actual_code == 200"
@@ -17,7 +17,7 @@ tests:
       fs: td
     actual:
       handler: i
-      path: /sil/v1/debug/fork_choice
+      path: /sila/v1/debug/fork_choice
     compare:
       exprs:
        - "actual_code == 200"

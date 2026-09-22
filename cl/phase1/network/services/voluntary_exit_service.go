@@ -90,7 +90,7 @@ func (s *voluntaryExitService) DecodeGossipMessage(pid peer.ID, data []byte, ver
 }
 
 func (s *voluntaryExitService) ProcessMessage(ctx context.Context, subnet *uint64, msg *SignedVoluntaryExitForGossip) error {
-	// ref: https://github.com/sila-chain/consensus-specs/blob/dev/specs/phase0/p2p-interface.md#voluntary_exit
+	// ref: https://github.com/ethereum/consensus-specs/blob/dev/specs/phase0/p2p-interface.md#voluntary_exit
 	voluntaryExit := msg.SignedVoluntaryExit.VoluntaryExit
 
 	// [IGNORE] The voluntary exit is the first valid voluntary exit received for the validator with index signed_voluntary_exit.message.validator_index.
@@ -104,7 +104,7 @@ func (s *voluntaryExitService) ProcessMessage(ctx context.Context, subnet *uint6
 		domain      []byte
 	)
 
-	// ref: https://github.com/sila-chain/consensus-specs/blob/dev/specs/phase0/beacon-chain.md#voluntary-exits
+	// ref: https://github.com/ethereum/consensus-specs/blob/dev/specs/phase0/beacon-chain.md#voluntary-exits
 	// def process_voluntary_exit(state: BeaconState, signed_voluntary_exit: SignedVoluntaryExit) -> None:
 	if err := s.syncedDataManager.ViewHeadState(func(state *state.CachingBeaconState) error {
 		val, err := state.ValidatorForValidatorIndex(int(voluntaryExit.ValidatorIndex))

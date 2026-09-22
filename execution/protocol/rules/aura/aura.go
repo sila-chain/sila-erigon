@@ -41,7 +41,7 @@ import (
 	"github.com/sila-chain/sila-erigon/execution/tracing"
 	"github.com/sila-chain/sila-erigon/execution/types"
 	"github.com/sila-chain/sila-erigon/execution/types/accounts"
-	"github.com/sila-chain/sila-erigon/execution/vm/savmtypes"
+	"github.com/sila-chain/sila-erigon/execution/vm/evmtypes"
 	"github.com/sila-chain/sila-erigon/rpc"
 )
 
@@ -726,7 +726,9 @@ func (c *AuRa) applyRewards(header *types.Header, state *state.IntraBlockState, 
 		return err
 	}
 	for _, r := range rewards {
-		state.AddBalance(r.Beneficiary, r.Amount, tracing.BalanceIncreaseRewardMineBlock)
+		if err := state.AddBalance(r.Beneficiary, r.Amount, tracing.BalanceIncreaseRewardMineBlock); err != nil {
+			return err
+		}
 	}
 	return nil
 }
@@ -1063,7 +1065,7 @@ func encodeSigHeader(w io.Writer, header *types.Header) {
 	}
 }
 
-// See https://opensila.github.io/Permissioning.html#gas-price
+// See https://openethereum.github.io/Permissioning.html#gas-price
 // This is thread-safe: it only accesses the `certifier` which is used behind a RWLock
 func (c *AuRa) IsServiceTransaction(sender accounts.Address, syscall rules.SystemCall) bool {
 	c.certifierLock.Lock()
@@ -1204,11 +1206,11 @@ func (c *AuRa) ExecuteSystemWithdrawals(withdrawals []*types.Withdrawal, syscall
 	return err
 }
 
-func (c *AuRa) GetTransferFunc() savmtypes.TransferFunc {
+func (c *AuRa) GetTransferFunc() evmtypes.TransferFunc {
 	return misc.Transfer
 }
 
-func (c *AuRa) GetPostApplyMessageFunc() savmtypes.PostApplyMessageFunc {
+func (c *AuRa) GetPostApplyMessageFunc() evmtypes.PostApplyMessageFunc {
 	return nil
 }
 

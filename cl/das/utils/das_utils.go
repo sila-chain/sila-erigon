@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"slices"
 
-	gosilkzg "github.com/crate-crypto/go-sil-kzg"
+	goethkzg "github.com/crate-crypto/go-eth-kzg"
 	"github.com/holiman/uint256"
 
 	"github.com/sila-chain/sila-erigon/cl/clparams"
@@ -43,7 +43,7 @@ func GetCustodyGroups(nodeID enode.ID, custodyGroupCount uint64) ([]CustodyIndex
 		idBytes := currentID.Bytes32()
 		// Reverse the bytes to convert from big-endian to little-endian.
 		// This ensures compatibility with the hashing process that follows.
-		for i := 0; i < len(idBytes)/2; i++ {
+		for i := range len(idBytes) / 2 {
 			idBytes[i], idBytes[len(idBytes)-i-1] = idBytes[len(idBytes)-i-1], idBytes[i]
 		}
 		hash := sha256.Sum256(idBytes[:])
@@ -82,7 +82,7 @@ func ComputeColumnsForCustodyGroup(custodyGroup CustodyIndex) ([]ColumnIndex, er
 	columnsPerGroup := numberOfColumns / numberOfCustodyGroups
 	columns := make([]ColumnIndex, columnsPerGroup)
 
-	for i := ColumnIndex(0); i < columnsPerGroup; i++ {
+	for i := range columnsPerGroup {
 		columns[i] = numberOfCustodyGroups*i + custodyGroup
 	}
 
@@ -119,7 +119,7 @@ func RecoverMatrix(partialMatrix []cltypes.MatrixEntry, blobCount uint64) ([][]c
 	matrix := make([][]cltypes.MatrixEntry, 0, blobCount)
 
 	// Process each blob row
-	for blobIndex := uint64(0); blobIndex < blobCount; blobIndex++ {
+	for blobIndex := range blobCount {
 		// Get cells and column indices for this blob row
 		var cellIndices []ColumnIndex
 		var cells []cltypes.Cell
@@ -152,11 +152,11 @@ func RecoverMatrix(partialMatrix []cltypes.MatrixEntry, blobCount uint64) ([][]c
 	return matrix, nil
 }
 
-// RecoverCellsAndKZGProofs uses the go-sil-kzg library to recover the cells and proofs.
+// RecoverCellsAndKZGProofs uses the go-eth-kzg library to recover the cells and proofs.
 func RecoverCellsAndKZGProofs(cellIndices []ColumnIndex, cells []cltypes.Cell) ([]cltypes.Cell, []cltypes.KZGProof, error) {
-	ckzgCells := make([]*gosilkzg.Cell, len(cells))
+	ckzgCells := make([]*goethkzg.Cell, len(cells))
 	for i := range cells {
-		ckzgCells[i] = (*gosilkzg.Cell)(&cells[i])
+		ckzgCells[i] = (*goethkzg.Cell)(&cells[i])
 	}
 
 	// recover cells and proofs
@@ -177,9 +177,9 @@ func RecoverCellsAndKZGProofs(cellIndices []ColumnIndex, cells []cltypes.Cell) (
 	return convertCells, convertProofs, nil
 }
 
-// ComputeCellsAndKZGProofs uses the go-sil-kzg library to compute the cells and proofs.
+// ComputeCellsAndKZGProofs uses the go-eth-kzg library to compute the cells and proofs.
 func ComputeCellsAndKZGProofs(blob []byte) ([]cltypes.Cell, []cltypes.KZGProof, error) {
-	ckzgBlob := gosilkzg.Blob{}
+	ckzgBlob := goethkzg.Blob{}
 	if len(blob) != len(ckzgBlob) {
 		return nil, nil, fmt.Errorf("blob length mismatch: %d != %d", len(blob), len(ckzgBlob))
 	}

@@ -43,15 +43,20 @@ import (
 )
 
 func newBaseApiForTest(m *execmoduletester.ExecModuleTester) *BaseAPI {
-	return NewBaseApi(nil, m.StateCache, m.BlockReader, false, rpccfg.DefaultSavmCallTimeout, m.Engine, m.Dirs, nil, 0, 0, 0)
+	return NewBaseApi(nil, m.StateCache, m.BlockReader, m.Engine, nil, &rpccfg.BaseApiConfig{Dirs: m.Dirs})
 }
 
 func newBaseApiWithLimits(m *execmoduletester.ExecModuleTester, rangeLimit, maxResults, logQueryLimit int) *BaseAPI {
-	return NewBaseApi(nil, m.StateCache, m.BlockReader, false, rpccfg.DefaultSavmCallTimeout, m.Engine, m.Dirs, nil, rangeLimit, maxResults, logQueryLimit)
+	return NewBaseApi(nil, m.StateCache, m.BlockReader, m.Engine, nil, &rpccfg.BaseApiConfig{
+		Dirs:              m.Dirs,
+		BlockRangeLimit:   rangeLimit,
+		GetLogsMaxResults: maxResults,
+		LogQueryLimit:     logQueryLimit,
+	})
 }
 
-func newSilApiForTest(base *BaseAPI, db kv.TemporalRoDB, txPool txpoolproto.TxpoolClient, mining txpoolproto.MiningClient) *APIImpl {
-	cfg := &SilApiConfig{
+func newEthApiForTest(base *BaseAPI, db kv.TemporalRoDB, txPool txpoolproto.TxpoolClient, mining txpoolproto.MiningClient) *APIImpl {
+	cfg := &rpccfg.SilApiConfig{
 		GasCap:                      5000000,
 		FeeCap:                      silconfig.Defaults.RPCTxFeeCap,
 		ReturnDataLimit:             100_000,
@@ -61,7 +66,26 @@ func newSilApiForTest(base *BaseAPI, db kv.TemporalRoDB, txPool txpoolproto.Txpo
 		RpcTxSyncDefaultTimeout:     20 * time.Second,
 		RpcTxSyncMaxTimeout:         1 * time.Minute,
 	}
-	return NewSilAPI(base, db, nil, txPool, mining, cfg, log.New())
+	return NewEthAPI(base, db, nil, txPool, mining, cfg, log.New())
+}
+
+func TestNewBaseApiEvmCallTimeout(t *testing.T) {
+	m, _, _ := rpcdaemontest.CreateTestExecModule(t)
+
+	t.Run("zero is normalized to default", func(t *testing.T) {
+		base := NewBaseApi(nil, m.StateCache, m.BlockReader, m.Engine, nil, &rpccfg.BaseApiConfig{Dirs: m.Dirs})
+		assert.Equal(t, rpccfg.DefaultEvmCallTimeout, base.evmCallTimeout)
+	})
+
+	t.Run("explicit value is preserved", func(t *testing.T) {
+		base := NewBaseApi(nil, m.StateCache, m.BlockReader, m.Engine, nil, &rpccfg.BaseApiConfig{Dirs: m.Dirs, EvmCallTimeout: 42 * time.Second})
+		assert.Equal(t, 42*time.Second, base.evmCallTimeout)
+	})
+
+	t.Run("nil config falls back to defaults", func(t *testing.T) {
+		base := NewBaseApi(nil, m.StateCache, m.BlockReader, m.Engine, nil, nil)
+		assert.Equal(t, rpccfg.DefaultEvmCallTimeout, base.evmCallTimeout)
+	})
 }
 
 func TestGetBalanceChangesInBlock(t *testing.T) {
@@ -89,7 +113,7 @@ func TestGetBalanceChangesInBlock(t *testing.T) {
 func TestGetTransactionReceipt(t *testing.T) {
 	m, _, _ := rpcdaemontest.CreateTestExecModule(t)
 	stateCache := kvcache.New(kvcache.DefaultCoherentConfig)
-	api := newSilApiForTest(NewBaseApi(nil, stateCache, m.BlockReader, false, rpccfg.DefaultSavmCallTimeout, m.Engine, m.Dirs, nil, 0, 0, 0), m.DB, nil, nil)
+	api := newEthApiForTest(NewBaseApi(nil, stateCache, m.BlockReader, m.Engine, nil, &rpccfg.BaseApiConfig{Dirs: m.Dirs}), m.DB, nil, nil)
 	// Call GetTransactionReceipt for transaction which is not in the database
 	if _, err := api.GetTransactionReceipt(context.Background(), common.Hash{}); err != nil {
 		t.Errorf("calling GetTransactionReceipt with empty hash: %v", err)
@@ -98,7 +122,7 @@ func TestGetTransactionReceipt(t *testing.T) {
 
 func TestGetTransactionReceiptUnprotected(t *testing.T) {
 	m, _, _ := rpcdaemontest.CreateTestExecModule(t)
-	api := newSilApiForTest(newBaseApiForTest(m), m.DB, nil, nil)
+	api := newEthApiForTest(newBaseApiForTest(m), m.DB, nil, nil)
 	// Call GetTransactionReceipt for un-protected transaction
 	if _, err := api.GetTransactionReceipt(context.Background(), common.HexToHash("0x3f3cb8a0e13ed2481f97f53f7095b9cbc78b6ffb779f2d3e565146371a8830ea")); err != nil {
 		t.Errorf("calling GetTransactionReceipt for unprotected tx: %v", err)
@@ -110,7 +134,7 @@ func TestGetTransactionReceiptUnprotected(t *testing.T) {
 func TestGetStorageAt_ByBlockNumber_WithRequireCanonicalDefault(t *testing.T) {
 	assert := assert.New(t)
 	m, _, _ := rpcdaemontest.CreateTestExecModule(t)
-	api := newSilApiForTest(newBaseApiForTest(m), m.DB, nil, nil)
+	api := newEthApiForTest(newBaseApiForTest(m), m.DB, nil, nil)
 	addr := common.HexToAddress("0x71562b71999873db5b286df957af199ec94617f7")
 
 	result, err := api.GetStorageAt(context.Background(), addr, "0x0", bnhPtr(rpc.BlockNumberOrHashWithNumber(0)))
@@ -124,7 +148,7 @@ func TestGetStorageAt_ByBlockNumber_WithRequireCanonicalDefault(t *testing.T) {
 func TestGetStorageAt_ByBlockHash_WithRequireCanonicalDefault(t *testing.T) {
 	assert := assert.New(t)
 	m, _, _ := rpcdaemontest.CreateTestExecModule(t)
-	api := newSilApiForTest(newBaseApiForTest(m), m.DB, nil, nil)
+	api := newEthApiForTest(newBaseApiForTest(m), m.DB, nil, nil)
 	addr := common.HexToAddress("0x71562b71999873db5b286df957af199ec94617f7")
 
 	result, err := api.GetStorageAt(context.Background(), addr, "0x0", bnhPtr(rpc.BlockNumberOrHashWithHash(m.Genesis.Hash(), false)))
@@ -138,7 +162,7 @@ func TestGetStorageAt_ByBlockHash_WithRequireCanonicalDefault(t *testing.T) {
 func TestGetStorageAt_ByBlockHash_WithRequireCanonicalTrue(t *testing.T) {
 	assert := assert.New(t)
 	m, _, _ := rpcdaemontest.CreateTestExecModule(t)
-	api := newSilApiForTest(newBaseApiForTest(m), m.DB, nil, nil)
+	api := newEthApiForTest(newBaseApiForTest(m), m.DB, nil, nil)
 	addr := common.HexToAddress("0x71562b71999873db5b286df957af199ec94617f7")
 
 	result, err := api.GetStorageAt(context.Background(), addr, "0x0", bnhPtr(rpc.BlockNumberOrHashWithHash(m.Genesis.Hash(), true)))
@@ -154,7 +178,7 @@ func TestGetStorageAt_ByBlockHash_WithRequireCanonicalDefault_BlockNotFoundError
 		t.Skip("slow test")
 	}
 	m, _, _ := rpcdaemontest.CreateTestExecModule(t)
-	api := newSilApiForTest(newBaseApiForTest(m), m.DB, nil, nil)
+	api := newEthApiForTest(newBaseApiForTest(m), m.DB, nil, nil)
 	addr := common.HexToAddress("0x71562b71999873db5b286df957af199ec94617f7")
 
 	offChain, err := blockgen.GenerateChain(m.ChainConfig, m.Genesis, m.Engine, m.DB, 1, func(i int, block *blockgen.BlockGen) {
@@ -175,7 +199,7 @@ func TestGetStorageAt_ByBlockHash_WithRequireCanonicalDefault_BlockNotFoundError
 
 func TestGetStorageAt_ByBlockHash_WithRequireCanonicalTrue_BlockNotFoundError(t *testing.T) {
 	m, _, _ := rpcdaemontest.CreateTestExecModule(t)
-	api := newSilApiForTest(newBaseApiForTest(m), m.DB, nil, nil)
+	api := newEthApiForTest(newBaseApiForTest(m), m.DB, nil, nil)
 	addr := common.HexToAddress("0x71562b71999873db5b286df957af199ec94617f7")
 
 	offChain, err := blockgen.GenerateChain(m.ChainConfig, m.Genesis, m.Engine, m.DB, 1, func(i int, block *blockgen.BlockGen) {
@@ -197,7 +221,7 @@ func TestGetStorageAt_ByBlockHash_WithRequireCanonicalTrue_BlockNotFoundError(t 
 func TestGetStorageAt_ByBlockHash_WithRequireCanonicalDefault_NonCanonicalBlock(t *testing.T) {
 	assert := assert.New(t)
 	m, _, orphanedChain := rpcdaemontest.CreateTestExecModule(t)
-	api := newSilApiForTest(newBaseApiForTest(m), m.DB, nil, nil)
+	api := newEthApiForTest(newBaseApiForTest(m), m.DB, nil, nil)
 	addr := common.HexToAddress("0x71562b71999873db5b286df957af199ec94617f7")
 
 	orphanedBlock := orphanedChain[0].Blocks[0]
@@ -216,7 +240,7 @@ func TestGetStorageAt_ByBlockHash_WithRequireCanonicalDefault_NonCanonicalBlock(
 
 func TestGetStorageAt_ByBlockHash_WithRequireCanonicalTrue_NonCanonicalBlock(t *testing.T) {
 	m, _, orphanedChain := rpcdaemontest.CreateTestExecModule(t)
-	api := newSilApiForTest(newBaseApiForTest(m), m.DB, nil, nil)
+	api := newEthApiForTest(newBaseApiForTest(m), m.DB, nil, nil)
 	addr := common.HexToAddress("0x71562b71999873db5b286df957af199ec94617f7")
 
 	orphanedBlock := orphanedChain[0].Blocks[0]
@@ -232,7 +256,7 @@ func TestGetStorageAt_ByBlockHash_WithRequireCanonicalTrue_NonCanonicalBlock(t *
 
 func TestCall_ByBlockHash_WithRequireCanonicalDefault_NonCanonicalBlock(t *testing.T) {
 	m, _, orphanedChain := rpcdaemontest.CreateTestExecModule(t)
-	api := newSilApiForTest(newBaseApiForTest(m), m.DB, nil, nil)
+	api := newEthApiForTest(newBaseApiForTest(m), m.DB, nil, nil)
 	from := common.HexToAddress("0x71562b71999873db5b286df957af199ec94617f7")
 	to := common.HexToAddress("0x0d3ab14bbad3d99f4203bd7a11acb94882050e7e")
 
@@ -246,7 +270,7 @@ func TestCall_ByBlockHash_WithRequireCanonicalDefault_NonCanonicalBlock(t *testi
 		To:   &to,
 	}, blockNumberOrHashRef, nil, nil); err != nil {
 		if fmt.Sprintf("%v", err) != fmt.Sprintf("hash %s is not currently canonical", orphanedBlock.Hash().String()[2:]) {
-			/* Not sure. Here https://github.com/sila-chain/SIPs/blob/master/SIPS/sip-1898.md it is not explicitly said that
+			/* Not sure. Here https://github.com/ethereum/SIPs/blob/master/SIPS/sip-1898.md it is not explicitly said that
 			   sil_call should only work with canonical blocks.
 			   But since there is no point in changing the state of non-canonical block, it ignores RequireCanonical. */
 			t.Errorf("wrong error: %v", err)
@@ -258,7 +282,7 @@ func TestCall_ByBlockHash_WithRequireCanonicalDefault_NonCanonicalBlock(t *testi
 
 func TestCall_ByBlockHash_WithRequireCanonicalTrue_NonCanonicalBlock(t *testing.T) {
 	m, _, orphanedChain := rpcdaemontest.CreateTestExecModule(t)
-	api := newSilApiForTest(newBaseApiForTest(m), m.DB, nil, nil)
+	api := newEthApiForTest(newBaseApiForTest(m), m.DB, nil, nil)
 	from := common.HexToAddress("0x71562b71999873db5b286df957af199ec94617f7")
 	to := common.HexToAddress("0x0d3ab14bbad3d99f4203bd7a11acb94882050e7e")
 
@@ -292,7 +316,7 @@ func (m mockBridgeReader) EventTxnLookup(context.Context, common.Hash) (uint64, 
 
 func TestGetStorageValues_HappyPath(t *testing.T) {
 	m, _, _ := rpcdaemontest.CreateTestExecModule(t)
-	api := newSilApiForTest(newBaseApiForTest(m), m.DB, nil, nil)
+	api := newEthApiForTest(newBaseApiForTest(m), m.DB, nil, nil)
 
 	addr1 := common.HexToAddress("0x71562b71999873db5b286df957af199ec94617f7")
 	slot0 := common.Hash{}
@@ -316,7 +340,7 @@ func TestGetStorageValues_HappyPath(t *testing.T) {
 
 func TestGetStorageValues_MultipleAddresses(t *testing.T) {
 	m, _, _ := rpcdaemontest.CreateTestExecModule(t)
-	api := newSilApiForTest(newBaseApiForTest(m), m.DB, nil, nil)
+	api := newEthApiForTest(newBaseApiForTest(m), m.DB, nil, nil)
 	addr1 := common.HexToAddress("0x71562b71999873db5b286df957af199ec94617f7")
 	addr2 := common.HexToAddress("0x1000000000000000000000000000000000000001")
 	addr3 := common.HexToAddress("0x2000000000000000000000000000000000000002")
@@ -349,7 +373,7 @@ func TestGetStorageValues_MultipleAddresses(t *testing.T) {
 
 func TestGetStorageValues_MissingSlotReturnsZero(t *testing.T) {
 	m, _, _ := rpcdaemontest.CreateTestExecModule(t)
-	api := newSilApiForTest(newBaseApiForTest(m), m.DB, nil, nil)
+	api := newEthApiForTest(newBaseApiForTest(m), m.DB, nil, nil)
 
 	addr1 := common.HexToAddress("0x71562b71999873db5b286df957af199ec94617f7")
 	latest := rpc.BlockNumberOrHashWithNumber(rpc.LatestBlockNumber)
@@ -367,7 +391,7 @@ func TestGetStorageValues_MissingSlotReturnsZero(t *testing.T) {
 
 func TestGetStorageValues_EmptyRequestReturnsError(t *testing.T) {
 	m, _, _ := rpcdaemontest.CreateTestExecModule(t)
-	api := newSilApiForTest(newBaseApiForTest(m), m.DB, nil, nil)
+	api := newEthApiForTest(newBaseApiForTest(m), m.DB, nil, nil)
 
 	latest := rpc.BlockNumberOrHashWithNumber(rpc.LatestBlockNumber)
 
@@ -382,7 +406,7 @@ func TestGetStorageValues_EmptyRequestReturnsError(t *testing.T) {
 
 func TestGetStorageValues_ExceedingSlotLimitReturnsError(t *testing.T) {
 	m, _, _ := rpcdaemontest.CreateTestExecModule(t)
-	api := newSilApiForTest(newBaseApiForTest(m), m.DB, nil, nil)
+	api := newEthApiForTest(newBaseApiForTest(m), m.DB, nil, nil)
 
 	addr1 := common.HexToAddress("0x71562b71999873db5b286df957af199ec94617f7")
 	latest := rpc.BlockNumberOrHashWithNumber(rpc.LatestBlockNumber)
@@ -402,7 +426,7 @@ func TestGetStorageValues_ExceedingSlotLimitReturnsError(t *testing.T) {
 
 func TestGetStorageValues_ByBlockHash_NonCanonicalBlock(t *testing.T) {
 	m, _, orphanedChain := rpcdaemontest.CreateTestExecModule(t)
-	api := newSilApiForTest(newBaseApiForTest(m), m.DB, nil, nil)
+	api := newEthApiForTest(newBaseApiForTest(m), m.DB, nil, nil)
 
 	addr1 := common.HexToAddress("0x71562b71999873db5b286df957af199ec94617f7")
 	orphanedBlock := orphanedChain[0].Blocks[0]
@@ -423,7 +447,7 @@ func TestGetStorageValues_ByBlockHash_NonCanonicalBlock(t *testing.T) {
 
 func TestGetStorageValues_ByBlockHash_WithRequireCanonicalTrue_NonCanonicalBlock(t *testing.T) {
 	m, _, orphanedChain := rpcdaemontest.CreateTestExecModule(t)
-	api := newSilApiForTest(newBaseApiForTest(m), m.DB, nil, nil)
+	api := newEthApiForTest(newBaseApiForTest(m), m.DB, nil, nil)
 
 	addr1 := common.HexToAddress("0x71562b71999873db5b286df957af199ec94617f7")
 	orphanedBlock := orphanedChain[0].Blocks[0]
@@ -444,7 +468,7 @@ func TestGetStorageValues_ByBlockHash_WithRequireCanonicalTrue_NonCanonicalBlock
 
 func TestGetStorageValues_PrunedBlockReturnsError(t *testing.T) {
 	m, _, _ := rpcdaemontest.CreateTestExecModule(t)
-	api := newSilApiForTest(newBaseApiForTest(m), m.DB, nil, nil)
+	api := newEthApiForTest(newBaseApiForTest(m), m.DB, nil, nil)
 
 	addr1 := common.HexToAddress("0x71562b71999873db5b286df957af199ec94617f7")
 
@@ -470,7 +494,7 @@ func bnhPtr(b rpc.BlockNumberOrHash) *rpc.BlockNumberOrHash { return &b }
 func TestStateMethods_OmittedBlockDefaultsToLatest(t *testing.T) {
 	a := assert.New(t)
 	m, _, _ := rpcdaemontest.CreateTestExecModule(t)
-	api := newSilApiForTest(newBaseApiForTest(m), m.DB, nil, nil)
+	api := newEthApiForTest(newBaseApiForTest(m), m.DB, nil, nil)
 	ctx := context.Background()
 	addr := common.HexToAddress("0x71562b71999873db5b286df957af199ec94617f7")
 	latest := rpc.BlockNumberOrHashWithNumber(rpc.LatestBlockNumber)

@@ -36,8 +36,8 @@ func TestSlotData(t *testing.T) {
 	require.NoError(t, err)
 	m := &SlotData{
 		Version:                       clparams.ElectraVersion,
-		Sil1Data:                      &cltypes.Sil1Data{},
-		Sil1DepositIndex:              1,
+		Eth1Data:                      &cltypes.Eth1Data{},
+		Eth1DepositIndex:              1,
 		NextWithdrawalIndex:           2,
 		NextWithdrawalValidatorIndex:  3,
 		DepositRequestsStartIndex:     4,
@@ -65,8 +65,8 @@ func TestSlotDataGloas(t *testing.T) {
 	require.NoError(t, err)
 	m := &SlotData{
 		Version:                       clparams.GloasVersion,
-		Sil1Data:                      &cltypes.Sil1Data{},
-		Sil1DepositIndex:              1,
+		Eth1Data:                      &cltypes.Eth1Data{},
+		Eth1DepositIndex:              1,
 		NextWithdrawalIndex:           2,
 		NextWithdrawalValidatorIndex:  3,
 		DepositRequestsStartIndex:     4,
@@ -94,8 +94,8 @@ func TestSlotDataGloasDefaultHash(t *testing.T) {
 	// Test with zero-value hash to ensure it round-trips correctly
 	m := &SlotData{
 		Version:                       clparams.GloasVersion,
-		Sil1Data:                      &cltypes.Sil1Data{},
-		Sil1DepositIndex:              0,
+		Eth1Data:                      &cltypes.Eth1Data{},
+		Eth1DepositIndex:              0,
 		NextWithdrawalIndex:           0,
 		NextWithdrawalValidatorIndex:  0,
 		DepositRequestsStartIndex:     0,
@@ -118,7 +118,7 @@ func TestSlotDataGloasDefaultHash(t *testing.T) {
 }
 
 // TestSlotDataGloasAllFieldsNonZero verifies that every GLOAS field round-trips
-// correctly when all fields carry non-trivial values (including Sil1Data with
+// correctly when all fields carry non-trivial values (including Eth1Data with
 // non-zero sub-fields and large uint64 values).
 func TestSlotDataGloasAllFieldsNonZero(t *testing.T) {
 	s, err := initial_state.GetGenesisState(chainspec.SilaMainnetChainID)
@@ -126,14 +126,14 @@ func TestSlotDataGloasAllFieldsNonZero(t *testing.T) {
 
 	m := &SlotData{
 		Version: clparams.GloasVersion,
-		Sil1Data: &cltypes.Sil1Data{
+		Eth1Data: &cltypes.Eth1Data{
 			Root:         common.HexToHash("0x1111111111111111111111111111111111111111111111111111111111111111"),
 			DepositCount: 999,
 			BlockHash:    common.HexToHash("0x2222222222222222222222222222222222222222222222222222222222222222"),
 		},
-		Sil1DepositIndex:              100,
+		Eth1DepositIndex:              100,
 		ValidatorLength:               200,
-		Sil1DataLength:                300,
+		Eth1DataLength:                300,
 		NextWithdrawalIndex:           400,
 		NextWithdrawalValidatorIndex:  500,
 		DepositRequestsStartIndex:     600,
@@ -178,8 +178,8 @@ func TestSlotDataPreGloasDoesNotIncludeGloasFields(t *testing.T) {
 		t.Run(version.String(), func(t *testing.T) {
 			m := &SlotData{
 				Version:                       version,
-				Sil1Data:                      &cltypes.Sil1Data{},
-				Sil1DepositIndex:              1,
+				Eth1Data:                      &cltypes.Eth1Data{},
+				Eth1DepositIndex:              1,
 				NextWithdrawalIndex:           2,
 				NextWithdrawalValidatorIndex:  3,
 				DepositRequestsStartIndex:     4,
@@ -206,7 +206,7 @@ func TestSlotDataPreGloasDoesNotIncludeGloasFields(t *testing.T) {
 
 			// Non-GLOAS fields must survive the round-trip.
 			require.Equal(t, version, m2.Version)
-			require.Equal(t, uint64(1), m2.Sil1DepositIndex)
+			require.Equal(t, uint64(1), m2.Eth1DepositIndex)
 			require.Equal(t, uint64(2), m2.NextWithdrawalIndex)
 			require.Equal(t, uint64(3), m2.NextWithdrawalValidatorIndex)
 			require.Equal(t, uint64(4), m2.DepositRequestsStartIndex)
@@ -222,8 +222,8 @@ func TestSlotDataGloasEncodesMoreBytesThanElectra(t *testing.T) {
 	base := func(v clparams.StateVersion) *SlotData {
 		return &SlotData{
 			Version:                       v,
-			Sil1Data:                      &cltypes.Sil1Data{},
-			Sil1DepositIndex:              1,
+			Eth1Data:                      &cltypes.Eth1Data{},
+			Eth1DepositIndex:              1,
 			NextWithdrawalIndex:           2,
 			NextWithdrawalValidatorIndex:  3,
 			DepositRequestsStartIndex:     4,
@@ -264,8 +264,8 @@ func TestSlotDataReadSlotDataRoundTrip(t *testing.T) {
 			name: "Electra",
 			sd: &SlotData{
 				Version:                       clparams.ElectraVersion,
-				Sil1Data:                      &cltypes.Sil1Data{},
-				Sil1DepositIndex:              10,
+				Eth1Data:                      &cltypes.Eth1Data{},
+				Eth1DepositIndex:              10,
 				NextWithdrawalIndex:           20,
 				NextWithdrawalValidatorIndex:  30,
 				DepositRequestsStartIndex:     40,
@@ -281,8 +281,8 @@ func TestSlotDataReadSlotDataRoundTrip(t *testing.T) {
 			name: "GLOAS",
 			sd: &SlotData{
 				Version:                       clparams.GloasVersion,
-				Sil1Data:                      &cltypes.Sil1Data{},
-				Sil1DepositIndex:              10,
+				Eth1Data:                      &cltypes.Eth1Data{},
+				Eth1DepositIndex:              10,
 				NextWithdrawalIndex:           20,
 				NextWithdrawalValidatorIndex:  30,
 				DepositRequestsStartIndex:     40,
@@ -331,8 +331,8 @@ func TestSlotDataReadSlotDataPreGloasReturnsZeroGloasFields(t *testing.T) {
 
 	m := &SlotData{
 		Version:                       clparams.ElectraVersion,
-		Sil1Data:                      &cltypes.Sil1Data{},
-		Sil1DepositIndex:              1,
+		Eth1Data:                      &cltypes.Eth1Data{},
+		Eth1DepositIndex:              1,
 		NextWithdrawalIndex:           2,
 		NextWithdrawalValidatorIndex:  3,
 		DepositRequestsStartIndex:     4,
@@ -367,6 +367,6 @@ func TestSlotDataReadSlotDataPreGloasReturnsZeroGloasFields(t *testing.T) {
 
 	// But pre-GLOAS fields survived
 	require.Equal(t, clparams.ElectraVersion, sd.Version)
-	require.Equal(t, uint64(1), sd.Sil1DepositIndex)
+	require.Equal(t, uint64(1), sd.Eth1DepositIndex)
 	require.Equal(t, uint64(9), sd.EarliestConsolidationEpoch)
 }

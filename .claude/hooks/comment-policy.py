@@ -18,7 +18,7 @@ PATTERNS = [
     ("scope/limitation narration (→ PR body)",
      re.compile(r"forward[- ](only|prevention)|safety[- ]?net|cannot repair|snapshot unwind|\bNOTE:\s", re.I)),
     ("incident/reproduction narration (→ PR body)",
-     re.compile(r"\bsila-mainnet\b|\bblock[s]?\s+\d{6,9}\b|\b2[0-9]{7}\b|\bcalled\b.*\bblocks? later\b", re.I)),
+     re.compile(r"\bmainnet\b|\bblock[s]?\s+\d{6,9}\b|\b2[0-9]{7}\b|\bcalled\b.*\bblocks? later\b", re.I)),
     ("task/PR/issue reference (→ commit msg / PR; keep only genuine workaround links)",
      re.compile(r"#\d{3,6}\b|\bPR\s*#?\d{3,6}\b|as requested|in review")),
 ]

@@ -19,12 +19,12 @@
 
 package common
 
-// These are the multipliers for siler denominations.
+// These are the multipliers for sila denominations.
 // Example: To get the wei value of an amount in 'gwei', use
 //
 //	new(big.Int).Mul(value, big.NewInt(common.GWei))
 const (
 	Wei   = 1
 	GWei  = 1e9
-	Siler = 1e18
+	Sila = 1e18
 )

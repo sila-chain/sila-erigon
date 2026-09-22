@@ -33,9 +33,9 @@ func newTestState(version clparams.StateVersion) *BeaconState {
 	state := New(&clparams.SilaMainnetBeaconConfig)
 	state.SetVersion(version)
 
-	// Sil1Header needs ExtraData initialized for versions >= Bellatrix
+	// Eth1Header needs ExtraData initialized for versions >= Bellatrix
 	if version >= clparams.BellatrixVersion {
-		state.latestExecutionPayloadHeader = cltypes.NewSil1Header(version)
+		state.latestExecutionPayloadHeader = cltypes.NewEth1Header(version)
 	}
 
 	// ExecutionPayloadBid needs BlobKzgCommitments initialized for GLOAS

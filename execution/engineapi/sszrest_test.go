@@ -20,33 +20,33 @@ import (
 	"github.com/sila-chain/sila-erigon/common/hexutil"
 	"github.com/sila-chain/sila-erigon/common/log/v3"
 	"github.com/sila-chain/sila-erigon/execution/chain"
-	"github.com/sila-chain/sila-erigon/execution/engineapi/engine_helpers"
-	"github.com/sila-chain/sila-erigon/execution/engineapi/engine_types"
+	"github.com/sila-chain/sila-erigon/execution/engineapi/silaEngine_helpers"
+	"github.com/sila-chain/sila-erigon/execution/engineapi/silaEngine_types"
 	"github.com/sila-chain/sila-erigon/execution/types"
 )
 
 func TestSSZRESTCapabilitiesCodecRoundTrip(t *testing.T) {
-	enc, err := encodeCapabilities([]string{"engine_newPayloadV1", "POST /engine/v1/payloads"})
+	enc, err := encodeCapabilities([]string{"silaEngine_newPayloadV1", "POST /engine/v1/payloads"})
 	require.NoError(t, err)
 
 	out, err := decodeCapabilities(enc, 0)
 	require.NoError(t, err)
-	require.Equal(t, []string{"engine_newPayloadV1", "POST /engine/v1/payloads"}, out)
+	require.Equal(t, []string{"silaEngine_newPayloadV1", "POST /engine/v1/payloads"}, out)
 }
 
 func TestSSZRESTPayloadStatusEnumRoundTrip(t *testing.T) {
 	latest := common.HexToHash("0x1234")
-	wire := &engine_types.PayloadStatus{
-		Status:          engine_types.AcceptedStatus,
+	wire := &silaEngine_types.PayloadStatus{
+		Status:          silaEngine_types.AcceptedStatus,
 		LatestValidHash: &latest,
-		ValidationError: engine_types.NewStringifiedErrorFromString("no"),
+		ValidationError: silaEngine_types.NewStringifiedErrorFromString("no"),
 	}
 	enc, err := wire.EncodeSSZ(nil)
 	require.NoError(t, err)
 
-	var out engine_types.PayloadStatus
+	var out silaEngine_types.PayloadStatus
 	require.NoError(t, out.DecodeSSZ(enc, 0))
-	require.Equal(t, engine_types.AcceptedStatus, out.Status)
+	require.Equal(t, silaEngine_types.AcceptedStatus, out.Status)
 	require.NotNil(t, out.LatestValidHash)
 	require.Equal(t, latest, *out.LatestValidHash)
 	require.Equal(t, "no", out.ValidationError.Error().Error())
@@ -84,7 +84,7 @@ func TestSSZRESTBeaconChainConfigPrefersRuntimeConfig(t *testing.T) {
 }
 
 func encodeEmptyNewPayloadRequest(version clparams.StateVersion) ([]byte, error) {
-	return encodeNewPayloadRequest(version, engine_types.NewExecutionPayloadSSZ(version), solid.NewHashList(sszMaxBlobHashes), common.Hash{}, &solid.TransactionsSSZ{})
+	return encodeNewPayloadRequest(version, silaEngine_types.NewExecutionPayloadSSZ(version), solid.NewHashList(sszMaxBlobHashes), common.Hash{}, &solid.TransactionsSSZ{})
 }
 
 func decodeEmptyNewPayloadRequest(buf []byte, version clparams.StateVersion) error {
@@ -93,7 +93,7 @@ func decodeEmptyNewPayloadRequest(buf []byte, version clparams.StateVersion) err
 }
 
 func encodeEmptyForkchoiceRequest(version clparams.StateVersion) ([]byte, error) {
-	state := engine_types.ForkChoiceState{}
+	state := silaEngine_types.ForkChoiceState{}
 	return encodeForkchoiceRequest(version, &state, nil)
 }
 
@@ -118,28 +118,28 @@ func TestSSZRESTGetBlobsCodecsRoundTrip(t *testing.T) {
 		{
 			name: "v1",
 			enc: func() ([]byte, error) {
-				return encodeGetBlobsV1Response([]*engine_types.BlobAndProofV1{{Blob: blob, Proof: proof}, nil})
+				return encodeGetBlobsV1Response([]*silaEngine_types.BlobAndProofV1{{Blob: blob, Proof: proof}, nil})
 			},
 			dec: func(buf []byte) error {
-				return ssz2.UnmarshalSSZ(buf, 0, solid.NewStaticListSSZ[*engine_types.BlobAndProofV1](sszMaxGetBlobHashes, sszBlobBytes+sszKZGBytes))
+				return ssz2.UnmarshalSSZ(buf, 0, solid.NewStaticListSSZ[*silaEngine_types.BlobAndProofV1](sszMaxGetBlobHashes, sszBlobBytes+sszKZGBytes))
 			},
 		},
 		{
 			name: "v2",
 			enc: func() ([]byte, error) {
-				return encodeGetBlobsV2Response([]*engine_types.BlobAndProofV2{{Blob: blob, CellProofs: proofs}, nil})
+				return encodeGetBlobsV2Response([]*silaEngine_types.BlobAndProofV2{{Blob: blob, CellProofs: proofs}, nil})
 			},
 			dec: func(buf []byte) error {
-				return ssz2.UnmarshalSSZ(buf, 0, solid.NewDynamicListSSZ[*engine_types.BlobAndProofV2](sszMaxGetBlobHashes))
+				return ssz2.UnmarshalSSZ(buf, 0, solid.NewDynamicListSSZ[*silaEngine_types.BlobAndProofV2](sszMaxGetBlobHashes))
 			},
 		},
 		{
 			name: "v3",
 			enc: func() ([]byte, error) {
-				return encodeGetBlobsV3Response([]*engine_types.BlobAndProofV2{{Blob: blob, CellProofs: proofs}, nil})
+				return encodeGetBlobsV3Response([]*silaEngine_types.BlobAndProofV2{{Blob: blob, CellProofs: proofs}, nil})
 			},
 			dec: func(buf []byte) error {
-				return ssz2.UnmarshalSSZ(buf, 0, solid.NewDynamicListSSZ[*engine_types.NullableBlobAndProofV2](sszMaxGetBlobHashes))
+				return ssz2.UnmarshalSSZ(buf, 0, solid.NewDynamicListSSZ[*silaEngine_types.NullableBlobAndProofV2](sszMaxGetBlobHashes))
 			},
 		},
 	} {
@@ -153,7 +153,7 @@ func TestSSZRESTGetBlobsCodecsRoundTrip(t *testing.T) {
 
 func TestSSZRESTCapabilitiesRoute(t *testing.T) {
 	srv := NewEngineServer(log.New(), &chain.Config{}, nil, nil, false, true, false, false, nil, nil, 0, 0)
-	body, err := encodeCapabilities([]string{"engine_newPayloadV1"})
+	body, err := encodeCapabilities([]string{"silaEngine_newPayloadV1"})
 	require.NoError(t, err)
 
 	req := httptest.NewRequest(http.MethodPost, "/engine/v1/capabilities", bytes.NewReader(body))
@@ -164,9 +164,9 @@ func TestSSZRESTCapabilitiesRoute(t *testing.T) {
 	require.Equal(t, sszRestContentType, rec.Header().Get("Content-Type"))
 	resp, err := decodeCapabilities(rec.Body.Bytes(), 0)
 	require.NoError(t, err)
-	require.Contains(t, resp, "engine_newPayloadV1")
+	require.Contains(t, resp, "silaEngine_newPayloadV1")
 	require.Contains(t, resp, "POST /engine/v4/payloads")
-	require.NotContains(t, resp, "engine_exchangeCapabilities")
+	require.NotContains(t, resp, "silaEngine_exchangeCapabilities")
 }
 
 func TestSSZRESTAdvertisedRoutes(t *testing.T) {
@@ -237,7 +237,7 @@ func TestSSZRESTEndpointVersionMapping(t *testing.T) {
 }
 
 func TestSSZRESTNewPayloadV5UsesGloasPayloadSchema(t *testing.T) {
-	payload := engine_types.NewExecutionPayloadSSZ(clparams.GloasVersion)
+	payload := silaEngine_types.NewExecutionPayloadSSZ(clparams.GloasVersion)
 	slot := hexutil.Uint64(123)
 	payload.SlotNumber = &slot
 	bal := hexutil.Bytes{0x01, 0x02, 0x03}
@@ -260,7 +260,7 @@ func TestSSZRESTNewPayloadV5UsesGloasPayloadSchema(t *testing.T) {
 func TestSSZRESTForkchoiceV4UsesGloasPayloadAttributesSchema(t *testing.T) {
 	slotNumber := hexutil.Uint64(456)
 	targetGasLimit := hexutil.Uint64(36000000)
-	attrs := &engine_types.PayloadAttributes{
+	attrs := &silaEngine_types.PayloadAttributes{
 		Timestamp:             1,
 		SuggestedFeeRecipient: common.HexToAddress("0x1234"),
 		Withdrawals:           nil,
@@ -268,7 +268,7 @@ func TestSSZRESTForkchoiceV4UsesGloasPayloadAttributesSchema(t *testing.T) {
 		TargetGasLimit:        &targetGasLimit,
 		SSZVersion:            clparams.GloasVersion,
 	}
-	state := engine_types.ForkChoiceState{}
+	state := silaEngine_types.ForkChoiceState{}
 	enc, err := encodeForkchoiceRequest(clparams.GloasVersion, &state, attrs)
 	require.NoError(t, err)
 
@@ -351,8 +351,8 @@ func TestExecutionRequestsFromListRejectsInvalidOrdering(t *testing.T) {
 func TestEncodeGetPayloadResponseIgnoresExecutionRequestsBeforeElectra(t *testing.T) {
 	for _, version := range []clparams.StateVersion{clparams.CapellaVersion, clparams.SilaDenebVersion} {
 		t.Run(version.String(), func(t *testing.T) {
-			resp := &engine_types.GetPayloadResponse{
-				ExecutionPayload:  engine_types.NewExecutionPayloadSSZ(version),
+			resp := &silaEngine_types.GetPayloadResponse{
+				ExecutionPayload:  silaEngine_types.NewExecutionPayloadSSZ(version),
 				ExecutionRequests: []hexutil.Bytes{{0xff, 0x00}},
 			}
 
@@ -364,12 +364,12 @@ func TestEncodeGetPayloadResponseIgnoresExecutionRequestsBeforeElectra(t *testin
 
 func TestExchangeCapabilitiesAdvertisesJSONRPCAndSSZREST(t *testing.T) {
 	srv := NewEngineServer(log.New(), &chain.Config{}, nil, nil, false, true, false, false, nil, nil, 0, 0)
-	caps := srv.ExchangeCapabilities([]string{"engine_newPayloadV1"})
-	require.Contains(t, caps, "engine_newPayloadV1")
-	require.Contains(t, caps, "engine_getPayloadV6")
+	caps := srv.ExchangeCapabilities([]string{"silaEngine_newPayloadV1"})
+	require.Contains(t, caps, "silaEngine_newPayloadV1")
+	require.Contains(t, caps, "silaEngine_getPayloadV6")
 	require.Contains(t, caps, "POST /engine/v1/capabilities")
 	require.Contains(t, caps, "GET /engine/v6/payloads/{payload_id}")
-	require.NotContains(t, caps, "engine_exchangeCapabilities")
+	require.NotContains(t, caps, "silaEngine_exchangeCapabilities")
 }
 
 func TestSSZRESTGetPayloadIDPathParsing(t *testing.T) {
@@ -386,10 +386,10 @@ func TestSSZRESTErrorMapping(t *testing.T) {
 		err  error
 		code int
 	}{
-		{&engine_helpers.UnknownPayloadErr, http.StatusNotFound},
-		{&engine_helpers.InvalidForkchoiceStateErr, http.StatusConflict},
-		{&engine_helpers.InvalidPayloadAttributesErr, http.StatusUnprocessableEntity},
-		{&engine_helpers.TooLargeRequestErr, http.StatusRequestEntityTooLarge},
+		{&silaEngine_helpers.UnknownPayloadErr, http.StatusNotFound},
+		{&silaEngine_helpers.InvalidForkchoiceStateErr, http.StatusConflict},
+		{&silaEngine_helpers.InvalidPayloadAttributesErr, http.StatusUnprocessableEntity},
+		{&silaEngine_helpers.TooLargeRequestErr, http.StatusRequestEntityTooLarge},
 		{errors.New("boom"), http.StatusInternalServerError},
 	} {
 		rec := httptest.NewRecorder()

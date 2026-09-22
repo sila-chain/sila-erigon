@@ -35,8 +35,8 @@ import (
 	"github.com/sila-chain/sila-erigon/db/kv"
 	execctx "github.com/sila-chain/sila-erigon/db/state/execctx"
 	"github.com/sila-chain/sila-erigon/execution/builder"
-	"github.com/sila-chain/sila-erigon/execution/engineapi/engine_helpers"
-	"github.com/sila-chain/sila-erigon/execution/engineapi/engine_types"
+	"github.com/sila-chain/sila-erigon/execution/engineapi/silaEngine_helpers"
+	"github.com/sila-chain/sila-erigon/execution/engineapi/silaEngine_types"
 	"github.com/sila-chain/sila-erigon/execution/execmodule"
 	"github.com/sila-chain/sila-erigon/execution/protocol/params"
 	"github.com/sila-chain/sila-erigon/execution/state"
@@ -56,17 +56,17 @@ type TestingAPI interface {
 	// transactions: nil  → draw from mempool (normal builder behaviour)
 	//               []   → build an empty block (mempool bypassed, no txs)
 	//               [...] → build a block containing exactly these transactions (strict nonce check)
-	BuildBlockV1(ctx context.Context, parentHash common.Hash, payloadAttributes *engine_types.PayloadAttributes, transactions *[]hexutil.Bytes, extraData *hexutil.Bytes) (*engine_types.GetPayloadResponse, error)
+	BuildBlockV1(ctx context.Context, parentHash common.Hash, payloadAttributes *silaEngine_types.PayloadAttributes, transactions *[]hexutil.Bytes, extraData *hexutil.Bytes) (*silaEngine_types.GetPayloadResponse, error)
 
 	// CommitBlockV1 builds a block on top of the current canonical head, inserts it into the
 	// chain, and sets it as the new head — the equivalent of BuildBlockV1 followed by
-	// engine_newPayload + engine_forkchoiceUpdated in a single call. Returns the hash of the
+	// silaEngine_newPayload + silaEngine_forkchoiceUpdated in a single call. Returns the hash of the
 	// committed block. On any failure the canonical head is left unchanged, with one
 	// exception: the fork choice update runs asynchronously in the execution module, so a
 	// busy error returned when the slot budget expires mid fork choice does not stop the
 	// head from advancing afterwards.
 	// The transactions parameter follows the same semantics as BuildBlockV1.
-	CommitBlockV1(ctx context.Context, payloadAttributes *engine_types.PayloadAttributes, transactions *[]hexutil.Bytes, extraData *hexutil.Bytes) (common.Hash, error)
+	CommitBlockV1(ctx context.Context, payloadAttributes *silaEngine_types.PayloadAttributes, transactions *[]hexutil.Bytes, extraData *hexutil.Bytes) (common.Hash, error)
 }
 
 // testingImpl is the concrete implementation of TestingAPI.
@@ -158,10 +158,10 @@ func NewTestingRPCEntry(server *EngineServer, logger log.Logger, db kv.TemporalR
 func (t *testingImpl) BuildBlockV1(
 	ctx context.Context,
 	parentHash common.Hash,
-	payloadAttributes *engine_types.PayloadAttributes,
+	payloadAttributes *silaEngine_types.PayloadAttributes,
 	transactions *[]hexutil.Bytes,
 	extraData *hexutil.Bytes,
-) (*engine_types.GetPayloadResponse, error) {
+) (*silaEngine_types.GetPayloadResponse, error) {
 	if payloadAttributes == nil {
 		return nil, &rpc.InvalidParamsError{Message: "payloadAttributes must not be null"}
 	}
@@ -189,7 +189,7 @@ func (t *testingImpl) BuildBlockV1(
 // CommitBlockV1 implements TestingAPI.
 func (t *testingImpl) CommitBlockV1(
 	ctx context.Context,
-	payloadAttributes *engine_types.PayloadAttributes,
+	payloadAttributes *silaEngine_types.PayloadAttributes,
 	transactions *[]hexutil.Bytes,
 	extraData *hexutil.Bytes,
 ) (common.Hash, error) {
@@ -262,9 +262,9 @@ func (t *testingImpl) CommitBlockV1(
 	switch status {
 	case execmodule.ExecutionStatusSuccess:
 	case execmodule.ExecutionStatusInvalidForkchoice:
-		return common.Hash{}, &engine_helpers.InvalidForkchoiceStateErr
+		return common.Hash{}, &silaEngine_helpers.InvalidForkchoiceStateErr
 	case execmodule.ExecutionStatusReorgTooDeep:
-		return common.Hash{}, &engine_helpers.ReorgTooDeepErr
+		return common.Hash{}, &silaEngine_helpers.ReorgTooDeepErr
 	default:
 		return common.Hash{}, commitStatusError("fork choice update failed", status, validationErr)
 	}
@@ -314,7 +314,7 @@ func (t *testingImpl) assembleTestingBlock(
 	ctx context.Context,
 	parentHash common.Hash,
 	parentHeader *types.Header,
-	payloadAttributes *engine_types.PayloadAttributes,
+	payloadAttributes *silaEngine_types.PayloadAttributes,
 	transactions *[]hexutil.Bytes,
 	extraData *hexutil.Bytes,
 	deadline time.Time,
@@ -338,15 +338,15 @@ func (t *testingImpl) assembleTestingBlock(
 	// Determine version from timestamp for proper fork handling.
 	version := clparams.BellatrixVersion
 	switch {
-	case t.server.config.IsSilaAmsterdam(timestamp):
+	case t.server.config.IsAmsterdam(timestamp):
 		version = clparams.GloasVersion
-	case t.server.config.IsSilaOsaka(timestamp):
+	case t.server.config.IsOsaka(timestamp):
 		version = clparams.SilaFuluVersion
-	case t.server.config.IsSilaPrague(timestamp):
+	case t.server.config.IsPrague(timestamp):
 		version = clparams.ElectraVersion
-	case t.server.config.IsSilaCancun(timestamp):
+	case t.server.config.IsCancun(timestamp):
 		version = clparams.SilaDenebVersion
-	case t.server.config.IsSilaShanghai(timestamp):
+	case t.server.config.IsShanghai(timestamp):
 		version = clparams.CapellaVersion
 	}
 

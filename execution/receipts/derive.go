@@ -84,8 +84,8 @@ func DeriveForRange(
 		default:
 		}
 		ibs.SetTxContext(blockNum, i)
-		savm := protocol.CreateSAVM(cfg, hashFn, engine, accounts.NilAddress, ibs, header, vmCfg)
-		_, err := protocol.ApplyTransactionWithSAVM(cfg, engine, gp, ibs, noopWriter, header, txns[i], gasUsed, vmCfg, savm)
+		evm := protocol.CreateEVM(cfg, hashFn, engine, accounts.NilAddress, ibs, header, vmCfg)
+		_, err := protocol.ApplyTransactionWithEVM(cfg, engine, gp, ibs, noopWriter, header, txns[i], gasUsed, vmCfg, evm)
 		if err != nil {
 			return nil, fmt.Errorf("receipts.DeriveForRange: replay tx %d (warmup): %w", i, err)
 		}
@@ -100,7 +100,7 @@ func DeriveForRange(
 		default:
 		}
 		ibs.SetTxContext(blockNum, i)
-		savm := protocol.CreateSAVM(cfg, hashFn, engine, accounts.NilAddress, ibs, header, vmCfg)
+		evm := protocol.CreateEVM(cfg, hashFn, engine, accounts.NilAddress, ibs, header, vmCfg)
 
 		// Cancel watcher: abort mid-opcode if the context is cancelled
 		// (e.g. RPC timeout). Without this, a gas-heavy transaction would
@@ -109,17 +109,17 @@ func DeriveForRange(
 		go func() {
 			select {
 			case <-ctx.Done():
-				savm.Cancel()
+				evm.Cancel()
 			case <-txDone:
 			}
 		}()
 
-		receipt, err := protocol.ApplyTransactionWithSAVM(cfg, engine, gp, ibs, noopWriter, header, txns[i], gasUsed, vmCfg, savm)
+		receipt, err := protocol.ApplyTransactionWithEVM(cfg, engine, gp, ibs, noopWriter, header, txns[i], gasUsed, vmCfg, evm)
 		close(txDone)
 		if err != nil {
 			return nil, fmt.Errorf("receipts.DeriveForRange: replay tx %d: %w", i, err)
 		}
-		if savm.Cancelled() {
+		if evm.Cancelled() {
 			return nil, fmt.Errorf("receipts.DeriveForRange: execution aborted (context cancelled)")
 		}
 		receipts = append(receipts, receipt)
@@ -144,7 +144,7 @@ func DeriveBlockReceipts(
 }
 
 // DeriveFields populates BlockHash, FirstLogIndexWithinBlock, and (when
-// missing) Bloom on each receipt. ApplyTransactionWithSAVM sets most receipt
+// missing) Bloom on each receipt. ApplyTransactionWithEVM sets most receipt
 // fields, but the first-log-index needs a second pass once all receipts are
 // known, and finalize-produced or cache-read receipts arrive without a bloom.
 func DeriveFields(receipts types.Receipts, blockHash common.Hash) {

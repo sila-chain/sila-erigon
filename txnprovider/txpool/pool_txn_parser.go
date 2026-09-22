@@ -21,11 +21,11 @@ import (
 	"errors"
 	"fmt"
 
-	gosilkzg "github.com/crate-crypto/go-sil-kzg"
-	keccak "github.com/erigontech/fastkeccak"
+	goethkzg "github.com/crate-crypto/go-eth-kzg"
 	"github.com/holiman/uint256"
 
 	"github.com/sila-chain/sila-erigon/common"
+	"github.com/sila-chain/sila-erigon/common/crypto"
 	"github.com/sila-chain/sila-erigon/common/length"
 	"github.com/sila-chain/sila-erigon/execution/protocol/mdgas"
 	"github.com/sila-chain/sila-erigon/execution/protocol/params"
@@ -55,13 +55,12 @@ type TxnParseContext struct {
 	chainID         uint256.Int
 	signer          *types.Signer // cached signer for sender recovery (non-malleable)
 	malleableSigner *types.Signer // cached signer that accepts pre-SIP-2 malleable signatures
-	keccak          keccak.KeccakState
-	bytesReader     bytes.Reader // reusable reader to avoid allocation per parse
-	authBuf         bytes.Buffer // reusable buffer for authorization signer recovery
-	authHashBuf     [32]byte     // reusable hash buffer for authorization signer recovery
-	innerTxBuf      []byte       // reusable buffer for blob wrapper inner tx bytes
+	bytesReader     bytes.Reader  // reusable reader to avoid allocation per parse
+	authBuf         bytes.Buffer  // reusable buffer for authorization signer recovery
+	authHashBuf     [32]byte      // reusable hash buffer for authorization signer recovery
+	innerTxBuf      []byte        // reusable buffer for blob wrapper inner tx bytes
 	withSender      bool
-	allowPreSip2s   bool // Allow s > secp256k1n/2; see SIP-2
+	allowPreEip2s   bool // Allow s > secp256k1n/2; see SIP-2
 	chainIDRequired bool
 }
 
@@ -71,7 +70,6 @@ func NewTxnParseContext(chainID uint256.Int) *TxnParseContext {
 	}
 	ctx := &TxnParseContext{
 		withSender: true,
-		keccak:     keccak.NewFastKeccak(),
 	}
 
 	// behave as of London enabled
@@ -91,8 +89,8 @@ func (ctx *TxnParseContext) ValidateRLP(f func(txnRlp []byte) error) { ctx.valid
 // Set the with sender flag
 func (ctx *TxnParseContext) WithSender(v bool) { ctx.withSender = v }
 
-// Set the AllowPreSIP2s flag
-func (ctx *TxnParseContext) WithAllowPreSip2s(v bool) { ctx.allowPreSip2s = v }
+// Set the AllowPreEIP2s flag
+func (ctx *TxnParseContext) WithAllowPreEip2s(v bool) { ctx.allowPreEip2s = v }
 
 // Set ChainID-Required flag in the Parse context and return it
 func (ctx *TxnParseContext) ChainIDRequired() *TxnParseContext {
@@ -227,6 +225,9 @@ func (ctx *TxnParseContext) ParseTransaction(payload []byte, pos int, slot *TxnS
 		if err != nil {
 			return 0, fmt.Errorf("%w: blob wrapper list: %s", ErrParseTxn, err) //nolint
 		}
+		if wrapperListPos+wrapperListLen != len(txBytes) {
+			return 0, fmt.Errorf("%w: trailing bytes after blobs wrapper", ErrParseTxn)
+		}
 
 		// Parse the inner tx_payload_body (first element of the wrapper list).
 		innerBodyPos, innerBodyLen, err := rlp.ParseList(txBytes, wrapperListPos)
@@ -300,7 +301,7 @@ func (ctx *TxnParseContext) ParseTransaction(payload []byte, pos int, slot *TxnS
 			if err != nil {
 				return 0, fmt.Errorf("%w: commitment: %s", ErrParseTxn, err) //nolint
 			}
-			var commitment gosilkzg.KZGCommitment
+			var commitment goethkzg.KZGCommitment
 			copy(commitment[:], txBytes[commitPos:commitPos+48])
 			slot.BlobBundles[blobIdx].Commitment = commitment
 			commitPos += 48
@@ -320,13 +321,13 @@ func (ctx *TxnParseContext) ParseTransaction(payload []byte, pos int, slot *TxnS
 			return 0, fmt.Errorf("%w: proofs len: %s", ErrParseTxn, err) //nolint
 		}
 		proofPos := proofListPos
-		proofsList := make([]gosilkzg.KZGProof, 0, proofsPerBlob*len(slot.BlobBundles))
+		proofsList := make([]goethkzg.KZGProof, 0, proofsPerBlob*len(slot.BlobBundles))
 		for proofPos < proofListPos+proofListLen {
 			proofPos, err = rlp.StringOfLen(txBytes, proofPos, 48)
 			if err != nil {
 				return 0, fmt.Errorf("%w: proof: %s", ErrParseTxn, err) //nolint
 			}
-			var proof gosilkzg.KZGProof
+			var proof goethkzg.KZGProof
 			copy(proof[:], txBytes[proofPos:proofPos+48])
 			proofsList = append(proofsList, proof)
 			proofPos += 48
@@ -369,13 +370,11 @@ func (ctx *TxnParseContext) ParseTransaction(payload []byte, pos int, slot *TxnS
 	// which txn.Hash() would do via rlpHash/prefixedRlpHash + reflection).
 	// For wrapped blob txns, the hash is of the inner tx_payload_body, not the full wrapper.
 	slot.Txn = txn
-	ctx.keccak.Reset()
+	hashInput := txBytes
 	if innerTxBytes != nil {
-		ctx.keccak.Write(innerTxBytes) //nolint:errcheck
-	} else {
-		ctx.keccak.Write(txBytes) //nolint:errcheck
+		hashInput = innerTxBytes
 	}
-	ctx.keccak.Read(slot.IDHash[:]) //nolint:errcheck
+	slot.IDHash = crypto.Keccak256Hash(hashInput)
 
 	if validateHash != nil {
 		if err := validateHash(slot.IDHash[:]); err != nil {
@@ -430,7 +429,7 @@ func (ctx *TxnParseContext) ParseTransaction(payload []byte, pos int, slot *TxnS
 			}
 		} else {
 			signer := ctx.signer
-			if ctx.allowPreSip2s && txn.Type() == types.LegacyTxType {
+			if ctx.allowPreEip2s && txn.Type() == types.LegacyTxType {
 				signer = ctx.malleableSigner
 			}
 			addr, err := txn.Sender(*signer)
@@ -452,9 +451,9 @@ type AuthAndNonce struct {
 
 // PoolBlobBundle holds a single blob's data for the GetBlobs API.
 type PoolBlobBundle struct {
-	Commitment gosilkzg.KZGCommitment
+	Commitment goethkzg.KZGCommitment
 	Blob       []byte
-	Proofs     []gosilkzg.KZGProof // Can be 1 or more Proofs/CellProofs
+	Proofs     []goethkzg.KZGProof // Can be 1 or more Proofs/CellProofs
 }
 
 // TxnSlot contains information extracted from an Sila transaction, which is enough to manage it inside the transaction.
@@ -520,16 +519,16 @@ func (tx *TxnSlot) Blobs() [][]byte {
 	return b
 }
 
-func (tx *TxnSlot) Commitments() []gosilkzg.KZGCommitment {
-	c := make([]gosilkzg.KZGCommitment, 0, len(tx.BlobBundles))
+func (tx *TxnSlot) Commitments() []goethkzg.KZGCommitment {
+	c := make([]goethkzg.KZGCommitment, 0, len(tx.BlobBundles))
 	for _, bb := range tx.BlobBundles {
 		c = append(c, bb.Commitment)
 	}
 	return c
 }
 
-func (tx *TxnSlot) Proofs() []gosilkzg.KZGProof {
-	p := make([]gosilkzg.KZGProof, 0, len(tx.BlobBundles))
+func (tx *TxnSlot) Proofs() []goethkzg.KZGProof {
+	p := make([]goethkzg.KZGProof, 0, len(tx.BlobBundles))
 	for _, bb := range tx.BlobBundles {
 		p = append(p, bb.Proofs...)
 	}
@@ -537,9 +536,9 @@ func (tx *TxnSlot) Proofs() []gosilkzg.KZGProof {
 }
 
 // BlobBundle returns the blob, commitment, and proofs for the i-th blob.
-func (tx *TxnSlot) BlobBundle(i int) (blob []byte, commitment gosilkzg.KZGCommitment, proofs []gosilkzg.KZGProof) {
+func (tx *TxnSlot) BlobBundle(i int) (blob []byte, commitment goethkzg.KZGCommitment, proofs []goethkzg.KZGProof) {
 	if i >= len(tx.BlobBundles) {
-		return nil, gosilkzg.KZGCommitment{}, nil
+		return nil, goethkzg.KZGCommitment{}, nil
 	}
 	bb := &tx.BlobBundles[i]
 	return bb.Blob, bb.Commitment, bb.Proofs

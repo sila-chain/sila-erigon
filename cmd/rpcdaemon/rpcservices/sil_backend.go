@@ -47,16 +47,16 @@ import (
 var _ dbservices.FullBlockReader = &RemoteBackend{}
 
 type RemoteBackend struct {
-	remoteSilBackend remoteproto.SILBACKENDClient
+	remoteEthBackend remoteproto.ETHBACKENDClient
 	log              log.Logger
 	version          gointerfaces.Version
 	db               kv.RoDB
 	blockReader      dbservices.FullBlockReader
 }
 
-func NewRemoteBackend(client remoteproto.SILBACKENDClient, db kv.RoDB, blockReader dbservices.FullBlockReader) *RemoteBackend {
+func NewRemoteBackend(client remoteproto.ETHBACKENDClient, db kv.RoDB, blockReader dbservices.FullBlockReader) *RemoteBackend {
 	return &RemoteBackend{
-		remoteSilBackend: client,
+		remoteEthBackend: client,
 		version:          gointerfaces.VersionFromProto(privateapi.SilBackendAPIVersion),
 		log:              log.New("remote_service", "sil_backend"),
 		db:               db,
@@ -130,7 +130,7 @@ func (back *RemoteBackend) FreezingCfg() silconfig.BlocksFreezing {
 	return back.blockReader.FreezingCfg()
 }
 func (back *RemoteBackend) EnsureVersionCompatibility() bool {
-	versionReply, err := back.remoteSilBackend.Version(context.Background(), &emptypb.Empty{}, grpc.WaitForReady(true))
+	versionReply, err := back.remoteEthBackend.Version(context.Background(), &emptypb.Empty{}, grpc.WaitForReady(true))
 	if err != nil {
 
 		back.log.Error("getting Version", "err", err)
@@ -146,8 +146,8 @@ func (back *RemoteBackend) EnsureVersionCompatibility() bool {
 	return true
 }
 
-func (back *RemoteBackend) Silerbase(ctx context.Context) (common.Address, error) {
-	res, err := back.remoteSilBackend.Silerbase(ctx, &remoteproto.SilerbaseRequest{})
+func (back *RemoteBackend) Etherbase(ctx context.Context) (common.Address, error) {
+	res, err := back.remoteEthBackend.Etherbase(ctx, &remoteproto.EtherbaseRequest{})
 	if err != nil {
 		if s, ok := status.FromError(err); ok {
 			return common.Address{}, errors.New(s.Message())
@@ -159,7 +159,7 @@ func (back *RemoteBackend) Silerbase(ctx context.Context) (common.Address, error
 }
 
 func (back *RemoteBackend) Syncing(ctx context.Context) (*remoteproto.SyncingReply, error) {
-	res, err := back.remoteSilBackend.Syncing(ctx, &emptypb.Empty{})
+	res, err := back.remoteEthBackend.Syncing(ctx, &emptypb.Empty{})
 	if err != nil {
 		if s, ok := status.FromError(err); ok {
 			return nil, errors.New(s.Message())
@@ -171,7 +171,7 @@ func (back *RemoteBackend) Syncing(ctx context.Context) (*remoteproto.SyncingRep
 }
 
 func (back *RemoteBackend) NetVersion(ctx context.Context) (uint64, error) {
-	res, err := back.remoteSilBackend.NetVersion(ctx, &remoteproto.NetVersionRequest{})
+	res, err := back.remoteEthBackend.NetVersion(ctx, &remoteproto.NetVersionRequest{})
 	if err != nil {
 		if s, ok := status.FromError(err); ok {
 			return 0, errors.New(s.Message())
@@ -183,7 +183,7 @@ func (back *RemoteBackend) NetVersion(ctx context.Context) (uint64, error) {
 }
 
 func (back *RemoteBackend) NetPeerCount(ctx context.Context) (uint64, error) {
-	res, err := back.remoteSilBackend.NetPeerCount(ctx, &remoteproto.NetPeerCountRequest{})
+	res, err := back.remoteEthBackend.NetPeerCount(ctx, &remoteproto.NetPeerCountRequest{})
 	if err != nil {
 		if s, ok := status.FromError(err); ok {
 			return 0, errors.New(s.Message())
@@ -195,9 +195,9 @@ func (back *RemoteBackend) NetPeerCount(ctx context.Context) (uint64, error) {
 }
 
 func (back *RemoteBackend) PendingBlock(ctx context.Context) (*types.Block, error) {
-	blockRlp, err := back.remoteSilBackend.PendingBlock(ctx, &emptypb.Empty{})
+	blockRlp, err := back.remoteEthBackend.PendingBlock(ctx, &emptypb.Empty{})
 	if err != nil {
-		return nil, fmt.Errorf("SILBACKENDClient.PendingBlock() error: %w", err)
+		return nil, fmt.Errorf("ETHBACKENDClient.PendingBlock() error: %w", err)
 	}
 	if blockRlp == nil {
 		return nil, nil
@@ -213,7 +213,7 @@ func (back *RemoteBackend) PendingBlock(ctx context.Context) (*types.Block, erro
 }
 
 func (back *RemoteBackend) ProtocolVersion(ctx context.Context) (uint64, error) {
-	res, err := back.remoteSilBackend.ProtocolVersion(ctx, &remoteproto.ProtocolVersionRequest{})
+	res, err := back.remoteEthBackend.ProtocolVersion(ctx, &remoteproto.ProtocolVersionRequest{})
 	if err != nil {
 		if s, ok := status.FromError(err); ok {
 			return 0, errors.New(s.Message())
@@ -225,7 +225,7 @@ func (back *RemoteBackend) ProtocolVersion(ctx context.Context) (uint64, error) 
 }
 
 func (back *RemoteBackend) ClientVersion(ctx context.Context) (string, error) {
-	res, err := back.remoteSilBackend.ClientVersion(ctx, &remoteproto.ClientVersionRequest{})
+	res, err := back.remoteEthBackend.ClientVersion(ctx, &remoteproto.ClientVersionRequest{})
 	if err != nil {
 		if s, ok := status.FromError(err); ok {
 			return "", errors.New(s.Message())
@@ -237,7 +237,7 @@ func (back *RemoteBackend) ClientVersion(ctx context.Context) (string, error) {
 }
 
 func (back *RemoteBackend) Subscribe(ctx context.Context, onNewEvent func(*remoteproto.SubscribeReply)) error {
-	subscription, err := back.remoteSilBackend.Subscribe(ctx, &remoteproto.SubscribeRequest{}, grpc.WaitForReady(true))
+	subscription, err := back.remoteEthBackend.Subscribe(ctx, &remoteproto.SubscribeRequest{}, grpc.WaitForReady(true))
 	if err != nil {
 		if s, ok := status.FromError(err); ok {
 			return errors.New(s.Message())
@@ -260,7 +260,7 @@ func (back *RemoteBackend) Subscribe(ctx context.Context, onNewEvent func(*remot
 }
 
 func (back *RemoteBackend) SubscribeLogs(ctx context.Context, onNewLogs func(reply *remoteproto.SubscribeLogsReply), requestor *atomic.Value) error {
-	subscription, err := back.remoteSilBackend.SubscribeLogs(ctx, grpc.WaitForReady(true))
+	subscription, err := back.remoteEthBackend.SubscribeLogs(ctx, grpc.WaitForReady(true))
 	if err != nil {
 		if s, ok := status.FromError(err); ok {
 			return errors.New(s.Message())
@@ -283,7 +283,7 @@ func (back *RemoteBackend) SubscribeLogs(ctx context.Context, onNewLogs func(rep
 }
 
 func (back *RemoteBackend) SubscribeReceipts(ctx context.Context, onNewReceipts func(reply *remoteproto.SubscribeReceiptsReply), onReady func(func(*remoteproto.ReceiptsFilterRequest) error)) error {
-	subscription, err := back.remoteSilBackend.SubscribeReceipts(ctx, grpc.WaitForReady(true))
+	subscription, err := back.remoteEthBackend.SubscribeReceipts(ctx, grpc.WaitForReady(true))
 	if err != nil {
 		if s, ok := status.FromError(err); ok {
 			return errors.New(s.Message())
@@ -356,7 +356,7 @@ func (back *RemoteBackend) TxnByIdxInBlock(ctx context.Context, tx kv.Getter, bl
 }
 
 func (back *RemoteBackend) NodeInfo(ctx context.Context, limit uint32) ([]p2p.NodeInfo, error) {
-	nodes, err := back.remoteSilBackend.NodeInfo(ctx, &remoteproto.NodesInfoRequest{Limit: limit})
+	nodes, err := back.remoteEthBackend.NodeInfo(ctx, &remoteproto.NodesInfoRequest{Limit: limit})
 	if err != nil {
 		return nil, fmt.Errorf("nodes info request error: %w", err)
 	}
@@ -399,49 +399,49 @@ func (back *RemoteBackend) NodeInfo(ctx context.Context, limit uint32) ([]p2p.No
 }
 
 func (back *RemoteBackend) AddPeer(ctx context.Context, request *remoteproto.AddPeerRequest) (*remoteproto.AddPeerReply, error) {
-	result, err := back.remoteSilBackend.AddPeer(ctx, request)
+	result, err := back.remoteEthBackend.AddPeer(ctx, request)
 	if err != nil {
-		return nil, fmt.Errorf("SILBACKENDClient.AddPeer() error: %w", err)
+		return nil, fmt.Errorf("ETHBACKENDClient.AddPeer() error: %w", err)
 	}
 	return result, nil
 }
 
 func (back *RemoteBackend) RemovePeer(ctx context.Context, request *remoteproto.RemovePeerRequest) (*remoteproto.RemovePeerReply, error) {
-	result, err := back.remoteSilBackend.RemovePeer(ctx, request)
+	result, err := back.remoteEthBackend.RemovePeer(ctx, request)
 	if err != nil {
-		return nil, fmt.Errorf("SILBACKENDClient.RemovePeer() error: %w", err)
+		return nil, fmt.Errorf("ETHBACKENDClient.RemovePeer() error: %w", err)
 	}
 	return result, nil
 }
 
 func (back *RemoteBackend) AddTrustedPeer(ctx context.Context, request *remoteproto.AddPeerRequest) (*remoteproto.AddPeerReply, error) {
-	result, err := back.remoteSilBackend.AddTrustedPeer(ctx, request)
+	result, err := back.remoteEthBackend.AddTrustedPeer(ctx, request)
 	if err != nil {
-		return nil, fmt.Errorf("SILBACKENDClient.AddTrustedPeer() error: %w", err)
+		return nil, fmt.Errorf("ETHBACKENDClient.AddTrustedPeer() error: %w", err)
 	}
 	return result, nil
 }
 
 func (back *RemoteBackend) RemoveTrustedPeer(ctx context.Context, request *remoteproto.RemovePeerRequest) (*remoteproto.RemovePeerReply, error) {
-	result, err := back.remoteSilBackend.RemoveTrustedPeer(ctx, request)
+	result, err := back.remoteEthBackend.RemoveTrustedPeer(ctx, request)
 	if err != nil {
-		return nil, fmt.Errorf("SILBACKENDClient.RemoveTrustedPeer() error: %w", err)
+		return nil, fmt.Errorf("ETHBACKENDClient.RemoveTrustedPeer() error: %w", err)
 	}
 	return result, nil
 }
 
 func (back *RemoteBackend) SetHead(ctx context.Context, request *remoteproto.SetHeadRequest) (*remoteproto.SetHeadReply, error) {
-	result, err := back.remoteSilBackend.SetHead(ctx, request)
+	result, err := back.remoteEthBackend.SetHead(ctx, request)
 	if err != nil {
-		return nil, fmt.Errorf("SILBACKENDClient.SetHead() error: %w", err)
+		return nil, fmt.Errorf("ETHBACKENDClient.SetHead() error: %w", err)
 	}
 	return result, nil
 }
 
 func (back *RemoteBackend) Peers(ctx context.Context) ([]*p2p.PeerInfo, error) {
-	rpcPeers, err := back.remoteSilBackend.Peers(ctx, &emptypb.Empty{})
+	rpcPeers, err := back.remoteEthBackend.Peers(ctx, &emptypb.Empty{})
 	if err != nil {
-		return nil, fmt.Errorf("SILBACKENDClient.Peers() error: %w", err)
+		return nil, fmt.Errorf("ETHBACKENDClient.Peers() error: %w", err)
 	}
 
 	peers := make([]*p2p.PeerInfo, 0, len(rpcPeers.Peers))

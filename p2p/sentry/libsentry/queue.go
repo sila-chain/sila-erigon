@@ -19,7 +19,7 @@ package libsentry
 // MessagesQueueSize bounds the per-subscriber channels that fan out inbound
 // P2P messages and peer events from a sentry to its stream consumers. Kept
 // small so that peer-driven traffic cannot push the process toward OOM via
-// the multi-MB silp2p message size limit; paired with EvictOldestIfHalfFull
+// the multi-MB ethp2p message size limit; paired with EvictOldestIfHalfFull
 // at fan-out writes so fresh messages are preferred when consumers fall
 // behind.
 const MessagesQueueSize = 1024

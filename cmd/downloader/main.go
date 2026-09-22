@@ -44,13 +44,14 @@ import (
 
 	"github.com/sila-chain/sila-erigon/cmd/downloader/downloadernat"
 	"github.com/sila-chain/sila-erigon/cmd/utils"
+	"github.com/sila-chain/sila-erigon/cmd/utils/flags"
 	"github.com/sila-chain/sila-erigon/common"
 	"github.com/sila-chain/sila-erigon/common/dbg"
 	"github.com/sila-chain/sila-erigon/common/dir"
 	"github.com/sila-chain/sila-erigon/common/log/v3"
 	"github.com/sila-chain/sila-erigon/db/datadir"
 	"github.com/sila-chain/sila-erigon/db/downloader"
-	"github.com/sila-chain/sila-erigon/db/downloader/downloadsrcfg"
+	"github.com/sila-chain/sila-erigon/db/downloader/downloadercfg"
 	"github.com/sila-chain/sila-erigon/db/downloader/downloadergrpc"
 	"github.com/sila-chain/sila-erigon/db/fromdb"
 	"github.com/sila-chain/sila-erigon/db/kv/dbcfg"
@@ -185,7 +186,7 @@ func init() {
 }
 
 func withDataDir(cmd *cobra.Command) {
-	cmd.Flags().StringVar(&cobraFlagValues.datadir, utils.DataDirFlag.Name, paths.DefaultDataDir(), utils.DataDirFlag.Usage)
+	flags.DirVar(cmd.Flags(), &cobraFlagValues.datadir, utils.DataDirFlag.Name, paths.DefaultDataDir(), utils.DataDirFlag.Usage)
 	panicif.Err(cmd.MarkFlagRequired(utils.DataDirFlag.Name))
 	panicif.Err(cmd.MarkFlagDirname(utils.DataDirFlag.Name))
 }
@@ -232,7 +233,7 @@ func Downloader(cmd *cobra.Command, logger log.Logger) error {
 	if err := checkChainName(ctx, dirs, chain); err != nil {
 		return err
 	}
-	torrentLogLevel, err := downloadsrcfg.Int2LogLevel(torrentVerbosity)
+	torrentLogLevel, err := downloadercfg.Int2LogLevel(torrentVerbosity)
 	if err != nil {
 		return err
 	}
@@ -275,12 +276,12 @@ func Downloader(cmd *cobra.Command, logger log.Logger) error {
 		webseedsList = append(webseedsList, known...)
 	}
 	if seedbox {
-		err = downloadsrcfg.LoadSnapshotsHashes(ctx, dirs, chain, strings.TrimSpace(cobraFlagValues.chainTomlURL))
+		err = downloadercfg.LoadSnapshotsHashes(ctx, dirs, chain, strings.TrimSpace(cobraFlagValues.chainTomlURL))
 		if err != nil {
 			return err
 		}
 	}
-	cfg, err := downloadsrcfg.New(
+	cfg, err := downloadercfg.New(
 		ctx,
 		dirs,
 		version,
@@ -290,7 +291,7 @@ func Downloader(cmd *cobra.Command, logger log.Logger) error {
 		webseedsList,
 		chain,
 		dbWritemap,
-		downloadsrcfg.NewCfgOpts{
+		downloadercfg.NewCfgOpts{
 			DownloadRateLimit: downloadRate.TorrentRateLimit(),
 			UploadRateLimit:   uploadRate.TorrentRateLimit(),
 		},

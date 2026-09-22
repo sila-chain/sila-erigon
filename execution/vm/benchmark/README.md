@@ -1,6 +1,6 @@
-# SAVM Performance Benchmarks
+# EVM Performance Benchmarks
 
-Targeted SAVM benchmarks based on sila-mainnet block analysis (50 blocks, 14,886 txs, 1.53B gas)
+Targeted EVM benchmarks based on sila-mainnet block analysis (50 blocks, 14,886 txs, 1.53B gas)
 and bloatnet (perfdevnet-3) comparison.
 
 ## SilaMainnet Gas Distribution
@@ -58,7 +58,7 @@ Targets the #1 gas consumer: cross-contract CALL overhead.
 - `BenchmarkCallWithValue` — CALL with/without SIL value transfer
 - `BenchmarkDeFiSwapChain` — Router->Pair->TokenA+TokenB swap pattern
 
-Hot paths: `savm.call()`, CallContext pool, snapshot push/pop, access list management.
+Hot paths: `evm.call()`, CallContext pool, snapshot push/pop, access list management.
 
 ### B: Storage Access (`bench_storage_test.go`)
 
@@ -76,10 +76,10 @@ Hot paths: `IntraBlockState.GetState()`, dirty/origin/DB cache hierarchy.
 
 Targets the 16.7% of sila-mainnet gas from SRC-20 operations.
 
-- `BenchmarkSRC20Transfer` — SLOAD x2 + SSTORE x2 + LOG3
-- `BenchmarkSRC20TransferFrom` — + allowance SLOAD + SSTORE
-- `BenchmarkSRC20BalanceOf` — pure SLOAD read path
-- `BenchmarkSRC20BatchTransfers` — 5/10/50 sequential transfers (cold->warm amortization)
+- `BenchmarkERC20Transfer` — SLOAD x2 + SSTORE x2 + LOG3
+- `BenchmarkERC20TransferFrom` — + allowance SLOAD + SSTORE
+- `BenchmarkERC20BalanceOf` — pure SLOAD read path
+- `BenchmarkERC20BatchTransfers` — 5/10/50 sequential transfers (cold->warm amortization)
 
 ### D: Interpreter Loop (`bench_interpreter_test.go`)
 

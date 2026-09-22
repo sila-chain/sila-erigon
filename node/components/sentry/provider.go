@@ -304,7 +304,7 @@ func (p *Provider) buildSharedP2PConfig() p2p.Config {
 	cfg := p.cfg.P2P
 
 	// Single enode database. Previously each protocol Server had its own
-	// (sil68/, sil69/, …); with one Server we use one DB. Existing
+	// (eth68/, eth69/, …); with one Server we use one DB. Existing
 	// per-protocol dirs become inert on upgrade — peer discovery rebuilds
 	// quickly from bootnodes.
 	cfg.NodeDatabase = filepath.Join(p.cfg.NodesDir, "sil")
@@ -381,7 +381,7 @@ func (p *Provider) startSharedP2PServer(cfg *p2p.Config, chainBootnodes []string
 	// BEFORE srv.Start. Once the listener is up peers can connect and
 	// Protocol.Run fires immediately; if SetSharedPeerStore happened later
 	// the early Runs would land in per-sentry stores and wit/0's
-	// WaitForSil would never see the sil handshake complete (it lives on
+	// WaitForEth would never see the sil handshake complete (it lives on
 	// a different sentry post-dedup), disconnecting the peer after
 	// silProtocolTimeout. The shared store keeps one PeerInfo per peer
 	// across sentries.

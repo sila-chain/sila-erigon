@@ -39,7 +39,7 @@ func (a *ApiHandler) blockRootFromStateId(ctx context.Context, tx kv.Tx, stateId
 
 	switch {
 	case stateId.Head():
-		root, _, httpStatusErr, err = a.getHead()
+		root, _, httpStatusErr, err = a.getStateHead()
 		return
 	case stateId.Finalized():
 		root = a.forkchoiceStore.FinalizedCheckpoint().Root
@@ -468,8 +468,8 @@ func (a *ApiHandler) getRandao(w http.ResponseWriter, r *http.Request) (*beaconh
 		WithOptimistic(isOptimistic), nil
 }
 
-// Implements /sil/v1/beacon/states/{state_id}/pending_consolidations
-func (a *ApiHandler) GetSilV1BeaconStatesPendingConsolidations(w http.ResponseWriter, r *http.Request) (*beaconhttp.BeaconResponse, error) {
+// Implements /sila/v1/beacon/states/{state_id}/pending_consolidations
+func (a *ApiHandler) GetEthV1BeaconStatesPendingConsolidations(w http.ResponseWriter, r *http.Request) (*beaconhttp.BeaconResponse, error) {
 	ctx := r.Context()
 
 	tx, err := a.indiciesDB.BeginRo(ctx)
@@ -530,8 +530,8 @@ func (a *ApiHandler) GetSilV1BeaconStatesPendingConsolidations(w http.ResponseWr
 		WithFinalized(canonicalRoot == blockRoot && *slot <= a.forkchoiceStore.FinalizedSlot()), nil
 }
 
-// Implements /sil/v1/beacon/states/{state_id}/pending_deposits
-func (a *ApiHandler) GetSilV1BeaconStatesPendingDeposits(w http.ResponseWriter, r *http.Request) (*beaconhttp.BeaconResponse, error) {
+// Implements /sila/v1/beacon/states/{state_id}/pending_deposits
+func (a *ApiHandler) GetEthV1BeaconStatesPendingDeposits(w http.ResponseWriter, r *http.Request) (*beaconhttp.BeaconResponse, error) {
 	ctx := r.Context()
 
 	tx, err := a.indiciesDB.BeginRo(ctx)
@@ -591,8 +591,8 @@ func (a *ApiHandler) GetSilV1BeaconStatesPendingDeposits(w http.ResponseWriter, 
 		WithFinalized(canonicalRoot == blockRoot && *slot <= a.forkchoiceStore.FinalizedSlot()), nil
 }
 
-// Implements /sil/v1/beacon/states/{state_id}/pending_partial_withdrawals
-func (a *ApiHandler) GetSilV1BeaconStatesPendingPartialWithdrawals(w http.ResponseWriter, r *http.Request) (*beaconhttp.BeaconResponse, error) {
+// Implements /sila/v1/beacon/states/{state_id}/pending_partial_withdrawals
+func (a *ApiHandler) GetEthV1BeaconStatesPendingPartialWithdrawals(w http.ResponseWriter, r *http.Request) (*beaconhttp.BeaconResponse, error) {
 	ctx := r.Context()
 
 	tx, err := a.indiciesDB.BeginRo(ctx)
@@ -652,7 +652,7 @@ func (a *ApiHandler) GetSilV1BeaconStatesPendingPartialWithdrawals(w http.Respon
 		WithFinalized(canonicalRoot == blockRoot && *slot <= a.forkchoiceStore.FinalizedSlot()), nil
 }
 
-func (a *ApiHandler) GetSilV1BeaconStatesProposerLookahead(w http.ResponseWriter, r *http.Request) (*beaconhttp.BeaconResponse, error) {
+func (a *ApiHandler) GetEthV1BeaconStatesProposerLookahead(w http.ResponseWriter, r *http.Request) (*beaconhttp.BeaconResponse, error) {
 	ctx := r.Context()
 
 	stateId, err := beaconhttp.StateIdFromRequest(r)

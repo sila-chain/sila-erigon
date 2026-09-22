@@ -63,26 +63,26 @@ const (
 	NetSstoreResetRefund      uint64 = 4800  // Once per SSTORE operation for resetting to the original non-zero value
 	NetSstoreResetClearRefund uint64 = 19800 // Once per SSTORE operation for resetting to the original zero value
 
-	SstoreSentryGasSIP2200            uint64 = 2300  // Minimum gas required to be present for an SSTORE call, not consumed
-	SstoreSetGasSIP2200               uint64 = 20000 // Once per SSTORE operation from clean zero to non-zero
-	SstoreResetGasSIP2200             uint64 = 5000  // Once per SSTORE operation from clean non-zero to something else
-	SstoreClearsScheduleRefundSIP2200 uint64 = 15000 // Once per SSTORE operation for clearing an originally existing storage slot
+	SstoreSentryGasEIP2200            uint64 = 2300  // Minimum gas required to be present for an SSTORE call, not consumed
+	SstoreSetGasEIP2200               uint64 = 20000 // Once per SSTORE operation from clean zero to non-zero
+	SstoreResetGasEIP2200             uint64 = 5000  // Once per SSTORE operation from clean non-zero to something else
+	SstoreClearsScheduleRefundEIP2200 uint64 = 15000 // Once per SSTORE operation for clearing an originally existing storage slot
 
-	ColdAccountAccessCostSIP2929 = uint64(2600) // COLD_ACCOUNT_ACCESS_COST
-	ColdSloadCostSIP2929         = uint64(2100) // COLD_SLOAD_COST
-	WarmStorageReadCostSIP2929   = uint64(100)  // WARM_STORAGE_READ_COST
+	ColdAccountAccessCostEIP2929 = uint64(2600) // COLD_ACCOUNT_ACCESS_COST
+	ColdSloadCostEIP2929         = uint64(2100) // COLD_SLOAD_COST
+	WarmStorageReadCostEIP2929   = uint64(100)  // WARM_STORAGE_READ_COST
 
 	// In SIP-2200: SstoreResetGas was 5000.
 	// In SIP-2929: SstoreResetGas was changed to '5000 - COLD_SLOAD_COST'.
 	// In SIP-3529: SSTORE_CLEARS_SCHEDULE is defined as SSTORE_RESET_GAS + ACCESS_LIST_STORAGE_KEY_COST
 	// Which becomes: 5000 - 2100 + 1900 = 4800
-	SstoreClearsScheduleRefundSIP3529 = SstoreResetGasSIP2200 - ColdSloadCostSIP2929 + TxAccessListStorageKeyGas
+	SstoreClearsScheduleRefundEIP3529 = SstoreResetGasEIP2200 - ColdSloadCostEIP2929 + TxAccessListStorageKeyGas
 
 	// SIP-2929/3529 SSTORE schedule as "access cost + write cost": the access
 	// carries the warm SLOAD, so the write costs are net of it.
-	SstoreColdAccessSIP2929    = ColdSloadCostSIP2929 + WarmStorageReadCostSIP2929                         // 2200
-	SstoreWriteCreateSIP2929   = SstoreSetGasSIP2200 - WarmStorageReadCostSIP2929                          // 19900
-	SstoreWriteExistingSIP2929 = SstoreResetGasSIP2200 - ColdSloadCostSIP2929 - WarmStorageReadCostSIP2929 // 2800
+	SstoreColdAccessEIP2929    = ColdSloadCostEIP2929 + WarmStorageReadCostEIP2929                         // 2200
+	SstoreWriteCreateEIP2929   = SstoreSetGasEIP2200 - WarmStorageReadCostEIP2929                          // 19900
+	SstoreWriteExistingEIP2929 = SstoreResetGasEIP2200 - ColdSloadCostEIP2929 - WarmStorageReadCostEIP2929 // 2800
 
 	JumpdestGas   uint64 = 1     // Once per JUMPDEST operation.
 	EpochDuration uint64 = 30000 // Duration between proof-of-work epochs.
@@ -101,39 +101,39 @@ const (
 	MemoryGas             uint64 = 3     // Times the address of the (highest referenced byte in memory + 1). NOTE: referencing happens on read, write and in instructions such as RETURN and CALL.
 
 	TxDataNonZeroGasFrontier        uint64 = 68   // Per byte of data attached to a transaction that is not equal to zero. NOTE: Not payable on data of calls between transactions.
-	TxDataNonZeroGasSIP2028         uint64 = 16   // Per byte of non zero data attached to a transaction after SIP 2028 (part in Istanbul)
+	TxDataNonZeroGasEIP2028         uint64 = 16   // Per byte of non zero data attached to a transaction after SIP 2028 (part in Istanbul)
 	TxAccessListAddressGas          uint64 = 2400 // Per address specified in SIP 2930 access list
 	TxAccessListStorageKeyGas       uint64 = 1900 // Per storage key specified in SIP 2930 access list
 	TxTotalCostFloorPerToken        uint64 = 10   // Per token of calldata in a transaction, as a minimum the txn must pay (SIP-7623)
-	TxTotalCostFloorPerTokenSIP7976 uint64 = 16   // Per token of calldata floor cost (SIP-7976, reused by SIP-7981)
+	TxTotalCostFloorPerTokenEIP7976 uint64 = 16   // Per token of calldata floor cost (SIP-7976, reused by SIP-7981)
 	TxAccessListAddressBytes        uint64 = 20   // Byte length of an access list address (SIP-7981)
 	TxAccessListStorageKeyBytes     uint64 = 32   // Byte length of an access list storage key (SIP-7981)
 	TxStandardTokensPerByte         uint64 = 4    // Tokens per byte for SIP-7976 / SIP-7981 floor calculation
 
 	// These have been changed during the course of the chain
 	CallGasFrontier              uint64 = 40  // Once per CALL operation & message call transaction.
-	CallGasSIP150                uint64 = 700 // Static portion of gas for CALL-derivatives after SIP 150 (Tangerine)
+	CallGasEIP150                uint64 = 700 // Static portion of gas for CALL-derivatives after SIP 150 (Tangerine)
 	BalanceGasFrontier           uint64 = 20  // The cost of a BALANCE operation
-	BalanceGasSIP150             uint64 = 400 // The cost of a BALANCE operation after Tangerine
-	BalanceGasSIP1884            uint64 = 700 // The cost of a BALANCE operation after SIP 1884 (part of Istanbul)
+	BalanceGasEIP150             uint64 = 400 // The cost of a BALANCE operation after Tangerine
+	BalanceGasEIP1884            uint64 = 700 // The cost of a BALANCE operation after SIP 1884 (part of Istanbul)
 	ExtcodeSizeGasFrontier       uint64 = 20  // Cost of EXTCODESIZE before SIP 150 (Tangerine)
-	ExtcodeSizeGasSIP150         uint64 = 700 // Cost of EXTCODESIZE after SIP 150 (Tangerine)
+	ExtcodeSizeGasEIP150         uint64 = 700 // Cost of EXTCODESIZE after SIP 150 (Tangerine)
 	SloadGasFrontier             uint64 = 50
-	SloadGasSIP150               uint64 = 200
-	SloadGasSIP1884              uint64 = 800  // Cost of SLOAD after SIP 1884 (part of Istanbul)
-	SloadGasSIP2200              uint64 = 800  // Cost of SLOAD after SIP 2200 (part of Istanbul)
+	SloadGasEIP150               uint64 = 200
+	SloadGasEIP1884              uint64 = 800  // Cost of SLOAD after SIP 1884 (part of Istanbul)
+	SloadGasEIP2200              uint64 = 800  // Cost of SLOAD after SIP 2200 (part of Istanbul)
 	ExtcodeHashGasConstantinople uint64 = 400  // Cost of EXTCODEHASH (introduced in Constantinople)
-	ExtcodeHashGasSIP1884        uint64 = 700  // Cost of EXTCODEHASH after SIP 1884 (part in Istanbul)
-	SelfdestructGasSIP150        uint64 = 5000 // Cost of SELFDESTRUCT post SIP 150 (Tangerine)
+	ExtcodeHashGasEIP1884        uint64 = 700  // Cost of EXTCODEHASH after SIP 1884 (part in Istanbul)
+	SelfdestructGasEIP150        uint64 = 5000 // Cost of SELFDESTRUCT post SIP 150 (Tangerine)
 
 	// EXP has a dynamic portion depending on the size of the exponent
 	ExpByteFrontier uint64 = 10 // was set to 10 in Frontier
-	ExpByteSIP160   uint64 = 50 // was raised to 50 during SIP 160 (Spurious Dragon)
+	ExpByteEIP160   uint64 = 50 // was raised to 50 during SIP 160 (Spurious Dragon)
 
 	// Extcodecopy has a dynamic AND a static cost. This represents only the
 	// static portion of the gas. It was changed during SIP 150 (Tangerine)
 	ExtcodeCopyBaseFrontier uint64 = 20
-	ExtcodeCopyBaseSIP150   uint64 = 700
+	ExtcodeCopyBaseEIP150   uint64 = 700
 
 	// CreateBySelfdestructGas is used when the refunded account is one that does
 	// not exist. This logic is similar to call.
@@ -149,8 +149,8 @@ const (
 	MaxCodeSize              = 24 * 1024                // Maximum bytecode to permit for a contract
 	MaxCodeSizeAhmedabad     = 32 * 1024                // Maximum bytecode to permit for a contract post Ahmedabad hard fork (bor / polygon pos) (32KB)
 	MaxInitCodeSize          = 2 * MaxCodeSize          // Maximum initcode to permit in a creation transaction and create instructions
-	MaxCodeSizeSilaAmsterdam     = 32 * 1024                // SIP-7954: Increase Maximum Contract Size
-	MaxInitCodeSizeSilaAmsterdam = 2 * MaxCodeSizeSilaAmsterdam // SIP-7954: Increase Maximum Contract Size
+	MaxCodeSizeAmsterdam     = 64 * 1024                // SIP-7954: Increase Maximum Contract Size
+	MaxInitCodeSizeAmsterdam = 2 * MaxCodeSizeAmsterdam // SIP-7954: Increase Maximum Contract Size
 
 	// Precompiled contract gas prices
 
@@ -183,7 +183,7 @@ const (
 	// The Refund Quotient is the cap on how much of the used gas can be refunded. Before SIP-3529,
 	// up to half the consumed gas could be refunded.
 	RefundQuotient        uint64 = 2
-	RefundQuotientSIP3529 uint64 = 5 // After SIP-3529: refunds are capped to gasUsed / 5
+	RefundQuotientEIP3529 uint64 = 5 // After SIP-3529: refunds are capped to gasUsed / 5
 
 	// SIP-4844: Shard Blob Transactions
 	PointEvaluationGas   uint64 = 50000
@@ -193,16 +193,16 @@ const (
 	BlobBaseCost         uint64 = 1 << 13 // SIP-7918: Blob base fee bounded by execution cost
 
 	// SIP-7594: SilaPeerDAS - Peer Data Availability Sampling
-	// See https://github.com/sila-chain/consensus-specs/blob/dev/specs/fulu/polynomial-commitments-sampling.md
+	// See https://github.com/ethereum/consensus-specs/blob/dev/specs/fulu/polynomial-commitments-sampling.md
 	FieldElementsPerExtBlob        = 2 * FieldElementsPerBlob                       // Number of field elements in a Reed-Solomon extended blob
 	FieldElementsPerCell    uint64 = 64                                             // Number of Field elements in a cell
 	BytesPerCell                   = FieldElementsPerCell * 32                      // The number of bytes in a cell
 	CellsPerExtBlob                = FieldElementsPerExtBlob / FieldElementsPerCell // The number of cells in an extended blob
-	MaxBlobsPerTxn                 = 6                                              // https://github.com/sila-chain/SIPs/pull/9981
+	MaxBlobsPerTxn                 = 6                                              // https://github.com/ethereum/SIPs/pull/9981
 
 	// PIP-27: secp256r1 elliptic curve signature verifier gas price
 	P256VerifyGas        uint64 = 3450
-	P256VerifyGasSIP7951 uint64 = 6900
+	P256VerifyGasEIP7951 uint64 = 6900
 
 	// SIP-2935: Historical block hashes in state
 	BlockHashHistoryServeWindow uint64 = 8191
@@ -219,8 +219,8 @@ const (
 	MaxRlpBlockSize          = MaxBlockSize - MaxBlockSizeSafetyMargin
 
 	// SIP-8037: State Creation Gas Cost Increase
-	CreateGasSIP8037        = CallValueTransferGas // spec: "9000, assuming same as GAS_CALL_VALUE"
-	Create2GasSIP8037       = CallValueTransferGas
+	CreateGasEIP8037        = CallValueTransferGas // spec: "9000, assuming same as GAS_CALL_VALUE"
+	Create2GasEIP8037       = CallValueTransferGas
 	StateBytesNewAccount    = 120 // bytes per new account creation
 	StateBytesPerStorageSet = 64  // bytes per new storage slot
 	StateBytesAuthBase      = 23  // bytes per authorization base cost
@@ -237,28 +237,28 @@ const (
 	// SIP-8038: State-access gas cost update. Reprices the SIP-2929 state-access
 	// costs and adds the regular-gas write components (ACCOUNT_WRITE, STORAGE_WRITE)
 	// that the SIP-8037 state-gas model is charged alongside.
-	ColdAccountAccessCostSIP8038      = uint64(3000)                                           // COLD_ACCOUNT_ACCESS (SIP-2929: 2600)
-	ColdStorageAccessCostSIP8038      = uint64(3000)                                           // COLD_STORAGE_ACCESS (SIP-2929 cold SLOAD: 2100)
-	AccountWriteCostSIP8038           = uint64(8000)                                           // ACCOUNT_WRITE: account balance-leaf write
-	StorageWriteCostSIP8038           = uint64(10000)                                          // STORAGE_WRITE: first write to a slot in the txn
-	CallValueTransferGasSIP8038       = AccountWriteCostSIP8038 + CallStipend                  // CALL_VALUE = 10300
-	CreateAccessSIP8038               = AccountWriteCostSIP8038 + ColdStorageAccessCostSIP8038 // CREATE_ACCESS = 11000
-	SstoreClearsScheduleRefundSIP8038 = uint64(12480)                                          // REFUND_STORAGE_CLEAR = (STORAGE_WRITE+COLD_STORAGE_ACCESS)*4800/5000
-	TxAccessListAddressGasSIP8038     = ColdAccountAccessCostSIP8038                           // ACCESS_LIST_ADDRESS_COST
-	TxAccessListStorageKeyGasSIP8038  = ColdStorageAccessCostSIP8038                           // ACCESS_LIST_STORAGE_KEY_COST
-	ExtCodeWarmAccessGasSIP8038       = 2 * WarmStorageReadCostSIP2929                         // EXTCODESIZE/EXTCODECOPY: account access + second read for the code
+	ColdAccountAccessCostEIP8038      = uint64(3000)                                           // COLD_ACCOUNT_ACCESS (SIP-2929: 2600)
+	ColdStorageAccessCostEIP8038      = uint64(3000)                                           // COLD_STORAGE_ACCESS (SIP-2929 cold SLOAD: 2100)
+	AccountWriteCostEIP8038           = uint64(8000)                                           // ACCOUNT_WRITE: account balance-leaf write
+	StorageWriteCostEIP8038           = uint64(10000)                                          // STORAGE_WRITE: first write to a slot in the txn
+	CallValueTransferGasEIP8038       = AccountWriteCostEIP8038 + CallStipend                  // CALL_VALUE = 10300
+	CreateAccessEIP8038               = AccountWriteCostEIP8038 + ColdStorageAccessCostEIP8038 // CREATE_ACCESS = 11000
+	SstoreClearsScheduleRefundEIP8038 = uint64(12480)                                          // REFUND_STORAGE_CLEAR = (STORAGE_WRITE+COLD_STORAGE_ACCESS)*4800/5000
+	TxAccessListAddressGasEIP8038     = ColdAccountAccessCostEIP8038                           // ACCESS_LIST_ADDRESS_COST
+	TxAccessListStorageKeyGasEIP8038  = ColdStorageAccessCostEIP8038                           // ACCESS_LIST_STORAGE_KEY_COST
+	ExtCodeWarmAccessGasEIP8038       = 2 * WarmStorageReadCostEIP2929                         // EXTCODESIZE/EXTCODECOPY: account access + second read for the code
 	// REGULAR_PER_AUTH_BASE_COST = 101 auth-tuple bytes * 16 + ECRECOVER + COLD_ACCOUNT_ACCESS + 2*WARM_ACCESS = 7816
-	RegularPerAuthBaseCostSIP8038 = 101*TxDataNonZeroGasSIP2028 + EcrecoverGas + ColdAccountAccessCostSIP8038 + 2*WarmStorageReadCostSIP2929
+	RegularPerAuthBaseCostEIP8038 = 101*TxDataNonZeroGasEIP2028 + EcrecoverGas + ColdAccountAccessCostEIP8038 + 2*WarmStorageReadCostEIP2929
 	// PER_AUTH regular intrinsic = ACCOUNT_WRITE + REGULAR_PER_AUTH_BASE_COST = 15816
-	PerAuthRegularCostSIP8038 = AccountWriteCostSIP8038 + RegularPerAuthBaseCostSIP8038
+	PerAuthRegularCostEIP8038 = AccountWriteCostEIP8038 + RegularPerAuthBaseCostEIP8038
 
 	// SIP-2780: Reduce intrinsic transaction gas (resource-based decomposition).
 	// COLD_ACCOUNT_ACCESS and CREATE_ACCESS take their values from SIP-8038.
-	TxBaseSIP2780            uint64 = 12_000 // TX_BASE: sender ECDSA recovery plus access and write
-	TxValueCostSIP2780       uint64 = 4_244  // TX_VALUE_COST: recipient balance write for value transfers
-	TransferLogCostSIP2780   uint64 = 1_756  // TRANSFER_LOG_COST: SIP-7708 transfer log
-	ColdAccountAccessSIP2780 uint64 = 3_000  // COLD_ACCOUNT_ACCESS: recipient account touch
-	CreateAccessSIP2780      uint64 = 11_000 // CREATE_ACCESS: ACCOUNT_WRITE(8000) + COLD_STORAGE_ACCESS(3000)
+	TxBaseEIP2780            uint64 = 12_000 // TX_BASE: sender ECDSA recovery plus access and write
+	TxValueCostEIP2780       uint64 = 4_244  // TX_VALUE_COST: recipient balance write for value transfers
+	TransferLogCostEIP2780   uint64 = 1_756  // TRANSFER_LOG_COST: SIP-7708 transfer log
+	ColdAccountAccessEIP2780 uint64 = 3_000  // COLD_ACCOUNT_ACCESS: recipient account touch
+	CreateAccessEIP2780      uint64 = 11_000 // CREATE_ACCESS: ACCOUNT_WRITE(8000) + COLD_STORAGE_ACCESS(3000)
 )
 
 // SIP-7702: Set EOA account code
@@ -268,7 +268,7 @@ var DelegatedCodeHash = common.HexToHash("0xeadcdba66a79ab5dce91622d1d75c8cff5cf
 // SystemAddress is where the system-transaction is sent from as per SIP-4788
 var SystemAddress = accounts.InternAddress(common.HexToAddress("0xfffffffffffffffffffffffffffffffffffffffe"))
 
-// SIP-4788: Beacon block root in the SAVM
+// SIP-4788: Beacon block root in the EVM
 var BeaconRootsAddress = accounts.InternAddress(common.HexToAddress("0x000F3df6D732807Ef1319fB7B8bB8522d0Beac02"))
 
 // SIP-2935: Historical block hashes in state
@@ -304,13 +304,13 @@ type BlobConfig struct {
 	Target                uint64 `json:"target"`
 }
 
-var DefaultSilaCancunBlobConfig = BlobConfig{
+var DefaultCancunBlobConfig = BlobConfig{
 	Target:                3,
 	Max:                   6,
 	BaseFeeUpdateFraction: 3338477,
 }
 
-var DefaultSilaPragueBlobConfig = BlobConfig{
+var DefaultPragueBlobConfig = BlobConfig{
 	Target:                6,
 	Max:                   9,
 	BaseFeeUpdateFraction: 5007716,

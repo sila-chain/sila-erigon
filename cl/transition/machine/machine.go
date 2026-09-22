@@ -14,7 +14,7 @@
 // You should have received a copy of the GNU Lesser General Public License
 // along with Erigon. If not, see <http://www.gnu.org/licenses/>.
 
-// Package machine is the interface for sil2 state transition
+// Package machine is the interface for eth2 state transition
 package machine
 
 import (
@@ -52,7 +52,7 @@ type BlockHeaderProcessor interface {
 	ProcessParentExecutionPayload(s abstract.BeaconState, block cltypes.GenericBeaconBlock) error
 	ApplyParentExecutionPayload(s abstract.BeaconState, requests *cltypes.ExecutionRequests) error
 	ProcessRandao(s abstract.BeaconState, randao [96]byte, proposerIndex uint64) error
-	ProcessSil1Data(state abstract.BeaconState, sil1Data *cltypes.Sil1Data) error
+	ProcessEth1Data(state abstract.BeaconState, eth1Data *cltypes.Eth1Data) error
 	ProcessSyncAggregate(s abstract.BeaconState, sync *cltypes.SyncAggregate) error
 	// [New in Gloas:SIP7732] ProcessExecutionPayloadEnvelope processes the execution payload envelope, which includes the payload header and the randao reveal
 	ProcessExecutionPayloadEnvelope(s abstract.BeaconState, signedEnvelope *cltypes.SignedExecutionPayloadEnvelope) error

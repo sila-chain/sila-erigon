@@ -27,8 +27,8 @@ import (
 	"github.com/sila-chain/sila-erigon/cl/phase1/core/state"
 	"github.com/sila-chain/sila-erigon/cl/phase1/core/state/shuffling"
 	"github.com/sila-chain/sila-erigon/cl/spectest/spectest"
-	"github.com/sila-chain/sila-erigon/cl/utils"
 	"github.com/sila-chain/sila-erigon/common"
+	"github.com/sila-chain/sila-erigon/common/crypto"
 )
 
 type ShufflingCore struct {
@@ -45,10 +45,9 @@ func (b *ShufflingCore) Run(t *testing.T, root fs.FS, c spectest.TestCase) (err 
 	}
 
 	s := state.New(&clparams.SilaMainnetBeaconConfig)
-	keccakOptimized := utils.OptimizedSha256NotThreadSafe()
 	preInputs := shuffling.ComputeShuffledIndexPreInputs(s.BeaconConfig(), meta.Seed)
 	for idx, v := range meta.Mapping {
-		shuffledIdx, err := shuffling.ComputeShuffledIndex(s.BeaconConfig(), uint64(idx), uint64(meta.Count), meta.Seed, preInputs, keccakOptimized)
+		shuffledIdx, err := shuffling.ComputeShuffledIndex(s.BeaconConfig(), uint64(idx), uint64(meta.Count), meta.Seed, preInputs, crypto.Sha256)
 		require.NoError(t, err)
 		assert.EqualValues(t, v, shuffledIdx)
 	}

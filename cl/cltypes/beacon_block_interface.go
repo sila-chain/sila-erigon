@@ -27,9 +27,9 @@ type GenericBeaconBlock interface {
 
 type GenericBeaconBody interface {
 	HashSSZ() ([32]byte, error)
-	GetPayloadHeader() (*Sil1Header, error)
+	GetPayloadHeader() (*Eth1Header, error)
 	GetRandaoReveal() common.Bytes96
-	GetSil1Data() *Sil1Data
+	GetEth1Data() *Eth1Data
 	GetSyncAggregate() *SyncAggregate
 
 	GetProposerSlashings() *solid.ListSSZ[*ProposerSlashing]

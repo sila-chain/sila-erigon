@@ -15,7 +15,7 @@ Let's use txnbench on the only example we can: compare latency of different
 node versions on `sil_getTransactionByHash` request
 ### Prepare data
 We want to test our request on a stable dataset. Moreover, we want to make it on
-all of savm blockchains, also we want it to be always reliable to the current situation.
+all of evm blockchains, also we want it to be always reliable to the current situation.
 
 For our bench we need three types of txs: from the beginning of the blockchain,
 the middle of it, and some almost latest blocks. Of course after some time

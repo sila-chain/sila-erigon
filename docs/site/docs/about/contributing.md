@@ -59,7 +59,7 @@ Open an issue in the repository to suggest corrections, flag outdated content, o
 
 1. Clone the repository and install dependencies:
    ```bash
-   git clone https://github.com/sila-chain/sila-erigon.git
+   git clone https://github.com/erigontech/erigon.git
    cd erigon/docs/site
    npm install
    ```

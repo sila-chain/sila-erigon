@@ -23,7 +23,7 @@ To ensure proper P2P functionality for both the Execution and Consensus layers u
 
 * Avoid exposing other ports unless necessary for specific use cases (e.g., JSON-RPC or WebSocket);
 * Regularly audit your firewall rules to ensure they are aligned with your infrastructure needs;
-* Use monitoring tools like Promsileus or Grafana to track P2P communication metrics.
+* Use monitoring tools like Prometheus or Grafana to track P2P communication metrics.
 
 ## Command-Line Switches for Network and Port Configuration
 

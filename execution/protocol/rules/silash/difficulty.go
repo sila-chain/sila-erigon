@@ -84,7 +84,7 @@ func calcDifficultyFrontier(time, parentTime uint64, parentDifficulty uint256.In
 // parent block's time and difficulty. The calculation uses the Homestead rules.
 func calcDifficultyHomestead(time, parentTime uint64, parentDifficulty uint256.Int, parentNumber uint64) uint256.Int {
 	/*
-		https://github.com/sila-chain/SIPs/blob/master/SIPS/sip-2.md
+		https://github.com/ethereum/SIPs/blob/master/SIPS/sip-2.md
 		Algorithm:
 		block_diff = pdiff + pdiff / 2048 * max(1 - (time - ptime) / 10, -99) + 2 ^ int((num / 100000) - 2))
 
@@ -140,7 +140,7 @@ func makeDifficultyCalculator(bombDelay uint64) func(time, parentTime uint64, pa
 	bombDelayFromParent := bombDelay - 1
 	return func(time, parentTime uint64, pDiff uint256.Int, pNum uint64, parentUncleHash common.Hash) uint256.Int {
 		/*
-			https://github.com/sila-chain/SIPs/issues/100
+			https://github.com/ethereum/SIPs/issues/100
 			pDiff = parent.difficulty
 			BLOCK_DIFF_FACTOR = 9
 			a = pDiff + (pDiff // BLOCK_DIFF_FACTOR) * adj_factor

@@ -34,7 +34,7 @@ import (
 	"github.com/sila-chain/sila-erigon/db/kv"
 	"github.com/sila-chain/sila-erigon/db/kv/dbcfg"
 	"github.com/sila-chain/sila-erigon/db/state/execctx"
-	"github.com/sila-chain/sila-erigon/execution/builder/buildsrcfg"
+	"github.com/sila-chain/sila-erigon/execution/builder/buildercfg"
 	chainspec "github.com/sila-chain/sila-erigon/execution/chain/spec"
 	"github.com/sila-chain/sila-erigon/execution/exec"
 	"github.com/sila-chain/sila-erigon/execution/stagedsync"
@@ -71,8 +71,8 @@ Examples:
 			utils.Fatalf("unknown chain %s", chain)
 		}
 		silConfig.Genesis = spec.Genesis
-		erigoncli.ApplyFlagsForSilConfigCobra(cmd.Flags(), silConfig)
-		builderConfig := buildsrcfg.BuilderConfig{}
+		erigoncli.ApplyFlagsForEthConfigCobra(cmd.Flags(), silConfig)
+		builderConfig := buildercfg.BuilderConfig{}
 		utils.SetupMinerCobra(cmd, &builderConfig)
 		db, err := openDB(ctx, dbCfg(dbcfg.ChainDB, chaindata), true, chain, logger)
 		if err != nil {
@@ -147,7 +147,7 @@ func init() {
 	rootCmd.AddCommand(loopExecCmd)
 }
 
-func syncBySmallSteps(db kv.TemporalRwDB, builderConfig buildsrcfg.BuilderConfig, ctx context.Context, logger1 log.Logger) error {
+func syncBySmallSteps(db kv.TemporalRwDB, builderConfig buildercfg.BuilderConfig, ctx context.Context, logger1 log.Logger) error {
 	dirs := datadir.New(datadirCli)
 	if err := datadir.ApplyMigrations(dirs); err != nil {
 		return err

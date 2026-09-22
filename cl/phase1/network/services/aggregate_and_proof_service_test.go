@@ -592,7 +592,7 @@ func TestAggregateAndProofGloasIgnoreIndex1EnvelopeNotVerified(t *testing.T) {
 	fcu.Envelopes[blockRoot] = &cltypes.SignedExecutionPayloadEnvelope{
 		Message: &cltypes.ExecutionPayloadEnvelope{
 			BeaconBlockRoot: blockRoot,
-			Payload:         &cltypes.Sil1Block{BlockHash: common.HexToHash("0x1234")},
+			Payload:         &cltypes.Eth1Block{BlockHash: common.HexToHash("0x1234")},
 		},
 	}
 	fcu.VerifiedPayloads = map[common.Hash]bool{blockRoot: false}
@@ -632,7 +632,7 @@ func TestAggregateAndProofGloasRejectIndex1InvalidPayload(t *testing.T) {
 	fcu.Envelopes[blockRoot] = &cltypes.SignedExecutionPayloadEnvelope{
 		Message: &cltypes.ExecutionPayloadEnvelope{
 			BeaconBlockRoot: blockRoot,
-			Payload:         &cltypes.Sil1Block{BlockHash: execHash},
+			Payload:         &cltypes.Eth1Block{BlockHash: execHash},
 		},
 	}
 	fcu.VerifiedPayloads = map[common.Hash]bool{blockRoot: false}

@@ -81,7 +81,7 @@ var (
 )
 
 type PoolTestSuite struct {
-	mockSilClock     *sil_clock.MockSilaClock
+	mockEthClock     *sil_clock.MockEthereumClock
 	mockBeaconConfig *clparams.BeaconChainConfig
 	ctrl             *gomock.Controller
 	suite.Suite
@@ -94,7 +94,7 @@ func (t *PoolTestSuite) SetupTest() {
 		return ret, nil
 	}
 	t.ctrl = gomock.NewController(t.T())
-	t.mockSilClock = sil_clock.NewMockSilaClock(t.ctrl)
+	t.mockEthClock = sil_clock.NewMockEthereumClock(t.ctrl)
 	t.mockBeaconConfig = &clparams.BeaconChainConfig{
 		MaxCommitteesPerSlot:      64,
 		MaxValidatorsPerCommittee: 2048,
@@ -141,8 +141,8 @@ func (t *PoolTestSuite) TestAddAttestationElectra() {
 			},
 			hashRoot: attData1Root,
 			mockFunc: func() {
-				t.mockSilClock.EXPECT().GetEpochAtSlot(gomock.Any()).Return(uint64(1)).Times(2)
-				t.mockSilClock.EXPECT().StateVersionByEpoch(gomock.Any()).Return(clparams.ElectraVersion).Times(2)
+				t.mockEthClock.EXPECT().GetEpochAtSlot(gomock.Any()).Return(uint64(1)).Times(2)
+				t.mockEthClock.EXPECT().StateVersionByEpoch(gomock.Any()).Return(clparams.ElectraVersion).Times(2)
 			},
 			expect: &solid.Attestation{
 				AggregationBits: solid.BitlistFromBytes([]byte{0b00001101}, 2048*64),
@@ -160,7 +160,7 @@ func (t *PoolTestSuite) TestAddAttestationElectra() {
 		}
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
-		pool := NewAggregationPool(ctx, t.mockBeaconConfig, nil, t.mockSilClock)
+		pool := NewAggregationPool(ctx, t.mockBeaconConfig, nil, t.mockEthClock)
 		for i := range tc.atts {
 			pool.AddAttestation(tc.atts[i])
 		}
@@ -185,8 +185,8 @@ func (t *PoolTestSuite) TestAddAttestation() {
 			},
 			hashRoot: attData1Root,
 			mockFunc: func() {
-				t.mockSilClock.EXPECT().GetEpochAtSlot(gomock.Any()).Return(uint64(1)).AnyTimes()
-				t.mockSilClock.EXPECT().StateVersionByEpoch(gomock.Any()).Return(clparams.SilaDenebVersion).AnyTimes()
+				t.mockEthClock.EXPECT().GetEpochAtSlot(gomock.Any()).Return(uint64(1)).AnyTimes()
+				t.mockEthClock.EXPECT().StateVersionByEpoch(gomock.Any()).Return(clparams.SilaDenebVersion).AnyTimes()
 			},
 			expect: att1_1,
 		},
@@ -199,8 +199,8 @@ func (t *PoolTestSuite) TestAddAttestation() {
 			},
 			hashRoot: attData1Root,
 			mockFunc: func() {
-				t.mockSilClock.EXPECT().GetEpochAtSlot(gomock.Any()).Return(uint64(1)).AnyTimes()
-				t.mockSilClock.EXPECT().StateVersionByEpoch(gomock.Any()).Return(clparams.SilaDenebVersion).AnyTimes()
+				t.mockEthClock.EXPECT().GetEpochAtSlot(gomock.Any()).Return(uint64(1)).AnyTimes()
+				t.mockEthClock.EXPECT().StateVersionByEpoch(gomock.Any()).Return(clparams.SilaDenebVersion).AnyTimes()
 			},
 			expect: att1_2,
 		},
@@ -213,8 +213,8 @@ func (t *PoolTestSuite) TestAddAttestation() {
 			},
 			hashRoot: attData1Root,
 			mockFunc: func() {
-				t.mockSilClock.EXPECT().GetEpochAtSlot(gomock.Any()).Return(uint64(1)).AnyTimes()
-				t.mockSilClock.EXPECT().StateVersionByEpoch(gomock.Any()).Return(clparams.SilaDenebVersion).AnyTimes()
+				t.mockEthClock.EXPECT().GetEpochAtSlot(gomock.Any()).Return(uint64(1)).AnyTimes()
+				t.mockEthClock.EXPECT().StateVersionByEpoch(gomock.Any()).Return(clparams.SilaDenebVersion).AnyTimes()
 			},
 			expect: &solid.Attestation{
 				AggregationBits: solid.BitlistFromBytes([]byte{0b01100101}, 2048),
@@ -231,7 +231,7 @@ func (t *PoolTestSuite) TestAddAttestation() {
 		}
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
-		pool := NewAggregationPool(ctx, t.mockBeaconConfig, nil, t.mockSilClock)
+		pool := NewAggregationPool(ctx, t.mockBeaconConfig, nil, t.mockEthClock)
 		for i := range tc.atts {
 			pool.AddAttestation(tc.atts[i])
 		}

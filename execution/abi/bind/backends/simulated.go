@@ -55,7 +55,7 @@ import (
 	"github.com/sila-chain/sila-erigon/execution/types"
 	"github.com/sila-chain/sila-erigon/execution/types/accounts"
 	"github.com/sila-chain/sila-erigon/execution/vm"
-	"github.com/sila-chain/sila-erigon/execution/vm/savmtypes"
+	"github.com/sila-chain/sila-erigon/execution/vm/evmtypes"
 	"github.com/sila-chain/sila-erigon/p2p/protocols/sil"
 	"github.com/sila-chain/sila-erigon/polygon/bor"
 )
@@ -532,7 +532,7 @@ func (b *SimulatedBackend) PendingCodeAt(ctx context.Context, contract common.Ad
 	return b.pendingState.GetCode(accounts.InternAddress(contract))
 }
 
-func newRevertError(result *savmtypes.ExecutionResult) *revertError {
+func newRevertError(result *evmtypes.ExecutionResult) *revertError {
 	reason, errUnpack := abi.UnpackRevert(result.Revert())
 	err := errors.New("execution reverted")
 	if errUnpack == nil {
@@ -544,7 +544,7 @@ func newRevertError(result *savmtypes.ExecutionResult) *revertError {
 	}
 }
 
-// revertError is an API error that encompasses an SAVM revert with JSON error
+// revertError is an API error that encompasses an EVM revert with JSON error
 // code and a binary data blob.
 type revertError struct {
 	error
@@ -571,7 +571,7 @@ func (b *SimulatedBackend) CallContract(ctx context.Context, call bind.CallMsg, 
 	if blockNumber != nil && blockNumber.Cmp(&pendingBlockNum) != 0 {
 		return nil, errBlockNumberUnsupported
 	}
-	var res *savmtypes.ExecutionResult
+	var res *evmtypes.ExecutionResult
 	if err := b.m.DB.ViewTemporal(context.Background(), func(tx kv.TemporalTx) (err error) {
 		s := state.New(b.m.NewStateReader(tx))
 		res, err = b.callContract(ctx, call, b.pendingBlock, s)
@@ -640,7 +640,7 @@ func (b *SimulatedBackend) EstimateGas(ctx context.Context, call bind.CallMsg) (
 	} else {
 		hi = b.pendingBlock.GasLimit()
 	}
-	if hi > params.MaxTxnGasLimit && b.m.ChainConfig.IsSilaOsaka(b.pendingBlock.Time()) {
+	if hi > params.MaxTxnGasLimit && b.m.ChainConfig.IsOsaka(b.pendingBlock.Time()) {
 		// Cap the maximum gas allowance according to SIP-7825 if SilaOsaka
 		hi = params.MaxTxnGasLimit
 	}
@@ -672,7 +672,7 @@ func (b *SimulatedBackend) EstimateGas(ctx context.Context, call bind.CallMsg) (
 	b.pendingState.SetTxContext(b.pendingBlock.NumberU64(), len(b.pendingBlock.Transactions()))
 
 	// Create a helper to check if a gas allowance results in an executable transaction
-	executable := func(gas uint64) (bool, *savmtypes.ExecutionResult, error) {
+	executable := func(gas uint64) (bool, *evmtypes.ExecutionResult, error) {
 		call.Gas = gas
 
 		snapshot := b.pendingState.PushSnapshot()
@@ -727,7 +727,7 @@ func (b *SimulatedBackend) EstimateGas(ctx context.Context, call bind.CallMsg) (
 
 // callContract implements common code between normal and pending contract calls.
 // state is modified during execution, make sure to copy it if necessary.
-func (b *SimulatedBackend) callContract(_ context.Context, call bind.CallMsg, block *types.Block, statedb *state.IntraBlockState) (*savmtypes.ExecutionResult, error) {
+func (b *SimulatedBackend) callContract(_ context.Context, call bind.CallMsg, block *types.Block, statedb *state.IntraBlockState) (*evmtypes.ExecutionResult, error) {
 	const baseFeeUpperLimit = 880000000
 	const defaultCallGas = 50000000
 	// Ensure message is initialized properly.
@@ -743,8 +743,8 @@ func (b *SimulatedBackend) callContract(_ context.Context, call bind.CallMsg, bl
 	if call.Gas == 0 {
 		call.Gas = defaultCallGas
 		if call.Gas > params.MaxTxnGasLimit &&
-			b.m.ChainConfig.IsSilaOsaka(block.Time()) &&
-			!b.m.ChainConfig.IsSilaAmsterdam(block.Time()) {
+			b.m.ChainConfig.IsOsaka(block.Time()) &&
+			!b.m.ChainConfig.IsAmsterdam(block.Time()) {
 			// Cap the maximum gas allowance according to SIP-7825 if SilaOsaka (but not SilaAmsterdam).
 			// In SilaAmsterdam (SIP-8037), transactions can provide state gas via a total gas limit > MaxTxnGasLimit.
 			call.Gas = params.MaxTxnGasLimit
@@ -765,12 +765,12 @@ func (b *SimulatedBackend) callContract(_ context.Context, call bind.CallMsg, bl
 	// Execute the call.
 	msg := callMsg{call}
 
-	txContext := protocol.NewSAVMTxContext(msg)
+	txContext := protocol.NewEVMTxContext(msg)
 	header := block.Header()
-	savmContext := protocol.NewSAVMBlockContext(header, protocol.GetHashFn(header, b.getHeader), b.m.Engine, accounts.NilAddress, b.m.ChainConfig)
+	evmContext := protocol.NewEVMBlockContext(header, protocol.GetHashFn(header, b.getHeader), b.m.Engine, accounts.NilAddress, b.m.ChainConfig)
 	// Create a new environment which holds all relevant information
 	// about the transaction and calling mechanisms.
-	vmEnv := vm.NewSAVM(savmContext, txContext, statedb, b.m.ChainConfig, vm.Config{})
+	vmEnv := vm.NewEVM(evmContext, txContext, statedb, b.m.ChainConfig, vm.Config{})
 	gasPool := new(protocol.GasPool).AddGas(math.MaxUint64).AddBlobGas(math.MaxUint64)
 
 	return protocol.NewTxnExecutor(vmEnv, msg, gasPool).Execute(true /* refunds */, false /* gasBailout */)

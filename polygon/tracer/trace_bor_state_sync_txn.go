@@ -31,7 +31,7 @@ import (
 	"github.com/sila-chain/sila-erigon/execution/types"
 	"github.com/sila-chain/sila-erigon/execution/types/accounts"
 	"github.com/sila-chain/sila-erigon/execution/vm"
-	"github.com/sila-chain/sila-erigon/execution/vm/savmtypes"
+	"github.com/sila-chain/sila-erigon/execution/vm/evmtypes"
 	"github.com/sila-chain/sila-erigon/polygon/bor/borcfg"
 	bortypes "github.com/sila-chain/sila-erigon/polygon/bor/types"
 	"github.com/sila-chain/sila-erigon/rpc/jsonstream"
@@ -46,7 +46,7 @@ func TraceBorStateSyncTxnDebugAPI(
 	blockHash common.Hash,
 	blockNum uint64,
 	blockTime uint64,
-	blockCtx savmtypes.BlockContext,
+	blockCtx evmtypes.BlockContext,
 	stream jsonstream.Stream,
 	callTimeout time.Duration,
 	msgs []*types.Message,
@@ -63,9 +63,9 @@ func TraceBorStateSyncTxnDebugAPI(
 	tracer = NewBorStateSyncTxnTracer(tracer, stateReceiverContract)
 	rules := blockCtx.Rules(chainConfig)
 	stateWriter := state.NewNoopWriter()
-	execCb := func(savm *vm.SAVM, refunds bool) (*savmtypes.ExecutionResult, error) {
-		tracer.OnTxStart(savm.GetVMContext(), bortypes.NewBorTransaction(), accounts.ZeroAddress)
-		res, err := traceBorStateSyncTxn(ctx, ibs, stateWriter, msgs, savm, rules, txCtx, refunds)
+	execCb := func(evm *vm.EVM, refunds bool) (*evmtypes.ExecutionResult, error) {
+		tracer.OnTxStart(evm.GetVMContext(), bortypes.NewBorTransaction(), accounts.ZeroAddress)
+		res, err := traceBorStateSyncTxn(ctx, ibs, stateWriter, msgs, evm, rules, txCtx, refunds)
 		tracer.OnTxEnd(&types.Receipt{}, err)
 		if err != nil {
 			return res, err
@@ -84,23 +84,23 @@ func TraceBorStateSyncTxnTraceAPI(
 	chainConfig *chain.Config,
 	ibs *state.IntraBlockState,
 	stateWriter state.StateWriter,
-	blockCtx savmtypes.BlockContext,
+	blockCtx evmtypes.BlockContext,
 	blockHash common.Hash,
 	blockNum uint64,
 	blockTime uint64,
 	msgs []*types.Message,
 	tracer *tracers.Tracer,
-) (*savmtypes.ExecutionResult, error) {
+) (*evmtypes.ExecutionResult, error) {
 	stateReceiverContract := chainConfig.Bor.(*borcfg.BorConfig).StateReceiverContractAddress()
 	if tracer != nil {
 		vmConfig.Tracer = NewBorStateSyncTxnTracer(tracer, stateReceiverContract).Hooks
 	}
 
 	txCtx := initStateSyncTxContext(blockNum, blockHash)
-	savm := vm.NewSAVM(blockCtx, txCtx, ibs, chainConfig, *vmConfig)
-	rules := savm.ChainRules()
+	evm := vm.NewEVM(blockCtx, txCtx, ibs, chainConfig, *vmConfig)
+	rules := evm.ChainRules()
 
-	return traceBorStateSyncTxn(ctx, ibs, stateWriter, msgs, savm, rules, txCtx, true)
+	return traceBorStateSyncTxn(ctx, ibs, stateWriter, msgs, evm, rules, txCtx, true)
 }
 
 func traceBorStateSyncTxn(
@@ -108,11 +108,11 @@ func traceBorStateSyncTxn(
 	ibs *state.IntraBlockState,
 	stateWriter state.StateWriter,
 	msgs []*types.Message,
-	savm *vm.SAVM,
+	evm *vm.EVM,
 	rules *chain.Rules,
-	txCtx savmtypes.TxContext,
+	txCtx evmtypes.TxContext,
 	refunds bool,
-) (*savmtypes.ExecutionResult, error) {
+) (*evmtypes.ExecutionResult, error) {
 	for _, msg := range msgs {
 		select {
 		case <-ctx.Done():
@@ -121,7 +121,7 @@ func traceBorStateSyncTxn(
 		}
 
 		gp := new(protocol.GasPool).AddGas(msg.Gas()).AddBlobGas(msg.BlobGas())
-		_, err := protocol.ApplyMessage(savm, msg, gp, refunds, false /* gasBailout */, nil /* engine */)
+		_, err := protocol.ApplyMessage(evm, msg, gp, refunds, false /* gasBailout */, nil /* engine */)
 		if err != nil {
 			return nil, err
 		}
@@ -132,14 +132,14 @@ func traceBorStateSyncTxn(
 		}
 
 		// reset to reuse
-		savm.Reset(txCtx, ibs)
+		evm.Reset(txCtx, ibs)
 	}
 
-	return &savmtypes.ExecutionResult{}, nil
+	return &evmtypes.ExecutionResult{}, nil
 }
 
-func initStateSyncTxContext(blockNum uint64, blockHash common.Hash) savmtypes.TxContext {
-	return savmtypes.TxContext{
+func initStateSyncTxContext(blockNum uint64, blockHash common.Hash) evmtypes.TxContext {
+	return evmtypes.TxContext{
 		TxHash:   bortypes.ComputeBorTxHash(blockNum, blockHash),
 		Origin:   accounts.ZeroAddress,
 		GasPrice: uint256.Int{},

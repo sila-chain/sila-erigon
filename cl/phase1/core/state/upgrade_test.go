@@ -35,7 +35,7 @@ func TestUpgradeAndExpectedWithdrawals(t *testing.T) {
 	require.NoError(t, s.UpgradeToAltair())
 	require.NoError(t, s.UpgradeToBellatrix())
 	require.NoError(t, s.UpgradeToCapella())
-	require.NoError(t, s.UpgradeToSilaDeneb())
+	require.NoError(t, s.UpgradeToDeneb())
 	// now WITHDRAWAAALLLLSSSS
 	w, err := GetExpectedWithdrawals(s, Epoch(s))
 	require.NoError(t, err)

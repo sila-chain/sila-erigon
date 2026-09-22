@@ -49,10 +49,6 @@ Usage:
 Flags:
       --datadir string                              path to Erigon working directory
       --db.read.concurrency int                     Maximum number of concurrent open DB read transactions (MDBX read-tx semaphore); extra readers wait for a slot, though RPC paths (HTTP/WebSocket) fail fast with an overload response. Default scales as min(max(10, GOMAXPROCS*64), 9000)
-      --diagnostics.disabled                        Disable diagnostics
-      --diagnostics.endpoint.addr string            Diagnostics HTTP server listening interface (default "127.0.0.1")
-      --diagnostics.endpoint.port uint              Diagnostics HTTP server listening port (default 6062)
-      --diagnostics.speedtest                       Enable speed test
       --graphql                                     enables graphql endpoint (disabled by default)
       --grpc                                        Enable GRPC server
       --grpc.addr string                            GRPC server listening interface (default "localhost")
@@ -91,7 +87,6 @@ Flags:
       --metrics.addr string                         Enable stand-alone metrics HTTP server listening interface (default "127.0.0.1")
       --metrics.port int                            Metrics HTTP server listening port (default 6061)
       --ots.search.max.pagesize uint                Max allowed page size for search methods (default 25)
-      --polygon.sync                                Enable if Erigon has been synced using the new polygon sync component
       --pprof                                       Enable the pprof HTTP server
       --pprof.addr string                           pprof HTTP server listening interface (default "127.0.0.1")
       --pprof.cpuprofile string                     Write CPU profile to the given file
@@ -101,9 +96,8 @@ Flags:
       --rpc.allow-unprotected-txs                   Allow for unprotected (non-SIP155 signed) transactions to be submitted via RPC
       --rpc.batch.concurrency uint                  Does limit amount of goroutines to process 1 batch request. Means 1 bach request can't overload server. 1 batch still can have unlimited amount of request (default 2)
       --rpc.batch.limit int                         Maximum number of requests in a batch (default 100)
-      --rpc.savmtimeout duration                     Maximum amount of time to wait for the answer from SAVM call. (default 5m0s)
+      --rpc.evmtimeout duration                     Maximum amount of time to wait for the answer from EVM call. (default 5m0s)
       --rpc.gascap uint                             Sets a cap on gas that can be used in sil_call/estimateGas (default 50000000)
-      --rpc.maxgetproofrewindblockcount.limit int   Max GetProof rewind block count (default 100000)
       --rpc.overlay.getlogstimeout duration         Maximum amount of time to wait for the answer from the overlay_getLogs call. (default 5m0s)
       --rpc.overlay.replayblocktimeout duration     Maximum amount of time to wait for the answer to replay a single block when called from an overlay_getLogs call. (default 10s)
       --rpc.returndata.limit int                    Maximum number of bytes returned from sil_call or similar invocations (default 100000)
@@ -114,7 +108,8 @@ Flags:
       --rpc.subscription.filters.maxlogs int        Maximum number of logs to store per subscription.
       --rpc.subscription.filters.maxtopics int      Maximum number of topics per subscription to filter logs by.
       --rpc.subscription.filters.maxtxs int         Maximum number of transactions to store per subscription.
-      --rpc.txfeecap float                          Sets a cap on transaction fee (in siler) that can be sent via the RPC APIs (0 = no cap) (default 1)
+      --rpc.subscription.filters.timeout duration   Timeout before idle filters are evicted. Defaults to 5m; set to 0 to disable eviction. (default 5m0s)
+      --rpc.txfeecap float                          Sets a cap on transaction fee (in sila) that can be sent via the RPC APIs (0 = no cap) (default 1)
       --socket.enabled                              Enable IPC server
       --socket.url string                           IPC server listening url. prefix supported are tcp, unix (default "unix:///var/run/erigon.sock")
       --state.cache string                          Amount of data to store in StateCache (enabled if no --datadir set). Set 0 to disable StateCache. Defaults to 0MB RAM (default "0MB")

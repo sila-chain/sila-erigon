@@ -24,7 +24,7 @@ import (
 	"github.com/sila-chain/sila-erigon/cl/das"
 	"github.com/sila-chain/sila-erigon/cl/phase1/core/state"
 	"github.com/sila-chain/sila-erigon/cl/phase1/execution_client"
-	"github.com/sila-chain/sila-erigon/cl/transition/impl/sil2"
+	"github.com/sila-chain/sila-erigon/cl/transition/impl/eth2"
 	"github.com/sila-chain/sila-erigon/common"
 )
 
@@ -42,9 +42,9 @@ type ForkChoiceStorageReader interface {
 	FinalizedCheckpoint() solid.Checkpoint
 	FinalizedSlot() uint64
 	LowestAvailableSlot() uint64
-	GetSil1Hash(sil2Root common.Hash) common.Hash
+	GetEth1Hash(eth2Root common.Hash) common.Hash
 	// GetFinalizedExecutionHash returns the EL block hash for finalized/justified checkpoints.
-	GetFinalizedExecutionHash(sil2Root common.Hash) common.Hash
+	GetFinalizedExecutionHash(eth2Root common.Hash) common.Hash
 	GetHead(auxilliaryState *state.CachingBeaconState) (common.Hash, uint64, error)
 	HighestSeen() uint64
 	JustifiedCheckpoint() solid.Checkpoint
@@ -62,7 +62,7 @@ type ForkChoiceStorageReader interface {
 	Time() uint64
 	Participation(epoch uint64) (*solid.ParticipationBitList, bool)
 	RandaoMixes(blockRoot common.Hash, out solid.HashListSSZ) bool
-	BlockRewards(root common.Hash) (*sil2.BlockRewardsCollector, bool)
+	BlockRewards(root common.Hash) (*eth2.BlockRewardsCollector, bool)
 	TotalActiveBalance(root common.Hash) (uint64, bool)
 
 	ForkNodes() []ForkNode
@@ -145,7 +145,7 @@ type ForkChoiceStorageWriter interface {
 	// Returns error if validation fails (REJECT), nil if accepted or ignored.
 	OnPayloadAttestationMessage(msg *cltypes.PayloadAttestationMessage, isFromBlock bool) error
 	// [New in Gloas:SIP7732] StoreAnchorEnvelope persists an envelope to disk and updates
-	// sil2Roots without running state transition. Used during checkpoint sync where the
+	// eth2Roots without running state transition. Used during checkpoint sync where the
 	// finalized state already incorporates the envelope's effects but subsequent blocks
 	// need the envelope on disk to resolve their parent execution payload.
 	StoreAnchorEnvelope(blockRoot common.Hash, signedEnvelope *cltypes.SignedExecutionPayloadEnvelope) error

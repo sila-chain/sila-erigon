@@ -64,7 +64,7 @@ func seedBlobKZGTestPool(t *testing.T, ctx context.Context) *TxPool {
 	}
 	acc := accounts.Account{
 		Nonce:       0,
-		Balance:     *uint256.NewInt(1 * common.Siler),
+		Balance:     *uint256.NewInt(1 * common.Sila),
 		CodeHash:    accounts.EmptyCodeHash,
 		Incarnation: 1,
 	}
@@ -175,7 +175,7 @@ func TestProcessRemoteTxnsKicksKZGOffender(t *testing.T) {
 			return &emptypb.Empty{}, nil
 		}).
 		Times(1)
-	sentryClient, err := direct.NewSentryClientDirect(direct.SIL68, NewMockSentry(ctx, sentryServer), nil)
+	sentryClient, err := direct.NewSentryClientDirect(direct.ETH68, NewMockSentry(ctx, sentryServer), nil)
 	require.NoError(t, err)
 
 	pool := seedBlobKZGTestPool(t, ctx)

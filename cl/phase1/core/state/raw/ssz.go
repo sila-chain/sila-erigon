@@ -79,9 +79,9 @@ func (b *BeaconState) baseOffsetSSZ() uint32 {
 	size += uint32(cfg.SlotsPerHistoricalRoot) * 32    // block_roots (Vector[Hash, SLOTS_PER_HISTORICAL_ROOT])
 	size += uint32(cfg.SlotsPerHistoricalRoot) * 32    // state_roots (Vector[Hash, SLOTS_PER_HISTORICAL_ROOT])
 	size += 4                                          // historical_roots offset (List, variable)
-	size += 72                                         // sil1_data
-	size += 4                                          // sil1_data_votes offset (List, variable)
-	size += 8                                          // sil1_deposit_index
+	size += 72                                         // eth1_data
+	size += 4                                          // eth1_data_votes offset (List, variable)
+	size += 8                                          // eth1_deposit_index
 	size += 4                                          // validators offset (List, variable)
 	size += 4                                          // balances offset (List, variable)
 	size += uint32(cfg.EpochsPerHistoricalVector) * 32 // randao_mixes (Vector[Hash, EPOCHS_PER_HISTORICAL_VECTOR])
@@ -159,7 +159,7 @@ func (b *BeaconState) EncodeSSZ(buf []byte) ([]byte, error) {
 // getSchema gives the schema for the current beacon state version according to SIL 2.0 specs.
 func (b *BeaconState) getSchema() []any {
 	s := []any{&b.genesisTime, b.genesisValidatorsRoot[:], &b.slot, b.fork, b.latestBlockHeader, b.blockRoots, b.stateRoots, b.historicalRoots,
-		b.sil1Data, b.sil1DataVotes, &b.sil1DepositIndex, b.validators, b.balances, b.randaoMixes, b.slashings}
+		b.eth1Data, b.eth1DataVotes, &b.eth1DepositIndex, b.validators, b.balances, b.randaoMixes, b.slashings}
 	if b.version == clparams.Phase0Version {
 		return append(s, b.previousEpochAttestations, b.currentEpochAttestations, &b.justificationBits, &b.previousJustifiedCheckpoint, &b.currentJustifiedCheckpoint,
 			&b.finalizedCheckpoint)
@@ -197,7 +197,7 @@ func (b *BeaconState) DecodeSSZ(buf []byte, version int) error {
 		return fmt.Errorf("[BeaconState] err: %s", ssz.ErrLowBufferSize)
 	}
 	if version >= int(clparams.BellatrixVersion) {
-		b.latestExecutionPayloadHeader = cltypes.NewSil1Header(clparams.StateVersion(version))
+		b.latestExecutionPayloadHeader = cltypes.NewEth1Header(clparams.StateVersion(version))
 	}
 	if version >= int(clparams.ElectraVersion) {
 		b.pendingDeposits = solid.NewPendingDepositList(b.beaconConfig)
@@ -231,7 +231,7 @@ func (b *BeaconState) EncodingSizeSSZ() (size int) {
 	size = int(b.baseOffsetSSZ())
 	// Add the variable-size field data (only fields where Static() == false).
 	size += b.historicalRoots.EncodingSizeSSZ()
-	size += b.sil1DataVotes.EncodingSizeSSZ()
+	size += b.eth1DataVotes.EncodingSizeSSZ()
 	size += b.validators.EncodingSizeSSZ()
 	size += b.balances.Length() * 8
 	if b.version == clparams.Phase0Version {

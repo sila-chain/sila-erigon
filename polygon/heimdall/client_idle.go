@@ -21,14 +21,14 @@ import (
 	"math/big"
 	"time"
 
-	"github.com/sila-chain/sila-erigon/execution/builder/buildsrcfg"
+	"github.com/sila-chain/sila-erigon/execution/builder/buildercfg"
 )
 
 type IdleClient struct {
-	cfg buildsrcfg.BuilderConfig
+	cfg buildercfg.BuilderConfig
 }
 
-func NewIdleClient(cfg buildsrcfg.BuilderConfig) Client {
+func NewIdleClient(cfg buildercfg.BuilderConfig) Client {
 	return &IdleClient{cfg: cfg}
 }
 
@@ -40,7 +40,7 @@ func (c *IdleClient) FetchLatestSpan(ctx context.Context) (*Span, error) {
 			Validators: []*Validator{
 				{
 					ID:          0,
-					Address:     c.cfg.Silerbase,
+					Address:     c.cfg.Etherbase,
 					VotingPower: 1,
 				},
 			},
@@ -48,7 +48,7 @@ func (c *IdleClient) FetchLatestSpan(ctx context.Context) (*Span, error) {
 		SelectedProducers: []Validator{
 			{
 				ID:          0,
-				Address:     c.cfg.Silerbase,
+				Address:     c.cfg.Etherbase,
 				VotingPower: 1,
 			},
 		},
@@ -64,7 +64,7 @@ func (c *IdleClient) FetchSpan(ctx context.Context, spanID uint64) (*Span, error
 			Validators: []*Validator{
 				{
 					ID:          0,
-					Address:     c.cfg.Silerbase,
+					Address:     c.cfg.Etherbase,
 					VotingPower: 1,
 				},
 			},
@@ -72,7 +72,7 @@ func (c *IdleClient) FetchSpan(ctx context.Context, spanID uint64) (*Span, error
 		SelectedProducers: []Validator{
 			{
 				ID:          0,
-				Address:     c.cfg.Silerbase,
+				Address:     c.cfg.Etherbase,
 				VotingPower: 1,
 			},
 		},

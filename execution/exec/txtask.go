@@ -42,11 +42,11 @@ import (
 	"github.com/sila-chain/sila-erigon/execution/types"
 	"github.com/sila-chain/sila-erigon/execution/types/accounts"
 	"github.com/sila-chain/sila-erigon/execution/vm"
-	"github.com/sila-chain/sila-erigon/execution/vm/savmtypes"
+	"github.com/sila-chain/sila-erigon/execution/vm/evmtypes"
 )
 
 type Task interface {
-	Execute(savm *vm.SAVM,
+	Execute(evm *vm.EVM,
 		engine rules.Engine,
 		genesis *types.Genesis,
 		ibs *state.IntraBlockState,
@@ -61,7 +61,7 @@ type Task interface {
 	GetBlockStateCache() *state.BlockStateCache
 	VersionedReads(ibs *state.IntraBlockState) state.ReadSet
 	VersionedWrites(ibs *state.IntraBlockState) *state.WriteSet
-	Reset(savm *vm.SAVM, ibs *state.IntraBlockState, callTracer *calltracer.CallTracer) error
+	Reset(evm *vm.EVM, ibs *state.IntraBlockState, callTracer *calltracer.CallTracer) error
 	ResetGasPool(*protocol.GasPool)
 
 	Tx() types.Transaction
@@ -101,7 +101,7 @@ type AAValidationResult struct {
 // TxResult is the ouput of the task execute process
 type TxResult struct {
 	Task
-	ExecutionResult   savmtypes.ExecutionResult
+	ExecutionResult   evmtypes.ExecutionResult
 	ValidationResults []AAValidationResult
 	Err               error
 	Coinbase          accounts.Address
@@ -207,7 +207,7 @@ type BlockResult struct {
 	Receipts types.Receipts
 }
 
-type ApplyMessage func(savm *vm.SAVM, msg protocol.Message, gp *protocol.GasPool, refunds bool, gasBailout bool) (*savmtypes.ExecutionResult, error)
+type ApplyMessage func(evm *vm.EVM, msg protocol.Message, gp *protocol.GasPool, refunds bool, gasBailout bool) (*evmtypes.ExecutionResult, error)
 
 // ReadWriteSet contains ReadSet, WriteSet and BalanceIncrease of a transaction,
 // which is processed by a single thread that writes into the ReconState1 and
@@ -219,7 +219,7 @@ type TxTask struct {
 	Txs                types.Transactions
 	Uncles             []*types.Header
 	Withdrawals        types.Withdrawals
-	SavmBlockContext    savmtypes.BlockContext
+	EvmBlockContext    evmtypes.BlockContext
 	HistoryExecution   bool // use history reader for that txn instead of state reader
 	BalanceIncreaseSet map[accounts.Address]uint256.Int
 
@@ -371,7 +371,7 @@ func (t *TxTask) BlockGasLimit() uint64 {
 
 func (t *TxTask) Rules() *chain.Rules {
 	if t.rules == nil {
-		t.rules = t.SavmBlockContext.Rules(t.Config)
+		t.rules = t.EvmBlockContext.Rules(t.Config)
 	}
 
 	return t.rules
@@ -398,7 +398,7 @@ func (t *TxTask) GasPool() *protocol.GasPool {
 	// Returning nil here would make preCheck's CheckBlockGasInclusion
 	// silently no-op (gp==nil short-circuit), so a tx whose gas exceeds
 	// the block limit slips past that check and fails on the next one in
-	// preCheck order (CheckSip1559TxGasFeeCap → ErrFeeCapTooLow when
+	// preCheck order (CheckEip1559TxGasFeeCap → ErrFeeCapTooLow when
 	// feeCap < baseFee). Serial returns ErrGasLimitReached for the same
 	// tx; the eest engine matrix asserts the serial error variant and
 	// rejects the parallel one (issue surfaced on PR #21017's
@@ -465,7 +465,7 @@ func (t *TxTask) IsHistoric() bool {
 	return t.HistoryExecution
 }
 
-func (t *TxTask) Reset(savm *vm.SAVM, ibs *state.IntraBlockState, callTracer *calltracer.CallTracer) error {
+func (t *TxTask) Reset(evm *vm.EVM, ibs *state.IntraBlockState, callTracer *calltracer.CallTracer) error {
 	t.BalanceIncreaseSet = nil
 	ibs.Reset()
 	ibs.SetTxContext(t.BlockNumber(), t.TxIndex)
@@ -481,17 +481,17 @@ func (t *TxTask) Reset(savm *vm.SAVM, ibs *state.IntraBlockState, callTracer *ca
 			return err
 		}
 
-		var txContext savmtypes.TxContext
+		var txContext evmtypes.TxContext
 		if msg != nil {
-			txContext = protocol.NewSAVMTxContext(msg)
+			txContext = protocol.NewEVMTxContext(msg)
 		}
-		savm.ResetBetweenBlocks(t.SavmBlockContext, txContext, ibs, vmCfg, t.Rules())
+		evm.ResetBetweenBlocks(t.EvmBlockContext, txContext, ibs, vmCfg, t.Rules())
 	}
 
 	return nil
 }
 
-func (txTask *TxTask) Execute(savm *vm.SAVM,
+func (txTask *TxTask) Execute(evm *vm.EVM,
 	engine rules.Engine,
 	genesis *types.Genesis,
 	ibs *state.IntraBlockState,
@@ -529,7 +529,7 @@ func (txTask *TxTask) Execute(savm *vm.SAVM,
 		// Block initialisation
 		//fmt.Printf("txNum=%d, blockNum=%d, initialisation of the block\n", txTask.TxNum, txTask.BlockNum)
 		syscall := func(contract accounts.Address, data []byte, ibs *state.IntraBlockState, header *types.Header, constCall bool) ([]byte, error) {
-			ret, err := protocol.SysCallContract(contract, data, chainConfig, ibs, header, engine, constCall /* constCall */, savm.Config())
+			ret, err := protocol.SysCallContract(contract, data, chainConfig, ibs, header, engine, constCall /* constCall */, evm.Config())
 			return ret, err
 		}
 		result.Err = engine.Initialize(chainConfig, chainReader, header, ibs, syscall, txTask.Logger, nil)
@@ -558,53 +558,46 @@ func (txTask *TxTask) Execute(savm *vm.SAVM,
 				return &result
 			}
 
-			result = *txTask.executeAA(aaTxn, savm, txTask.GasPool(), ibs, chainConfig)
+			result = *txTask.executeAA(aaTxn, evm, txTask.GasPool(), ibs, chainConfig)
 			break
 		}
 
-		result.Coinbase = savm.Context.Coinbase
+		result.Coinbase = evm.Context.Coinbase
 
 		// MA applytx
-		result.ExecutionResult, result.Err = func() (savmtypes.ExecutionResult, error) {
+		result.ExecutionResult, result.Err = func() (evmtypes.ExecutionResult, error) {
 			message, err := txTask.TxMessage()
 
 			if err != nil {
-				return savmtypes.ExecutionResult{}, protocol.ErrExecAbortError{DependencyTxIndex: ibs.DepTxIndex(), OriginError: err}
+				return evmtypes.ExecutionResult{}, protocol.ErrExecAbortError{DependencyTxIndex: ibs.DepTxIndex(), OriginError: err}
 			}
 
 			// Apply the transaction to the current state (included in the env).
-			var applyRes *savmtypes.ExecutionResult
+			var applyRes *evmtypes.ExecutionResult
 			var applyErr error
 
 			if !calcFees {
-				applyRes, applyErr = protocol.ApplyMessageNoFeeBurnOrTip(savm, message, txTask.GasPool(), true, false, engine)
+				applyRes, applyErr = protocol.ApplyMessageNoFeeBurnOrTip(evm, message, txTask.GasPool(), true, false, engine)
 			} else {
-				applyRes, applyErr = protocol.ApplyMessage(savm, message, txTask.GasPool(), true, false, engine)
+				applyRes, applyErr = protocol.ApplyMessage(evm, message, txTask.GasPool(), true, false, engine)
 			}
 
 			if applyErr != nil {
 				if _, ok := applyErr.(protocol.ErrExecAbortError); !ok {
-					return savmtypes.ExecutionResult{}, protocol.ErrExecAbortError{DependencyTxIndex: ibs.DepTxIndex(), OriginError: applyErr}
+					return evmtypes.ExecutionResult{}, protocol.ErrExecAbortError{DependencyTxIndex: ibs.DepTxIndex(), OriginError: applyErr}
 				}
 
-				return savmtypes.ExecutionResult{}, applyErr
+				return evmtypes.ExecutionResult{}, applyErr
 			}
 
 			if applyRes == nil {
-				return savmtypes.ExecutionResult{}, protocol.ErrExecAbortError{DependencyTxIndex: ibs.DepTxIndex()}
+				return evmtypes.ExecutionResult{}, protocol.ErrExecAbortError{DependencyTxIndex: ibs.DepTxIndex()}
 			}
 
 			return *applyRes, err
 		}()
 
 		if result.Err == nil {
-			// Capture residual-balance selfdestructs before SoftFinalise clears the
-			// journal.  These are accounts selfdestructed in this tx that also received
-			// SIL after the SELFDESTRUCT opcode (SIP-7708 case 2).  SoftFinalise calls
-			// clearJournalAndRefund, so GetRemovedAccountsWithBalance returns nothing
-			// afterwards.
-			result.ExecutionResult.SelfDestructedWithBalance = ibs.GetRemovedAccountsWithBalance()
-
 			// TODO these can be removed - use result instead
 			// Update the state with pending changes
 			ibs.SoftFinalise()
@@ -622,14 +615,14 @@ func (txTask *TxTask) Execute(savm *vm.SAVM,
 
 		result.AccessedAddresses = ibs.AccessedAddresses()
 		result.TxIn = txTask.VersionedReads(ibs)
-		result.TxOut = txTask.VersionedWrites(ibs)
+		result.TxOut = ibs.FinalizedWrites(rules, false)
 	}
 
 	return &result
 }
 
 func (txTask *TxTask) executeAA(aaTxn *types.AccountAbstractionTransaction,
-	savm *vm.SAVM,
+	evm *vm.EVM,
 	gasPool *protocol.GasPool,
 	ibs *state.IntraBlockState,
 	chainConfig *chain.Config) *TxResult {
@@ -653,7 +646,7 @@ func (txTask *TxTask) executeAA(aaTxn *types.AccountAbstractionTransaction,
 					break
 				}
 
-				paymasterContext, validationGasUsed, err := aa.ValidateAATransaction(aaTxn, ibs, gasPool, txTask.Header, savm, chainConfig)
+				paymasterContext, validationGasUsed, err := aa.ValidateAATransaction(aaTxn, ibs, gasPool, txTask.Header, evm, chainConfig)
 				if err != nil {
 					outerErr = err
 					break
@@ -687,7 +680,7 @@ func (txTask *TxTask) executeAA(aaTxn *types.AccountAbstractionTransaction,
 	validationRes := result.ValidationResults[0]
 	result.ValidationResults = result.ValidationResults[1:]
 
-	status, gasUsed, err := aa.ExecuteAATransaction(aaTxn, validationRes.PaymasterContext, validationRes.GasUsed, gasPool, savm, txTask.Header, ibs)
+	status, gasUsed, err := aa.ExecuteAATransaction(aaTxn, validationRes.PaymasterContext, validationRes.GasUsed, gasPool, evm, txTask.Header, ibs)
 	if err != nil {
 		result.Err = err
 		return &result
@@ -949,6 +942,7 @@ func (q *QueueWithRetry) Release() {
 		<-q.newTasks
 	}
 	// Clear retry heap, keep backing array.
+	clear(q.retires)
 	q.retires = q.retires[:0]
 	q.parked = q.newTasks
 	q.newTasks = nil

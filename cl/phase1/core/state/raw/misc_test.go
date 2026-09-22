@@ -101,8 +101,8 @@ func TestNewBeaconStateMinimalPreset(t *testing.T) {
 		"proposerLookahead should have 16 entries under minimal preset")
 }
 
-// TestNewBeaconStateSilaMainnetPtcWindow verifies ptc_window dimensions for sila-mainnet config.
-func TestNewBeaconStateSilaMainnetPtcWindow(t *testing.T) {
+// TestNewBeaconStateMainnetPtcWindow verifies ptc_window dimensions for sila-mainnet config.
+func TestNewBeaconStateMainnetPtcWindow(t *testing.T) {
 	cfg := clparams.SilaMainnetBeaconConfig
 	cfg.InitializeForkSchedule()
 

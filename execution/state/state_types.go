@@ -32,17 +32,17 @@ type (
 	TransferFunc func(*IntraBlockState, common.Address, common.Address, *uint256.Int, bool)
 
 	// GetHashFunc returns the nth block hash in the blockchain
-	// and is used by the BLOCKHASH SAVM op code.
+	// and is used by the BLOCKHASH EVM op code.
 	GetHashFunc func(uint64) common.Hash
 )
 
-// BlockContext provides the SAVM with auxiliary information. Once provided
+// BlockContext provides the EVM with auxiliary information. Once provided
 // it shouldn't be modified.
 type BlockContext struct {
 	// CanTransfer returns whether the account contains
-	// sufficient siler to transfer the value
+	// sufficient sila to transfer the value
 	CanTransfer CanTransferFunc
-	// Transfer transfers siler from one account to the other
+	// Transfer transfers sila from one account to the other
 	Transfer TransferFunc
 	// GetHash returns the hash corresponding to n
 	GetHash GetHashFunc
@@ -50,7 +50,7 @@ type BlockContext struct {
 	// Block information
 	Coinbase      common.Address // Provides information for COINBASE
 	GasLimit      uint64         // Provides information for GASLIMIT
-	MaxGasLimit   bool           // Use GasLimit override for 2^256-1 (to be compatible with OpenSila's trace_call)
+	MaxGasLimit   bool           // Use GasLimit override for 2^256-1 (to be compatible with OpenEthereum's trace_call)
 	BlockNumber   uint64         // Provides information for NUMBER
 	Time          uint64         // Provides information for TIME
 	Difficulty    *big.Int       // Provides information for DIFFICULTY
@@ -59,7 +59,7 @@ type BlockContext struct {
 	ExcessBlobGas *uint64        // Provides information for handling data blobs
 }
 
-// TxContext provides the SAVM with information about a transaction.
+// TxContext provides the EVM with information about a transaction.
 // All fields can change between transactions.
 type TxContext struct {
 	// Message information

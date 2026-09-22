@@ -1,21 +1,21 @@
 ---
 name: launch-devnet
-description: Launch erigon (EL) + a CL client on any silpandaops devnet. Takes a devnet landing-page URL (e.g. https://bal-devnet-3.silpandaops.io) and discovers everything else (chain id, fork schedule, EL/CL bootnodes, client images, ports) from the network's config service. Generates start/stop/clean scripts, monitors EL/CL progress, and investigates failures by comparing against the rest of the network rather than assuming the bug is in erigon.
+description: Launch erigon (EL) + a CL client on any ethpandaops devnet. Takes a devnet landing-page URL (e.g. https://bal-devnet-3.ethpandaops.io) and discovers everything else (chain id, fork schedule, EL/CL bootnodes, client images, ports) from the network's config service. Generates start/stop/clean scripts, monitors EL/CL progress, and investigates failures by comparing against the rest of the network rather than assuming the bug is in erigon.
 allowed-tools: Bash, Read, Write, Edit, Glob, WebFetch
 allowed-prompts:
   - tool: Bash
-    prompt: start, stop, and manage erigon and CL client processes for an silpandaops devnet
+    prompt: start, stop, and manage erigon and CL client processes for an ethpandaops devnet
 ---
 
-# Launch a generic silpandaops devnet
+# Launch a generic ethpandaops devnet
 
-Run erigon (EL) + a CL client on an arbitrary silpandaops devnet. The user supplies only the landing-page URL; the skill discovers every parameter at runtime so the same flow works for `bal-devnet-N`, `fusaka-devnet-N`, `gloas-devnet-N`, `pectra-devnet-N`, etc.
+Run erigon (EL) + a CL client on an arbitrary ethpandaops devnet. The user supplies only the landing-page URL; the skill discovers every parameter at runtime so the same flow works for `bal-devnet-N`, `fusaka-devnet-N`, `gloas-devnet-N`, `pectra-devnet-N`, etc.
 
 ## Inputs
 
 The user provides:
 
-1. **Devnet URL** — landing page like `https://bal-devnet-3.silpandaops.io`. Required.
+1. **Devnet URL** — landing page like `https://bal-devnet-3.ethpandaops.io`. Required.
 2. **Working directory** — defaults to `~/<devnet-name>/`. In auto mode, use the default.
 
 Optional overrides (ask only if relevant or ambiguous):
@@ -26,22 +26,22 @@ Optional overrides (ask only if relevant or ambiguous):
 
 ## Step 1 — Resolve devnet config
 
-Derive `DEVNET` from the URL hostname (strip `.silpandaops.io`). For `https://bal-devnet-3.silpandaops.io` that is `bal-devnet-3`. Build:
+Derive `DEVNET` from the URL hostname (strip `.ethpandaops.io`). For `https://bal-devnet-3.ethpandaops.io` that is `bal-devnet-3`. Build:
 
-- Landing page:    `https://${DEVNET}.silpandaops.io`
-- Config base:     `https://config.${DEVNET}.silpandaops.io`
-- Public RPC:      `https://rpc.${DEVNET}.silpandaops.io`
-- Public beacon:   `https://beacon.${DEVNET}.silpandaops.io`
-- Checkpoint sync: `https://checkpoint-sync.${DEVNET}.silpandaops.io`
-- Dora explorer:   `https://dora.${DEVNET}.silpandaops.io`
-- Forkmon:         `https://forkmon.${DEVNET}.silpandaops.io`
-- Spec notes:      linked from the landing page (typically `https://notes.sila.org/@silpandaops/<DEVNET>`)
+- Landing page:    `https://${DEVNET}.ethpandaops.io`
+- Config base:     `https://config.${DEVNET}.ethpandaops.io`
+- Public RPC:      `https://rpc.${DEVNET}.ethpandaops.io`
+- Public beacon:   `https://beacon.${DEVNET}.ethpandaops.io`
+- Checkpoint sync: `https://checkpoint-sync.${DEVNET}.ethpandaops.io`
+- Dora explorer:   `https://dora.${DEVNET}.ethpandaops.io`
+- Forkmon:         `https://forkmon.${DEVNET}.ethpandaops.io`
+- Spec notes:      linked from the landing page (typically `https://notes.sila.org/@ethpandaops/<DEVNET>`)
 
 Optionally use `WebFetch` on the landing page to confirm the network exists and to grab the spec-notes link. Then download config artefacts:
 
 ```bash
 mkdir -p "$WORKDIR/testnet-config"
-CFG="https://config.${DEVNET}.silpandaops.io"
+CFG="https://config.${DEVNET}.ethpandaops.io"
 curl -fsSL "${CFG}/el/genesis.json"        -o "$WORKDIR/genesis.json"
 curl -fsSL "${CFG}/cl/config.yaml"         -o "$WORKDIR/testnet-config/config.yaml"
 curl -fsSL "${CFG}/cl/genesis.ssz"         -o "$WORKDIR/testnet-config/genesis.ssz"
@@ -144,10 +144,10 @@ End the script with `exec ./build/bin/erigon …` so the script's process is rep
 
 The script runs the chosen CL client via Docker with `--network=host`. The recipe below is **Lighthouse-specific** (the default); for other clients (lodestar, prysm, teku, nimbus) see the mapping note at the end of this step.
 
-Before baking the checkpoint-sync URL into the script, probe it — fresh devnets sometimes don't have `checkpoint-sync.<devnet>.silpandaops.io` provisioned yet. If the probe fails, omit the `--checkpoint-sync-url` flag and lighthouse falls back to genesis sync:
+Before baking the checkpoint-sync URL into the script, probe it — fresh devnets sometimes don't have `checkpoint-sync.<devnet>.ethpandaops.io` provisioned yet. If the probe fails, omit the `--checkpoint-sync-url` flag and lighthouse falls back to genesis sync:
 
 ```bash
-CHECKPOINT_URL="https://checkpoint-sync.${DEVNET}.silpandaops.io"
+CHECKPOINT_URL="https://checkpoint-sync.${DEVNET}.ethpandaops.io"
 if curl -fsI --max-time 5 "$CHECKPOINT_URL" >/dev/null 2>&1; then
   CHECKPOINT_FLAG="--checkpoint-sync-url=$CHECKPOINT_URL"
 else
@@ -200,7 +200,7 @@ For non-lighthouse CLs, the binary name and flag spellings differ. A quick mappi
 | teku       | `teku`                            | `--data-base-path` | `--ee-endpoint`         |
 | nimbus     | `nimbus_beacon_node`              | `--data-dir`       | `--web3-url`            |
 
-Don't guess flag names — when unsure, ask the user or check the silpandaops repo for the exact invocation.
+Don't guess flag names — when unsure, ask the user or check the ethpandaops repo for the exact invocation.
 
 ## Step 8 — Start, in order
 
@@ -241,7 +241,7 @@ EH=$(curl -s http://localhost:$HTTP -X POST -H 'Content-Type: application/json' 
   -d '{"jsonrpc":"2.0","method":"sil_blockNumber","params":[],"id":1}' \
   | hex_to_int)
 # Network head from public RPC
-NH=$(curl -s "https://rpc.${DEVNET}.silpandaops.io" -X POST -H 'Content-Type: application/json' \
+NH=$(curl -s "https://rpc.${DEVNET}.ethpandaops.io" -X POST -H 'Content-Type: application/json' \
   -d '{"jsonrpc":"2.0","method":"sil_blockNumber","params":[],"id":1}' \
   | hex_to_int)
 # Erigon peer count
@@ -249,7 +249,7 @@ EP=$(curl -s http://localhost:$HTTP -X POST -H 'Content-Type: application/json' 
   -d '{"jsonrpc":"2.0","method":"net_peerCount","params":[],"id":1}' \
   | hex_to_int)
 # CL sync
-CS=$(curl -s http://localhost:$CL/sil/v1/node/syncing | jq -c '.data')
+CS=$(curl -s http://localhost:$CL/sila/v1/node/syncing | jq -c '.data')
 echo "EL head=$EH (network=$NH, delta=$((NH-EH)))  EL peers=$EP  CL: $CS"
 ```
 
@@ -299,12 +299,12 @@ jq -r '.sila_pairs | to_entries[] | select(.value.execution.client != "erigon") 
 Compare:
 - `sil_getBlockByNumber` — block hash, state root, receipts root at the divergence height
 - `sil_getBalance`, `sil_getTransactionCount`, `sil_getStorageAt` for accounts in the diverging block
-- Beacon API `/sil/v2/beacon/blocks/<slot>` at the divergence slot
-- Forkchoice store: `/sil/v1/debug/fork_choice` (CL)
+- Beacon API `/sila/v2/beacon/blocks/<slot>` at the divergence slot
+- Forkchoice store: `/sila/v1/debug/fork_choice` (CL)
 
 Possible outcomes:
 - **Two non-erigon clients agree, erigon disagrees** → most likely an erigon bug. Drill down in step B.
-- **Clients split into factions** (e.g. geth + nethermind agree, erigon + rsil agree) → spec ambiguity or a shared library issue. Note both factions, find the relevant SIP, and report.
+- **Clients split into factions** (e.g. geth + nethermind agree, erigon + reth agree) → spec ambiguity or a shared library issue. Note both factions, find the relevant SIP, and report.
 - **Every client gives a different answer** → the network or genesis is broken. Check forkmon, the spec-notes page, and the devnet's Discord / GitHub before doing anything else.
 - **Everyone agrees** including erigon → there isn't actually a divergence; re-check what the original symptom was.
 
@@ -314,7 +314,7 @@ When you have a specific block/slot where erigon disagrees:
 
 1. From a non-erigon EL, fetch the block's transactions and receipts.
 2. Re-run that single block under erigon with `LOG_HASH_MISMATCH_REASON=true` and find which account or storage slot differs.
-3. Map the diff to a specific SAVM op, hardfork rule, gas accounting change, or RLP encoding.
+3. Map the diff to a specific EVM op, hardfork rule, gas accounting change, or RLP encoding.
 4. Cross-check against the actual SIP text. SIPs are linked from the devnet's notes page (look for "Network Spec"). Treat the SIP as authoritative — not other clients.
 5. If our behaviour matches the spec and another client doesn't, write that up with quotes from the SIP and surface it. The bug is elsewhere.
 6. If our behaviour does not match the spec, that is the erigon bug — file/share with the user.

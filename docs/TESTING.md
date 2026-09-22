@@ -25,7 +25,7 @@ It is useful to pipe the output into a text file for later inspection, for examp
 
 Wait until Erigon catches up with the network. This can be determined by looking at the output and seeing that sync
 cycles usually go through just a single block,
-and that block is recent (can be verified on silascan.io, for example). For example, output may look like this:
+and that block is recent (can be verified on etherscan.io, for example). For example, output may look like this:
 
 ```
 INFO [03-24|13:41:14.101] [1/14 Headers] Imported new block headers count=1  elapsed=1.621ms     number=12101885 hash="8fe088…b877ee"
@@ -208,8 +208,8 @@ automated.
 ## JSON RPC comparative tests
 
 These tests have been originally created to compare the responses that RPC daemon gives to various JSON RPC queries with
-go-sila and OpenSila.
-However, such tests require access to archive nodes of go-sila or OpenSila, and those require a long time to set
+go-sila and OpenEthereum.
+However, such tests require access to archive nodes of go-sila or OpenEthereum, and those require a long time to set
 up. Therefore, if we make
 assumption that the previous release of Erigon worked correctly, we can compare behaviour of the new release compared to
 the previous one.
@@ -273,15 +273,15 @@ automatically generate JSON RPC
 requests for certain RPC methods, using hits provided by options `--blockFrom` and `--blockTo`. Currently the most
 useful ones are:
 
-1. `bench8` tests `sil_getLogs` RPC method (compatibility with go-sila and OpenSila)
-2. `bench11` tests `trace_call` RPC method (compatibility with OpenSila tracing)
+1. `bench8` tests `sil_getLogs` RPC method (compatibility with go-sila and OpenEthereum)
+2. `bench11` tests `trace_call` RPC method (compatibility with OpenEthereum tracing)
 3. `bench12` tests `debug_traceCall` RPC method (compatibility with go-sila tracing)
-4. `bench13` tests `trace_callMany` RPC method (compatibility with OpenSila tracing)
+4. `bench13` tests `trace_callMany` RPC method (compatibility with OpenEthereum tracing)
 
 Options `--erigonUrl` and `--gethUrl` specify HTTP endpoints that need to be tested against each other. Despite its
 name, `--gethUrl` option does not have to
 point to go-sila node, it can point to anything that it supposed to be "correct" for the purpose of the test (
-go-sila node, OpenSila node,
+go-sila node, OpenEthereum node,
 or Erigon RPC daemon & Erigon node built from the previous release code).
 
 Option `--needCompare` triggers the comparison of JSON RPC responses. If omitted, requests to `--gethUrl` are not done.

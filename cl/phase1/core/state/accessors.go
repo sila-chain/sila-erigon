@@ -25,6 +25,7 @@ import (
 	"github.com/sila-chain/sila-erigon/cl/phase1/core/state/shuffling"
 	"github.com/sila-chain/sila-erigon/cl/utils/bls"
 	"github.com/sila-chain/sila-erigon/common"
+	"github.com/sila-chain/sila-erigon/common/crypto"
 	"github.com/sila-chain/sila-erigon/common/log/v3"
 
 	"github.com/sila-chain/sila-erigon/cl/abstract"
@@ -32,7 +33,6 @@ import (
 	"github.com/sila-chain/sila-erigon/cl/cltypes"
 	"github.com/sila-chain/sila-erigon/cl/cltypes/solid"
 	"github.com/sila-chain/sila-erigon/cl/fork"
-	"github.com/sila-chain/sila-erigon/cl/utils"
 	"github.com/sila-chain/sila-erigon/cl/utils/threading"
 )
 
@@ -52,7 +52,7 @@ func Epoch(b abstract.BeaconStateBasic) uint64 {
 
 func IsAggregator(cfg *clparams.BeaconChainConfig, committeeLength, committeeIndex uint64, slotSignature common.Bytes96) bool {
 	modulo := max(1, committeeLength/cfg.TargetAggregatorsPerCommittee)
-	hashSlotSignatue := utils.Sha256(slotSignature[:])
+	hashSlotSignatue := crypto.Sha256(slotSignature[:])
 	return binary.LittleEndian.Uint64(hashSlotSignatue[:8])%modulo == 0
 }
 
@@ -130,7 +130,7 @@ func EligibleValidatorsIndicies(b abstract.BeaconState) (eligibleValidators []ui
 	}
 	previousEpoch := PreviousEpoch(b)
 	// Iterate over all validators and include the active ones that have flag_index enabled and are not slashed.
-	for i := 0; i < numThreads; i++ {
+	for i := range numThreads {
 		workerID := i
 		wp.AddWork(func() error {
 			from := workerID * shardSize
@@ -208,8 +208,8 @@ func IsValidIndexedAttestation(b abstract.BeaconStateBasic, att *cltypes.Indexed
 
 // IsValidatorEligibleForActivationQueue returns whether the validator is eligible to be placed into the activation queue.
 // Implementation of is_eligible_for_activation_queue.
-// Specs at: https://github.com/sila-chain/consensus-specs/blob/dev/specs/phase0/beacon-chain.md#is_eligible_for_activation_queue
-// updated for Electra: https://github.com/sila-chain/consensus-specs/blob/dev/specs/electra/beacon-chain.md#modified-is_eligible_for_activation_queue
+// Specs at: https://github.com/ethereum/consensus-specs/blob/dev/specs/phase0/beacon-chain.md#is_eligible_for_activation_queue
+// updated for Electra: https://github.com/ethereum/consensus-specs/blob/dev/specs/electra/beacon-chain.md#modified-is_eligible_for_activation_queue
 func IsValidatorEligibleForActivationQueue(b abstract.BeaconState, validator solid.Validator) bool {
 	if b.Version() <= clparams.SilaDenebVersion {
 		return validator.ActivationEligibilityEpoch() == b.BeaconConfig().FarFutureEpoch &&

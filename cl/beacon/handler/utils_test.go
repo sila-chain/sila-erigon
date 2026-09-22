@@ -102,7 +102,7 @@ func setupTestingHandler(t *testing.T, v clparams.StateVersion, logger log.Logge
 
 	genesis, err := initial_state.GetGenesisState(chainspec.SilaMainnetChainID)
 	require.NoError(t, err)
-	silClock := sil_clock.NewSilaClock(genesis.GenesisTime(), genesis.GenesisValidatorsRoot(), &bcfg)
+	silClock := sil_clock.NewEthereumClock(genesis.GenesisTime(), genesis.GenesisValidatorsRoot(), &bcfg)
 	blobStorage := blob_storage.NewBlobStore(blobDb, afero.NewMemMapFs(), math.MaxUint64, &bcfg, silClock)
 	columnStorage := blob_storage_mock.NewMockDataColumnStorage(ctrl)
 	blobStorage.WriteBlobSidecars(ctx, firstBlockRoot, []*cltypes.BlobSidecar{

@@ -8,7 +8,7 @@ import (
 	"github.com/sila-chain/sila-erigon/common"
 	"github.com/sila-chain/sila-erigon/db/datadir"
 	"github.com/sila-chain/sila-erigon/execution/engineapi"
-	"github.com/sila-chain/sila-erigon/execution/engineapi/engine_types"
+	"github.com/sila-chain/sila-erigon/execution/engineapi/silaEngine_types"
 	"github.com/sila-chain/sila-erigon/node/debug"
 	"github.com/spf13/cobra"
 )
@@ -56,7 +56,7 @@ This is specially useful on devnets where there are network constraints (e.g. fe
 			panic(err)
 		}
 		hash := common.HexToHash(blockHash)
-		fcu := &engine_types.ForkChoiceState{
+		fcu := &silaEngine_types.ForkChoiceState{
 			HeadHash:           hash,
 			SafeBlockHash:      hash,
 			FinalizedBlockHash: hash,

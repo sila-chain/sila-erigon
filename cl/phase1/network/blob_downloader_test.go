@@ -38,7 +38,7 @@ func (s staticPeerDasGetter) GetPeerDas() das.PeerDas { return s.pd }
 // than the network custody window) makes DownloadColumnsAndRecoverBlobs block until
 // its context is cancelled. Column recovery must be bounded per block so the archive
 // blob backfill cannot hang forever holding the index read tx.
-func TestBlobHistoryDownloaderSilaFuluColumnRecoveryIsBounded(t *testing.T) {
+func TestBlobHistoryDownloaderFuluColumnRecoveryIsBounded(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	defer ctrl.Finish()
 	peerDas := mock_services.NewMockPeerDas(ctrl)
@@ -62,13 +62,13 @@ func TestBlobHistoryDownloaderSilaFuluColumnRecoveryIsBounded(t *testing.T) {
 
 	done := make(chan struct{})
 	go func() {
-		b.recoverSilaFuluColumns([]*cltypes.SignedBeaconBlock{fulu})
+		b.recoverFuluColumns([]*cltypes.SignedBeaconBlock{fulu})
 		close(done)
 	}()
 
 	select {
 	case <-done:
 	case <-time.After(5 * time.Second):
-		t.Fatal("recoverSilaFuluColumns hung — unbounded SilaPeerDAS column recovery")
+		t.Fatal("recoverFuluColumns hung — unbounded SilaPeerDAS column recovery")
 	}
 }

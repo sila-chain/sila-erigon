@@ -32,7 +32,7 @@ import (
 	"github.com/sila-chain/sila-erigon/rpc/jsonstream"
 )
 
-// JsonStreamLogger is an SAVM state logger and implements Tracer.
+// JsonStreamLogger is an EVM state logger and implements Tracer.
 //
 // JsonStreamLogger can capture state based on the given Log configuration and also keeps
 // a track record of modified storage which is used in reporting snapshots of the
@@ -162,7 +162,7 @@ func (l *JsonStreamLogger) OnOpcode(pc uint64, typ byte, gas, cost uint64, scope
 			outputStorage = true
 		}
 	}
-	// create a new snapshot of the SAVM.
+	// create a new snapshot of the EVM.
 	l.stream.WriteObjectStart()
 	l.stream.WriteObjectField("pc")
 	l.stream.WriteUint64(pc)

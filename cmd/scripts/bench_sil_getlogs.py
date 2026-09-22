@@ -44,7 +44,7 @@ APPROVAL_TOPIC = "0x8c5be1e5ebec7d5bd14f71427d1e84f3dd0314c0f7b2291e5b200ac8c7c3
 
 USDC = "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48"
 USDT = "0xdac17f958d2ee523a2206206994597c13d831ec7"
-WSIL = "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2"
+WETH = "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2"
 
 # Rough logs-per-block estimates at ~block 24.6M, used only for warnings.
 FILTER_CONFIGS = [
@@ -75,8 +75,8 @@ FILTER_CONFIGS = [
     {
         "filter":         "multi",
         "filter_type":    "addr+topic",
-        "desc":           "Transfer+Approval, USDC+USDT+WSIL",
-        "addresses":      [USDC, USDT, WSIL],
+        "desc":           "Transfer+Approval, USDC+USDT+WETH",
+        "addresses":      [USDC, USDT, WETH],
         "topics":         [[TRANSFER_TOPIC, APPROVAL_TOPIC]],
         "logs_per_block": 260,
     },

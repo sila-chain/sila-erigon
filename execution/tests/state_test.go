@@ -48,16 +48,16 @@ func TestStateCornerCases(t *testing.T) {
 	runStateTests(t, new(testutil.TestMatcher), filepath.Join(cornersDir, "state"))
 }
 
-// TestLegacySilaCancunState runs legacy sila/tests GeneralStateTests fixtures
+// TestLegacyCancunState runs legacy sila/tests GeneralStateTests fixtures
 // (state-test format, non-EEST) at the SilaCancun-era snapshot, under
 // legacy-tests/LegacyTests/SilaCancun/GeneralStateTests. The fixtures cover all
 // pre-merge fork variants (Frontier through London, plus SilaParis/SilaShanghai/SilaCancun)
-// — the EEST static_tests exercised by `savm statetest` don't carry every
+// — the EEST static_tests exercised by `evm statetest` don't carry every
 // variant (e.g. RevertPrecompiledTouch_d3 in Berlin/Istanbul/London catches
 // the ripemd-touch state-clearing path that the Hive `legacy-cancun`
 // simulator flagged). Run them locally so that class of regression is
 // caught on CI rather than only by the weekly out-of-tree Hive run.
-func TestLegacySilaCancunState(t *testing.T) {
+func TestLegacyCancunState(t *testing.T) {
 	if testing.Short() {
 		t.Skip()
 	}
@@ -65,10 +65,10 @@ func TestLegacySilaCancunState(t *testing.T) {
 
 	st := new(testutil.TestMatcher)
 	// Slow tests
-	st.Slow(`^stPreCompiledContracts/precompsSIP2929SilaCancun`)
+	st.Slow(`^stPreCompiledContracts/precompsEIP2929Cancun`)
 	// Very slow tests
 	st.SkipLoad(`^stTimeConsuming/`)
-	// SAVM perf-stress fixtures (loopMul, loopExp, performanceTester) overrun
+	// EVM perf-stress fixtures (loopMul, loopExp, performanceTester) overrun
 	// the 1h package timeout under -race instrumentation.
 	st.SkipLoad(`^VMTests/vmPerformance/`)
 
@@ -113,7 +113,7 @@ func runStateTests(t *testing.T, st *testutil.TestMatcher, testDir string) {
 						return sdErr
 					}
 					defer sd.Close()
-					_, _, err = test.Run(t, sd, tx, subtest, vmconfig, dirs)
+					_, _, err = test.Run(t, sd, tx, subtest, vmconfig)
 					tx.Rollback()
 					if err != nil && len(test.Json.Post[subtest.Fork][subtest.Index].ExpectException) > 0 {
 						// Ignore expected errors
@@ -176,11 +176,11 @@ func withTrace(t *testing.T, test func(vm.Config) error) {
 	}
 	w.Flush()
 	if buf.Len() == 0 {
-		t.Log("no SAVM operation logs generated")
+		t.Log("no EVM operation logs generated")
 		//} else {
 		//enable it if need extensive logging
-		//t.Log("SAVM operation log:\n" + buf.String())
+		//t.Log("EVM operation log:\n" + buf.String())
 	}
-	//t.Logf("SAVM output: 0x%x", tracer.Output())
-	//t.Logf("SAVM error: %v", tracer.Error())
+	//t.Logf("EVM output: 0x%x", tracer.Output())
+	//t.Logf("EVM error: %v", tracer.Error())
 }

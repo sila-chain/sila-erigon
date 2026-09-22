@@ -486,11 +486,11 @@ func computeCommitmentRoot(t *testing.T, db kv.TemporalRwDB) []byte {
 // version prefix on accessor files may differ from the .kv prefix.
 func swapVersionExt(kviPath string) string {
 	dirPart, base := filepath.Split(kviPath)
-	idx := strings.Index(base, "-commitment.")
-	if idx < 0 {
+	_, after, ok := strings.Cut(base, "-commitment.")
+	if !ok {
 		return kviPath
 	}
-	pattern := filepath.Join(dirPart, "*"+base[idx:])
+	pattern := filepath.Join(dirPart, "*-commitment."+after)
 	matches, err := filepath.Glob(pattern)
 	if err != nil || len(matches) == 0 {
 		return kviPath
@@ -960,9 +960,9 @@ func TestRestoreCommitmentFiles_OrphanSweep(t *testing.T) {
 	// (.kvei) that does not exist in the backup. Naive rename-overwrite would
 	// leave both behind alongside the restored v2.0 originals.
 	convKVPath := filepath.Join(dirs.SnapDomain, "v2.1-commitment.0-32.kv")
-	convKVSIPath := filepath.Join(dirs.SnapDomain, "v2.1-commitment.0-32.kvei")
+	convKVEIPath := filepath.Join(dirs.SnapDomain, "v2.1-commitment.0-32.kvei")
 	require.NoError(t, os.WriteFile(convKVPath, []byte("CONV_KV"), 0o644))
-	require.NoError(t, os.WriteFile(convKVSIPath, []byte("CONV_KVEI"), 0o644))
+	require.NoError(t, os.WriteFile(convKVEIPath, []byte("CONV_KVEI"), 0o644))
 
 	require.NoError(t, state.RestoreCommitmentFiles(t.Context(), agg.Dirs(), log.New()))
 
@@ -970,7 +970,7 @@ func TestRestoreCommitmentFiles_OrphanSweep(t *testing.T) {
 	_, statErr := os.Stat(convKVPath)
 	require.Truef(t, errors.Is(statErr, os.ErrNotExist),
 		"v2.1 .kv orphan must be swept (err=%v)", statErr)
-	_, statErr = os.Stat(convKVSIPath)
+	_, statErr = os.Stat(convKVEIPath)
 	require.Truef(t, errors.Is(statErr, os.ErrNotExist),
 		"v2.1 .kvei orphan must be swept (err=%v)", statErr)
 

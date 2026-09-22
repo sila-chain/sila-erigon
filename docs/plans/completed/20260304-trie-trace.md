@@ -5,7 +5,7 @@ Add a feature to capture all data read during trie `Process` (branch nodes, acco
 
 **Problem**: Debugging trie issues requires reproducing the exact state that was present during processing. Currently this means exporting entire production trees.
 
-**Solution**: A `RecordingContext` decorator that wraps `PatriciaContext`, intsrcepts all reads, and produces a self-contained TOML fixture file.
+**Solution**: A `RecordingContext` decorator that wraps `PatriciaContext`, intercepts all reads, and produces a self-contained TOML fixture file.
 
 **Activation**: Set `ERIGON_TRIE_TRACE_FILE=/path/to/output.toml` — when set, tracing is enabled and output is written to that path.
 

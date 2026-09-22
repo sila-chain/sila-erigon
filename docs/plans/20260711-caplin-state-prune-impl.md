@@ -100,7 +100,7 @@ func pruneStateTables(
 - [x] No ranged truncate in mdbx — cursor delete only. `batchLimit` keeps txns small.
 - [x] Log per committed batch at `LvlDebug` (table, from→to slot, count, duration);
   per-table summary at `LvlInfo` when a table is fully drained to its boundary.
-- [x] Add promsileus counters mirroring `mxAntiquaryPrunedBlocks` /
+- [x] Add prometheus counters mirroring `mxAntiquaryPrunedBlocks` /
   `mxAntiquaryPruneBatchSeconds` (see `cl/antiquary/antiquary.go`).
 
 TDD: unit test in `cl/antiquary` with an mdbx test DB and an injected `boundaryFn`

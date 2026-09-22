@@ -36,7 +36,7 @@ import (
 	"github.com/sila-chain/sila-erigon/execution/tracing/tracers/logger"
 	"github.com/sila-chain/sila-erigon/execution/types"
 	"github.com/sila-chain/sila-erigon/execution/types/accounts"
-	"github.com/sila-chain/sila-erigon/execution/vm/savmtypes"
+	"github.com/sila-chain/sila-erigon/execution/vm/evmtypes"
 )
 
 // CallArgs represents the arguments for a call.
@@ -70,7 +70,7 @@ func (args *CallArgs) from() accounts.Address {
 	return accounts.InternAddress(*args.From)
 }
 
-// ToMessage converts CallArgs to the Message type used by the core savm
+// ToMessage converts CallArgs to the Message type used by the core evm
 func (args *CallArgs) ToMessage(globalGasCap uint64, baseFee *uint256.Int) (*types.Message, error) {
 	// Reject invalid combinations of pre- and post-1559 fee styles
 	if args.GasPrice != nil && (args.MaxFeePerGas != nil || args.MaxPriorityFeePerGas != nil) {
@@ -134,7 +134,7 @@ func (args *CallArgs) ToMessage(globalGasCap uint64, baseFee *uint256.Int) (*typ
 					return nil, errors.New("args.GasPrice higher than 2^256-1")
 				}
 			}
-			// Backfill the legacy gasPrice for SAVM execution, unless we're all zeroes
+			// Backfill the legacy gasPrice for EVM execution, unless we're all zeroes
 			gasPrice = new(uint256.Int)
 			if !gasFeeCap.IsZero() || !gasTipCap.IsZero() {
 				min := u256.Min(*new(uint256.Int).Add(gasTipCap, baseFee), *gasFeeCap)
@@ -198,7 +198,7 @@ func (args *CallArgs) ToMessage(globalGasCap uint64, baseFee *uint256.Int) (*typ
 	return msg, nil
 }
 
-// ToTransaction converts CallArgs to the Transaction type used by the core savm
+// ToTransaction converts CallArgs to the Transaction type used by the core evm
 func (args *CallArgs) ToTransaction(globalGasCap uint64, baseFee *uint256.Int) (types.Transaction, error) {
 	var chainID uint256.Int
 	if args.ChainID != nil {
@@ -337,7 +337,7 @@ type Account struct {
 	MovePrecompileTo *common.Address              `json:"movePrecompileToAddress"`
 }
 
-func NewRevertError(result *savmtypes.ExecutionResult) *RevertError {
+func NewRevertError(result *evmtypes.ExecutionResult) *RevertError {
 	reason, errUnpack := abi.UnpackRevert(result.Revert())
 	err := errors.New("execution reverted")
 	if errUnpack == nil {
@@ -349,7 +349,7 @@ func NewRevertError(result *savmtypes.ExecutionResult) *RevertError {
 	}
 }
 
-// RevertError is an API error that encompassas an SAVM revertal with JSON error
+// RevertError is an API error that encompassas an EVM revertal with JSON error
 // code and a binary data blob.
 type RevertError struct {
 	error
@@ -367,7 +367,7 @@ func (e *RevertError) ErrorData() any {
 	return e.reason
 }
 
-// ExecutionResult groups all structured logs emitted by the SAVM
+// ExecutionResult groups all structured logs emitted by the EVM
 // while replaying a transaction in debug mode as well as transaction
 // execution status, the amount of gas used and the return value
 type ExecutionResult struct {
@@ -377,11 +377,11 @@ type ExecutionResult struct {
 	StructLogs  []StructLogRes `json:"structLogs"`
 }
 
-// StructLogRes stores a structured log emitted by the SAVM while replaying a
+// StructLogRes stores a structured log emitted by the EVM while replaying a
 // transaction in debug mode
 type StructLogRes = logger.StructLogRes
 
-// FormatLogs formats SAVM returned structured logs for json output
+// FormatLogs formats EVM returned structured logs for json output
 func FormatLogs(logs []logger.StructLog) []StructLogRes {
 	return logger.FormatLogs(logs)
 }

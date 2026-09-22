@@ -56,9 +56,9 @@ func GetValidatorFromDeposit(s abstract.BeaconState, pubkey [48]byte, withdrawal
 	return validator
 }
 
-func HasSil1WithdrawalCredential(validator solid.Validator, conf *clparams.BeaconChainConfig) bool {
+func HasEth1WithdrawalCredential(validator solid.Validator, conf *clparams.BeaconChainConfig) bool {
 	withdrawalCredentials := validator.WithdrawalCredentials()
-	return withdrawalCredentials[0] == byte(conf.SIL1AddressWithdrawalPrefixByte)
+	return withdrawalCredentials[0] == byte(conf.ETH1AddressWithdrawalPrefixByte)
 }
 
 func HasCompoundingWithdrawalCredential(validator solid.Validator, conf *clparams.BeaconChainConfig) bool {
@@ -67,14 +67,14 @@ func HasCompoundingWithdrawalCredential(validator solid.Validator, conf *clparam
 }
 
 func HasExecutionWithdrawalCredential(validator solid.Validator, conf *clparams.BeaconChainConfig) bool {
-	return HasCompoundingWithdrawalCredential(validator, conf) || HasSil1WithdrawalCredential(validator, conf)
+	return HasCompoundingWithdrawalCredential(validator, conf) || HasEth1WithdrawalCredential(validator, conf)
 }
 
 // Check whether a validator is fully withdrawable at the given epoch.
 func isFullyWithdrawableValidator(b abstract.BeaconState, validator solid.Validator, balance uint64, epoch uint64) bool {
 	conf := b.BeaconConfig()
 	if b.Version().BeforeOrEqual(clparams.SilaDenebVersion) {
-		return HasSil1WithdrawalCredential(validator, conf) &&
+		return HasEth1WithdrawalCredential(validator, conf) &&
 			validator.WithdrawableEpoch() <= epoch &&
 			balance > 0
 	}
@@ -106,7 +106,7 @@ func isPartiallyWithdrawableValidator(b abstract.BeaconState, validator solid.Va
 	conf := b.BeaconConfig()
 	withdrawalCredentials := validator.WithdrawalCredentials()
 	if b.Version().BeforeOrEqual(clparams.SilaDenebVersion) {
-		return withdrawalCredentials[0] == byte(conf.SIL1AddressWithdrawalPrefixByte) &&
+		return withdrawalCredentials[0] == byte(conf.ETH1AddressWithdrawalPrefixByte) &&
 			validator.EffectiveBalance() == conf.MaxEffectiveBalance &&
 			balance > conf.MaxEffectiveBalance
 	}

@@ -19,8 +19,8 @@ const (
 	randBitsEntropy = 64
 )
 
-// SIL2 uses BLS12381-G2 Curve
-var sil2Curve = []byte("BLS_SIG_BLS12381G2_XMD:SHA-256_SSWU_RO_POP_")
+// ETH2 uses BLS12381-G2 Curve
+var eth2Curve = []byte("BLS_SIG_BLS12381G2_XMD:SHA-256_SSWU_RO_POP_")
 
 // Signature wraps CGO object repressenting the signature.
 type Signature struct {
@@ -55,7 +55,7 @@ func (s Signature) VerifyAggregate(msg []byte, publicKeys []PublicKey) bool {
 	for _, publicKey := range publicKeys {
 		affines = append(affines, publicKey)
 	}
-	return s.affine.FastAggregateVerify(true, affines, msg, sil2Curve)
+	return s.affine.FastAggregateVerify(true, affines, msg, eth2Curve)
 }
 
 // Verify verify signature against one public key.
@@ -65,7 +65,7 @@ func (s Signature) Bytes() []byte {
 
 // Verify verify signature against one public key.
 func (s Signature) Verify(msg []byte, pk PublicKey) bool {
-	return s.affine.Verify(false, pk, false, msg, sil2Curve)
+	return s.affine.Verify(false, pk, false, msg, eth2Curve)
 }
 
 // VerifyAggregate verify signature against many public keys.
@@ -126,7 +126,7 @@ func VerifyMultipleSignatures(sigs [][]byte, msgs [][]byte, pubKeys [][]byte) (b
 	mulP1Aff := make([]*blst.P1Affine, length)
 	rawMsgs := make([]blst.Message, length)
 
-	for i := 0; i < length; i++ {
+	for i := range length {
 		pk, err := newPublicKeyFromBytes(pubKeys[i], false)
 		if err != nil {
 			return false, err
@@ -150,7 +150,7 @@ func VerifyMultipleSignatures(sigs [][]byte, msgs [][]byte, pubKeys [][]byte) (b
 	dummySig := new(blst.P2Affine)
 
 	// Validate signatures since we uncompress them here. Public keys should already be validated.
-	return dummySig.MultipleAggregateVerify(rawSigs, true, mulP1Aff, false, rawMsgs, sil2Curve, randFunc, randBitsEntropy), nil
+	return dummySig.MultipleAggregateVerify(rawSigs, true, mulP1Aff, false, rawMsgs, eth2Curve, randFunc, randBitsEntropy), nil
 }
 
 func AggregateSignatures(sigs [][]byte) ([]byte, error) {

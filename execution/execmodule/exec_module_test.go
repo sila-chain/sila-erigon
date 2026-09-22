@@ -27,18 +27,22 @@ import (
 	"fmt"
 	"math/big"
 	"sort"
+	"sync"
 	"testing"
 	"time"
 
 	"github.com/cenkalti/backoff/v4"
 	"github.com/holiman/uint256"
+	"github.com/jinzhu/copier"
 	"github.com/stretchr/testify/require"
 
 	"github.com/sila-chain/sila-erigon/common"
 	"github.com/sila-chain/sila-erigon/common/crypto"
 	"github.com/sila-chain/sila-erigon/common/dbg"
 	"github.com/sila-chain/sila-erigon/common/generics"
+	"github.com/sila-chain/sila-erigon/common/length"
 	"github.com/sila-chain/sila-erigon/db/kv"
+	"github.com/sila-chain/sila-erigon/db/kv/dbutils"
 	"github.com/sila-chain/sila-erigon/db/kv/rawdbv3"
 	"github.com/sila-chain/sila-erigon/db/rawdb"
 	"github.com/sila-chain/sila-erigon/db/state/changeset"
@@ -48,15 +52,138 @@ import (
 	"github.com/sila-chain/sila-erigon/execution/execmodule"
 	"github.com/sila-chain/sila-erigon/execution/execmodule/chainreader"
 	"github.com/sila-chain/sila-erigon/execution/execmodule/execmoduletester"
-	"github.com/sila-chain/sila-erigon/execution/protocol/misc"
 	"github.com/sila-chain/sila-erigon/execution/protocol/params"
+	"github.com/sila-chain/sila-erigon/execution/protocol/rules"
+	"github.com/sila-chain/sila-erigon/execution/protocol/rules/silash"
+	"github.com/sila-chain/sila-erigon/execution/protocol/rules/merge"
 	"github.com/sila-chain/sila-erigon/execution/stagedsync"
 	"github.com/sila-chain/sila-erigon/execution/stagedsync/stages"
 	"github.com/sila-chain/sila-erigon/execution/state/contracts"
 	"github.com/sila-chain/sila-erigon/execution/tests/blockgen"
 	"github.com/sila-chain/sila-erigon/execution/types"
+	"github.com/sila-chain/sila-erigon/execution/types/accounts"
+	"github.com/sila-chain/sila-erigon/node/gointerfaces/remoteproto"
 	"github.com/sila-chain/sila-erigon/node/gointerfaces/txpoolproto"
+	"github.com/sila-chain/sila-erigon/txnprovider"
+	txnpool "github.com/sila-chain/sila-erigon/txnprovider/txpool"
 )
+
+type blockingTxnProvider struct {
+	ready     chan struct{}
+	release   chan struct{}
+	exhausted chan struct{}
+	txns      []types.Transaction
+	readyOnce sync.Once
+	emptyOnce sync.Once
+}
+
+func (p *blockingTxnProvider) ProvideTxns(ctx context.Context, _ ...txnprovider.ProvideOption) ([]types.Transaction, error) {
+	first := false
+	p.readyOnce.Do(func() {
+		first = true
+		close(p.ready)
+	})
+	if first {
+		select {
+		case <-p.release:
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
+		return p.txns, nil
+	}
+	p.emptyOnce.Do(func() { close(p.exhausted) })
+	return nil, nil
+}
+
+type rewindingTxnProvider struct {
+	pool  *txnpool.TxPool
+	head  *remoteproto.StateChangeBatch
+	ready chan struct{}
+	once  sync.Once
+	err   error
+}
+
+func (p *rewindingTxnProvider) ProvideTxns(ctx context.Context, opts ...txnprovider.ProvideOption) ([]types.Transaction, error) {
+	p.once.Do(func() {
+		p.err = p.pool.OnNewBlock(ctx, p.head, txnpool.TxnSlots{}, txnpool.TxnSlots{}, txnpool.TxnSlots{})
+		close(p.ready)
+	})
+	if p.err != nil {
+		return nil, p.err
+	}
+	return p.pool.ProvideTxns(ctx, opts...)
+}
+
+type observingTxnProvider struct {
+	txnprovider.TxnProvider
+	txnCounts chan int
+}
+
+type emptyTxnProvider struct{}
+
+func (emptyTxnProvider) ProvideTxns(context.Context, ...txnprovider.ProvideOption) ([]types.Transaction, error) {
+	return nil, nil
+}
+
+type delayedSealEngine struct {
+	rules.Engine
+	started chan struct{}
+	release chan struct{}
+}
+
+type doneObservedContext struct {
+	context.Context
+	observed chan struct{}
+	once     sync.Once
+}
+
+func (c *doneObservedContext) Done() <-chan struct{} {
+	c.once.Do(func() { close(c.observed) })
+	return c.Context.Done()
+}
+
+func (e *delayedSealEngine) Seal(_ rules.ChainHeaderReader, block *types.BlockWithReceipts, results chan<- *types.BlockWithReceipts, _ <-chan struct{}) error {
+	close(e.started)
+	go func() {
+		<-e.release
+		results <- block
+	}()
+	return nil
+}
+
+func (p *observingTxnProvider) ProvideTxns(ctx context.Context, opts ...txnprovider.ProvideOption) ([]types.Transaction, error) {
+	txns, err := p.TxnProvider.ProvideTxns(ctx, opts...)
+	if err == nil {
+		p.txnCounts <- len(txns)
+	}
+	return txns, err
+}
+
+func waitForProvidedTxnCount(t *testing.T, txnCounts <-chan int, want int) {
+	t.Helper()
+	timer := time.NewTimer(10 * time.Second)
+	defer timer.Stop()
+	for {
+		select {
+		case got := <-txnCounts:
+			if got == want {
+				return
+			}
+		case <-timer.C:
+			t.Fatalf("transaction provider did not return %d transactions", want)
+		}
+	}
+}
+
+func txPoolHead(block *types.Block) *remoteproto.StateChangeBatch {
+	return &remoteproto.StateChangeBatch{
+		PendingBlockBaseFee: block.BaseFee().Uint64(),
+		BlockGasLimit:       block.GasLimit(),
+		ChangeBatch: []*remoteproto.StateChange{
+			{BlockHeight: block.NumberU64()},
+		},
+	}
+}
 
 func TestValidateChainWithLastTxNumOfBlockAtStepBoundary(t *testing.T) {
 	// See https://github.com/sila-chain/sila-erigon/issues/18823
@@ -528,6 +655,24 @@ func addTwoTxnsToPool(ctx context.Context, startingNonce uint64, t *testing.T, m
 	}
 }
 
+func syntheticSlotNumber(parent *types.Block) *uint64 {
+	// Consensus assigns slots independently; synthetic tests reuse block numbers.
+	slotNumber := parent.NumberU64() + 1
+	return &slotNumber
+}
+
+func TestGetAssembledBlockReportsUnknownPayload(t *testing.T) {
+	m := execmoduletester.New(t, execmoduletester.WithChainConfig(chain.AllProtocolChanges))
+
+	result, err := retryBusy(t.Context(), func() (execmodule.AssembledBlockResult, bool, error) {
+		result, err := m.ExecModule.GetAssembledBlock(t.Context(), 404)
+		return result, result.Busy, err
+	})
+	require.NoError(t, err)
+	require.True(t, result.Unknown)
+	require.Nil(t, result.Block)
+}
+
 func TestAssembleBlock(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
@@ -535,7 +680,7 @@ func TestAssembleBlock(t *testing.T) {
 	exec := m.ExecModule
 	txpool := m.TxPoolGrpcServer
 	chainPack, err := blockgen.GenerateChain(m.ChainConfig, m.Genesis, m.Engine, m.DB, 1, func(i int, gen *blockgen.BlockGen) {
-		// In block 1, addr1 sends addr2 some siler.
+		// In block 1, addr1 sends addr2 some sila.
 		tx, err := types.SignTx(types.NewTransaction(gen.TxNonce(m.Address), common.Address{1}, uint256.NewInt(10_000), params.TxGas, uint256.NewInt(m.Genesis.BaseFee().Uint64()), nil), *types.LatestSignerForChainID(m.ChainConfig.ChainID), m.Key)
 		require.NoError(t, err)
 		gen.AddTx(tx)
@@ -567,6 +712,203 @@ func TestAssembleBlock(t *testing.T) {
 	require.NoError(t, err)
 }
 
+func TestDiscardReleasesBuilderWaitingForSeal(t *testing.T) {
+	engine := &delayedSealEngine{
+		Engine:  merge.NewFaker(silash.NewFaker()),
+		started: make(chan struct{}),
+		release: make(chan struct{}),
+	}
+	t.Cleanup(func() { close(engine.release) })
+	m := execmoduletester.New(t,
+		execmoduletester.WithChainConfig(chain.AllProtocolChanges),
+		execmoduletester.WithEngine(engine),
+	)
+	chainPack, err := blockgen.GenerateChain(m.ChainConfig, m.Genesis, m.Engine, m.DB, 1, nil)
+	require.NoError(t, err)
+	require.NoError(t, m.InsertChain(chainPack))
+
+	parent := chainPack.TopBlock
+	beaconRoot := randomHash()
+	payloadBuilder := builder.NewBlockBuilder(t.Context(), m.BlockBuilder.Build, &builder.Parameters{
+		ParentHash:            parent.Hash(),
+		Timestamp:             parent.Time() + 1,
+		PrevRandao:            parent.Header().MixDigest,
+		SuggestedFeeRecipient: common.Address{1},
+		Withdrawals:           make([]*types.Withdrawal, 0),
+		ParentBeaconBlockRoot: &beaconRoot,
+		SlotNumber:            syntheticSlotNumber(parent),
+		CustomTxnProvider:     emptyTxnProvider{},
+	}, time.Minute, time.Minute)
+
+	stopped := make(chan error, 1)
+	stopObserved := make(chan struct{})
+	stopCtx := &doneObservedContext{Context: context.Background(), observed: stopObserved}
+	go func() {
+		_, stopErr := payloadBuilder.Stop(stopCtx)
+		stopped <- stopErr
+	}()
+
+	select {
+	case <-engine.started:
+	case <-time.After(10 * time.Second):
+		t.Fatal("builder did not reach sealing")
+	}
+	select {
+	case <-stopObserved:
+	case <-time.After(5 * time.Second):
+		t.Fatal("stop did not begin waiting for the builder")
+	}
+	payloadBuilder.Discard()
+
+	select {
+	case err := <-stopped:
+		require.ErrorIs(t, err, builder.ErrDiscarded)
+	case <-time.After(5 * time.Second):
+		t.Fatal("discarded builder remained blocked waiting for a seal result")
+	}
+}
+
+func TestAssembleBlockWithConcurrentSiblingCommit(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	m := execmoduletester.New(t, execmoduletester.WithChainConfig(chain.AllProtocolChanges))
+	parentChain, err := blockgen.GenerateChain(m.ChainConfig, m.Genesis, m.Engine, m.DB, 1, func(_ int, gen *blockgen.BlockGen) {
+		tx, txErr := types.SignTx(
+			types.NewTransaction(0, common.Address{1}, uint256.NewInt(10_000), 50_000, uint256.NewInt(m.Genesis.BaseFee().Uint64()), nil),
+			*types.LatestSignerForChainID(m.ChainConfig.ChainID),
+			m.Key,
+		)
+		require.NoError(t, txErr)
+		gen.AddTx(tx)
+	})
+	require.NoError(t, err)
+	require.NoError(t, m.InsertChain(parentChain))
+	parent := parentChain.TopBlock
+	builderTx, err := types.SignTx(
+		types.NewTransaction(1, common.Address{2}, uint256.NewInt(20_000), 50_000, uint256.NewInt(parent.BaseFee().Uint64()), nil),
+		*types.LatestSignerForChainID(m.ChainConfig.ChainID),
+		m.Key,
+	)
+	require.NoError(t, err)
+	builderTx.SetSender(accounts.InternAddress(m.Address))
+	siblingTx, err := types.SignTx(
+		types.NewTransaction(1, common.Address{3}, uint256.NewInt(30_000), 50_000, uint256.NewInt(parent.BaseFee().Uint64()), nil),
+		*types.LatestSignerForChainID(m.ChainConfig.ChainID),
+		m.Key,
+	)
+	require.NoError(t, err)
+	siblingChain, err := blockgen.GenerateChain(m.ChainConfig, parent, m.Engine, m.DB, 1, func(_ int, gen *blockgen.BlockGen) {
+		gen.AddTx(siblingTx)
+	})
+	require.NoError(t, err)
+	provider := &blockingTxnProvider{
+		ready:     make(chan struct{}),
+		release:   make(chan struct{}, 1),
+		exhausted: make(chan struct{}),
+		txns:      []types.Transaction{builderTx},
+	}
+	parentBeaconBlockRoot := randomHash()
+	payloadID, err := assembleBlock(ctx, m.ExecModule, &builder.Parameters{
+		ParentHash:            parent.Hash(),
+		Timestamp:             parent.Time() + 1,
+		PrevRandao:            parent.Header().MixDigest,
+		SuggestedFeeRecipient: common.Address{4},
+		Withdrawals:           make([]*types.Withdrawal, 0),
+		ParentBeaconBlockRoot: &parentBeaconBlockRoot,
+		CustomTxnProvider:     provider,
+	})
+	require.NoError(t, err)
+	defer func() {
+		select {
+		case provider.release <- struct{}{}:
+		default:
+		}
+		_, _ = getAssembledBlock(context.Background(), m.ExecModule, payloadID)
+	}()
+	select {
+	case <-provider.ready:
+	case <-time.After(10 * time.Second):
+		t.Fatal("builder did not reach transaction selection")
+	}
+	require.NoError(t, insertValidateAndUfc1By1(ctx, m.ExecModule, siblingChain.Blocks))
+	provider.release <- struct{}{}
+	select {
+	case <-provider.exhausted:
+	case <-time.After(10 * time.Second):
+		t.Fatal("builder did not finish transaction selection")
+	}
+	built, err := getAssembledBlock(ctx, m.ExecModule, payloadID)
+	require.NoError(t, err)
+	require.Equal(t, parent.Hash(), built.ParentHash())
+	require.Len(t, built.Transactions(), 1)
+	require.Equal(t, builderTx.Hash(), built.Transactions()[0].Hash())
+	status, err := insertBlocks(ctx, m.ExecModule, []*types.Block{built})
+	require.NoError(t, err)
+	require.Equal(t, execmodule.ExecutionStatusSuccess, status)
+	validation, err := validateChain(ctx, m.ExecModule, built.Header())
+	require.NoError(t, err)
+	require.Equal(t, execmodule.ExecutionStatusSuccess, validation.ValidationStatus)
+}
+
+func TestGetAssembledBlockHonorsCanceledContextWhenTxPoolIsBehindParent(t *testing.T) {
+	ctx := t.Context()
+	m := execmoduletester.New(t, execmoduletester.WithTxPool(), execmoduletester.WithChainConfig(chain.AllProtocolChanges))
+	chainPack, err := blockgen.GenerateChain(m.ChainConfig, m.Genesis, m.Engine, m.DB, 2, nil)
+	require.NoError(t, err)
+	require.NoError(t, m.InsertChain(chainPack))
+
+	parent := chainPack.TopBlock
+	provider := &rewindingTxnProvider{
+		pool:  m.TxPool,
+		head:  txPoolHead(chainPack.Blocks[len(chainPack.Blocks)-2]),
+		ready: make(chan struct{}),
+	}
+	parentBeaconBlockRoot := randomHash()
+	payloadID, err := assembleBlock(ctx, m.ExecModule, &builder.Parameters{
+		ParentHash:            parent.Hash(),
+		Timestamp:             parent.Time() + 1,
+		PrevRandao:            parent.Header().MixDigest,
+		SuggestedFeeRecipient: common.Address{1},
+		Withdrawals:           make([]*types.Withdrawal, 0),
+		ParentBeaconBlockRoot: &parentBeaconBlockRoot,
+		CustomTxnProvider:     provider,
+	})
+	require.NoError(t, err)
+
+	select {
+	case <-provider.ready:
+	case <-time.After(10 * time.Second):
+		t.Fatal("builder did not reach transaction selection")
+	}
+
+	requestCtx, cancel := context.WithCancel(ctx)
+	cancel()
+	resultCh := make(chan error, 1)
+	go func() {
+		_, err := m.ExecModule.GetAssembledBlock(requestCtx, payloadID)
+		resultCh <- err
+	}()
+
+	var requestErr error
+	blocked := false
+	select {
+	case requestErr = <-resultCh:
+	case <-time.After(time.Second):
+		blocked = true
+	}
+
+	require.NoError(t, m.TxPool.OnNewBlock(ctx, txPoolHead(parent), txnpool.TxnSlots{}, txnpool.TxnSlots{}, txnpool.TxnSlots{}))
+	if blocked {
+		select {
+		case <-resultCh:
+		case <-time.After(10 * time.Second):
+			t.Fatal("GetAssembledBlock did not return after restoring the txpool head")
+		}
+		t.Fatal("GetAssembledBlock remained blocked after context cancellation while the txpool was behind the builder parent")
+	}
+	require.ErrorIs(t, requestErr, context.Canceled)
+}
+
 func TestAssembleBlockWithFreshlyAddedTxns(t *testing.T) {
 	if testing.Short() {
 		t.Skip("slow test")
@@ -577,7 +919,7 @@ func TestAssembleBlockWithFreshlyAddedTxns(t *testing.T) {
 	exec := m.ExecModule
 	txpool := m.TxPoolGrpcServer
 	chainPack, err := blockgen.GenerateChain(m.ChainConfig, m.Genesis, m.Engine, m.DB, 1, func(i int, gen *blockgen.BlockGen) {
-		// In block 1, addr1 sends addr2 some siler.
+		// In block 1, addr1 sends addr2 some sila.
 		tx, err := types.SignTx(types.NewTransaction(gen.TxNonce(m.Address), common.Address{1}, uint256.NewInt(10_000), params.TxGas, uint256.NewInt(m.Genesis.BaseFee().Uint64()), nil), *types.LatestSignerForChainID(m.ChainConfig.ChainID), m.Key)
 		require.NoError(t, err)
 		gen.AddTx(tx)
@@ -1080,7 +1422,7 @@ func TestAssembleBlockMixedTxTypes(t *testing.T) {
 
 // TestAssembleBlockWithWithdrawalRequest sends a withdrawal request transaction
 // to the SIP-7002 system contract, builds a block via the real EL builder, and
-// verifies execution requests are returned through ChainReaderWriterSil1.GetAssembledBlock
+// verifies execution requests are returned through ChainReaderWriterEth1.GetAssembledBlock
 // — the exact interface Caplin uses in production (PR #14326 fixed this path).
 // It then validates the block and extends the chain via insert + validate + FCU.
 func TestAssembleBlockWithWithdrawalRequest(t *testing.T) {
@@ -1150,16 +1492,16 @@ func TestAssembleBlockWithWithdrawalRequest(t *testing.T) {
 	})
 	require.NoError(t, err)
 
-	// Get the assembled block via ChainReaderWriterSil1 — Caplin's production interface.
-	chainRW := chainreader.NewChainReaderSil1(
+	// Get the assembled block via ChainReaderWriterEth1 — Caplin's production interface.
+	chainRW := chainreader.NewChainReaderEth1(
 		m.ChainConfig,
 		exec,
 		time.Hour,
 	)
 
-	sil1Block, blobsBundle, requestsBundle, blockValue, err := chainRW.GetAssembledBlock(payloadId)
+	eth1Block, blobsBundle, requestsBundle, blockValue, err := chainRW.GetAssembledBlock(ctx, payloadId)
 	require.NoError(t, err)
-	require.NotNil(t, sil1Block, "Sil1Block should not be nil")
+	require.NotNil(t, eth1Block, "Eth1Block should not be nil")
 	require.NotNil(t, blobsBundle, "BlobsBundle should not be nil")
 	require.NotNil(t, blockValue, "blockValue should not be nil")
 
@@ -1185,7 +1527,7 @@ func TestAssembleBlockWithWithdrawalRequest(t *testing.T) {
 		foundWithdrawalRequest = true
 	}
 	require.True(t, foundWithdrawalRequest,
-		"should find a withdrawal request via ChainReaderWriterSil1.GetAssembledBlock")
+		"should find a withdrawal request via ChainReaderWriterEth1.GetAssembledBlock")
 
 	// Verify the block also passes validation.
 	block, err := getAssembledBlock(ctx, exec, payloadId)
@@ -1194,11 +1536,11 @@ func TestAssembleBlockWithWithdrawalRequest(t *testing.T) {
 	require.NoError(t, err)
 }
 
-// TestAssembleBlockSilaAmsterdamForkTransition builds pre-SilaAmsterdam blocks via the
+// TestAssembleBlockAmsterdamForkTransition builds pre-SilaAmsterdam blocks via the
 // builder, then assembles the first SilaAmsterdam block. This reproduces the
 // Kurtosis failure from sila-chain/sila-erigon#20243 where the chain stalls at
 // the Glamsterdam fork boundary.
-func TestAssembleBlockSilaAmsterdamForkTransition(t *testing.T) {
+func TestAssembleBlockAmsterdamForkTransition(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
 
@@ -1228,7 +1570,7 @@ func TestAssembleBlockSilaAmsterdamForkTransition(t *testing.T) {
 		SilaOsakaTime:                     common.NewUint64(0),
 		SilaAmsterdamTime:                 &amsterdamTime,
 		DepositContract:               common.HexToAddress("0x00000000219ab540356cBB839Cbe05303d7705Fa"),
-		Silash:                        new(chain.SilashConfig),
+		Ethash:                        new(chain.EthashConfig),
 	}
 
 	m := execmoduletester.New(t,
@@ -1242,7 +1584,7 @@ func TestAssembleBlockSilaAmsterdamForkTransition(t *testing.T) {
 	// Build 3 pre-SilaAmsterdam blocks via the builder (timestamps 1, 2, 3).
 	topBlock := m.Genesis
 	baseFee := topBlock.BaseFee().Uint64()
-	for i := 0; i < 3; i++ {
+	for i := range 3 {
 		nonce := uint64(i)
 		tx, txErr := types.SignTx(
 			types.NewTransaction(nonce, common.Address{1}, uint256.NewInt(10_000), params.TxGas, uint256.NewInt(baseFee), nil),
@@ -1327,7 +1669,7 @@ func TestAssembleBlockSilaAmsterdamForkTransition(t *testing.T) {
 	block, err := getAssembledBlock(ctx, exec, payloadId)
 	require.NoError(t, err)
 	require.NotNil(t, block, "first SilaAmsterdam block should be built successfully")
-	require.True(t, cfg.IsSilaAmsterdam(block.Time()), "block should be an SilaAmsterdam block")
+	require.True(t, cfg.IsAmsterdam(block.Time()), "block should be an SilaAmsterdam block")
 	require.GreaterOrEqual(t, len(block.Transactions()), 1, "block should contain txpool txns")
 
 	// Insert, validate, and update fork choice.
@@ -1338,7 +1680,7 @@ func TestAssembleBlockSilaAmsterdamForkTransition(t *testing.T) {
 // TestGetPayloadBodiesRegenerateBlockAccessLists verifies the payload-bodies
 // getters serve stored BALs as-is and, once the stored rows are pruned (kept
 // only for the reorg window), regenerate them by re-execution —
-// engine_getPayloadBodiesBy*V2 must serve BALs for the weak subjectivity period.
+// silaEngine_getPayloadBodiesBy*V2 must serve BALs for the weak subjectivity period.
 func TestGetPayloadBodiesRegenerateBlockAccessLists(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
@@ -1397,6 +1739,94 @@ func TestGetPayloadBodiesRegenerateBlockAccessLists(t *testing.T) {
 		require.NotNil(t, pb)
 		require.Equal(t, chainPack.BlockAccessLists[i], pb.BlockAccessList, "byRange block %d", i+1)
 	}
+}
+
+func TestGetPayloadBodiesEmptyBlockAccessList(t *testing.T) {
+	t.Parallel()
+	m, chainPack := newPayloadBodiesBALTestChain(t, chain.AllProtocolChanges)
+	block := chainPack.Blocks[0]
+	require.NotNil(t, block.Header().BlockAccessListHash)
+	err := m.DB.Update(t.Context(), func(tx kv.RwTx) error {
+		return rawdb.WriteBlockAccessListBytes(tx, block.Hash(), block.NumberU64(), []byte{0xc0})
+	})
+	require.NoError(t, err)
+	requirePayloadBodiesBlockAccessList(t, m, block, []byte{0xc0})
+}
+
+func TestGetPayloadBodiesPreAmsterdamBlockAccessList(t *testing.T) {
+	t.Parallel()
+	var config chain.Config
+	require.NoError(t, copier.CopyWithOption(&config, chain.AllProtocolChanges, copier.Option{DeepCopy: true}))
+	config.SilaAmsterdamTime = nil
+	m, chainPack := newPayloadBodiesBALTestChain(t, &config)
+	block := chainPack.Blocks[0]
+	require.Nil(t, block.Header().BlockAccessListHash)
+	requirePayloadBodiesBlockAccessList(t, m, block, nil)
+}
+
+func TestGetPayloadBodiesPrunedHistoryBlockAccessList(t *testing.T) {
+	t.Parallel()
+	m, chainPack := newPayloadBodiesBALTestChain(t, chain.AllProtocolChanges)
+	block := chainPack.Blocks[0]
+	require.NotNil(t, block.Header().BlockAccessListHash)
+	prunePayloadBodiesBALHistory(t, m, block)
+	requirePayloadBodiesBlockAccessList(t, m, block, nil)
+}
+
+func newPayloadBodiesBALTestChain(t *testing.T, config *chain.Config) (*execmoduletester.ExecModuleTester, *blockgen.ChainPack) {
+	t.Helper()
+	m := execmoduletester.New(t, execmoduletester.WithChainConfig(config))
+	chainPack, err := blockgen.GenerateChain(m.ChainConfig, m.Genesis, m.Engine, m.DB, 1, nil)
+	require.NoError(t, err)
+	require.NoError(t, m.InsertChain(chainPack))
+	return m, chainPack
+}
+
+func requirePayloadBodiesBlockAccessList(t *testing.T, m *execmoduletester.ExecModuleTester, block *types.Block, want []byte) {
+	t.Helper()
+	byHash, err := m.ExecModule.GetPayloadBodiesByHash(t.Context(), []common.Hash{block.Hash()})
+	require.NoError(t, err)
+	require.Len(t, byHash, 1)
+	require.NotNil(t, byHash[0])
+	require.Equal(t, want, byHash[0].BlockAccessList)
+	byRange, err := m.ExecModule.GetPayloadBodiesByRange(t.Context(), block.NumberU64(), 1)
+	require.NoError(t, err)
+	require.Len(t, byRange, 1)
+	require.NotNil(t, byRange[0])
+	require.Equal(t, want, byRange[0].BlockAccessList)
+}
+
+func prunePayloadBodiesBALHistory(t *testing.T, m *execmoduletester.ExecModuleTester, block *types.Block) {
+	t.Helper()
+	err := m.DB.Update(t.Context(), func(tx kv.RwTx) error {
+		if err := tx.Delete(kv.BlockAccessList, dbutils.BlockBodyKey(block.NumberU64(), block.Hash())); err != nil {
+			return err
+		}
+		var historyStart [8]byte
+		binary.BigEndian.PutUint64(historyStart[:], ^uint64(0))
+		for _, table := range []struct {
+			name     string
+			valueLen int
+		}{{name: kv.TblAccountHistoryKeys, valueLen: length.Addr}, {name: kv.TblStorageHistoryKeys, valueLen: length.Addr + length.Hash}, {name: kv.TblCodeHistoryKeys, valueLen: length.Addr}} {
+			for {
+				key, err := kv.FirstKey(tx, table.name)
+				if err != nil {
+					return err
+				}
+				if key == nil {
+					break
+				}
+				if err := tx.Delete(table.name, key); err != nil {
+					return err
+				}
+			}
+			if err := tx.Put(table.name, historyStart[:], make([]byte, table.valueLen)); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	require.NoError(t, err)
 }
 
 // TestGetPayloadBodiesNonCanonicalBlockAccessList verifies that payload-bodies
@@ -2013,14 +2443,15 @@ func TestAssembleBlockGasPoolMultiBatchInitBug(t *testing.T) {
 	require.NoError(t, insertValidateAndUfc1By1(ctx, exec, []*types.Block{block}))
 }
 
-func TestSIP7708BurnLogWhenCoinbaseSelfDestructs(t *testing.T) {
-	// Regression test for https://github.com/sila-chain/sila-erigon/issues/19951
+func TestEIP8246NoBurnLogWhenCoinbaseSelfDestructs(t *testing.T) {
+	// Regression test for https://github.com/sila-chain/sila-erigon/issues/19951.
 	//
-	// When the coinbase is a contract that self-destructs during execution,
-	// SIP-7708 requires a Burn log for the residual balance (priority fee)
-	// credited after the SELFDESTRUCT. Post-SIP-6780 SELFDESTRUCT only
-	// deletes contracts created in the same transaction, so we CREATE a
-	// contract at the pre-computed coinbase address whose init code
+	// A contract self-destructs at the coinbase address and is then credited the
+	// priority fee at finalization. SIP-8246 removes the SELFDESTRUCT burn, so the
+	// coinbase is preserved holding that residual balance and no SIP-7708 Burn log
+	// is emitted (pre-8246 the residual was burned and logged). Post-SIP-6780
+	// SELFDESTRUCT only deletes contracts created in the same transaction, so we
+	// CREATE a contract at the pre-computed coinbase address whose init code
 	// immediately SELFDESTRUCTs to the caller.
 	ctx := t.Context()
 	privKey, err := crypto.GenerateKey()
@@ -2065,44 +2496,34 @@ func TestSIP7708BurnLogWhenCoinbaseSelfDestructs(t *testing.T) {
 	})
 	require.NoError(t, err)
 
-	// Verify the receipt contains an SIP-7708 Burn log.
 	require.Len(t, chainPack.Receipts[0], 1)
 	receipt := chainPack.Receipts[0][0]
 	require.Equal(t, types.ReceiptStatusSuccessful, receipt.Status)
 	require.Greater(t, receipt.GasUsed, uint64(0))
 
-	var burnLog *types.Log
-	var burnCount, transferCount int
-	for _, log := range receipt.Logs {
-		if log.Address != params.SystemAddress.Value() || len(log.Topics) < 2 {
-			continue
-		}
-		switch log.Topics[0] {
-		case misc.SilBurnLogEvent:
-			burnLog = log
-			burnCount++
-		case misc.SilTransferLogEvent:
-			transferCount++
-		}
-	}
-	require.Equal(t, 1, burnCount, "expected exactly one SIP-7708 Burn log")
-	require.Equal(t, 0, transferCount, "no Transfer log expected for zero-value CREATE")
-	require.Equal(t, coinbaseAddr.Hash(), burnLog.Topics[1],
-		"burn log should reference the coinbase address")
-
-	// Burnt amount = priority fee = gasUsed × effectiveTip.
-	// Use the actual block baseFee (SIP-1559 adjusts it from genesis).
-	blockBaseFee := chainPack.Headers[0].BaseFee.Uint64()
-	expectedBurn := new(uint256.Int).Mul(
-		uint256.NewInt(receipt.GasUsed),
-		uint256.NewInt(gasPrice-blockBaseFee),
-	)
-	burnBytes := expectedBurn.Bytes32()
-	require.Equal(t, burnBytes[:], []byte(burnLog.Data),
-		"burn amount should equal the priority fee credited to coinbase")
-
 	// Insert + validate + FCU proves the state root is computed correctly.
 	err = insertValidateAndUfc1By1(ctx, m.ExecModule, chainPack.Blocks)
+	require.NoError(t, err)
+
+	// SIP-8246 preserves the self-destructed coinbase: the priority fee
+	// credited at finalization is retained (pre-8246 the account was deleted
+	// and the fee burned), and the record is balance-only — nonce, code hash
+	// and storage cleared.
+	err = m.DB.ViewTemporal(ctx, func(tx kv.TemporalTx) error {
+		enc, _, err := tx.GetLatest(kv.AccountsDomain, coinbaseAddr[:])
+		if err != nil {
+			return err
+		}
+		require.NotEmpty(t, enc, "the self-destructed coinbase must be preserved, not deleted")
+		var acc accounts.Account
+		require.NoError(t, accounts.DeserialiseV3(&acc, enc))
+		require.False(t, acc.Balance.IsZero(), "the credited priority fee must not be burned")
+		expected := accounts.NewAccount()
+		expected.Balance = acc.Balance
+		require.Equal(t, accounts.SerialiseV3(&expected), enc,
+			"the preserved coinbase must be a balance-only record")
+		return nil
+	})
 	require.NoError(t, err)
 }
 
@@ -2526,7 +2947,7 @@ func runBALFoldAheadChangeset(t *testing.T, foldAhead, shadow bool) balFoldResul
 		execmoduletester.WithKey(privKey),
 		execmoduletester.WithGenesisSpec(&types.Genesis{
 			Config: chain.AllProtocolChanges, // SilaAmsterdam-at-0 → every block carries a BAL
-			Alloc:  types.GenesisAlloc{senderAddr: {Balance: big.NewInt(1 * common.Siler)}},
+			Alloc:  types.GenesisAlloc{senderAddr: {Balance: big.NewInt(1 * common.Sila)}},
 		}),
 		execmoduletester.WithExperimentalBAL(),
 		execmoduletester.WithAlwaysGenerateChangesets(false),

@@ -19,16 +19,16 @@ package metrics
 import (
 	"time"
 
-	"github.com/promsileus/client_golang/promsileus"
+	"github.com/prometheus/client_golang/prometheus"
 )
 
 type Summary interface {
-	promsileus.Summary
+	prometheus.Summary
 	DurationObserver
 }
 
 type summary struct {
-	promsileus.Summary
+	prometheus.Summary
 }
 
 func (s *summary) ObserveDuration(start time.Time) {

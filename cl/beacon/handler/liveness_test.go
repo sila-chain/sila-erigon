@@ -157,7 +157,7 @@ func TestLivenessEndpoint_ValidatorLiveViaParticipation(t *testing.T) {
 	require.NoError(t, err)
 
 	resp, err := server.Client().Post(
-		server.URL+"/sil/v1/validator/liveness/"+epochStr(epoch),
+		server.URL+"/sila/v1/validator/liveness/"+epochStr(epoch),
 		"application/json",
 		bytes.NewReader(body),
 	)
@@ -215,7 +215,7 @@ func TestLivenessEndpoint_NoParticipationNotLive(t *testing.T) {
 	require.NoError(t, err)
 
 	resp, err := server.Client().Post(
-		server.URL+"/sil/v1/validator/liveness/"+epochStr(epoch),
+		server.URL+"/sila/v1/validator/liveness/"+epochStr(epoch),
 		"application/json",
 		bytes.NewReader(body),
 	)
@@ -258,7 +258,7 @@ func TestLivenessEndpoint_FutureEpochReturnsError(t *testing.T) {
 	require.NoError(t, err)
 
 	resp, err := server.Client().Post(
-		server.URL+"/sil/v1/validator/liveness/"+epochStr(futureEpoch),
+		server.URL+"/sila/v1/validator/liveness/"+epochStr(futureEpoch),
 		"application/json",
 		bytes.NewReader(body),
 	)

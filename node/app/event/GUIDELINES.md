@@ -61,7 +61,7 @@ WRONG — components in separate domains can't communicate:
 
 **Future: hierarchical event propagation (needed for L1/L2 combined mode).**
 
-The combined L1/L2 node ([proposal](https://github.com/sila-chain/sila-erigon-documents/tree/master/cocoon/pocs-and-proposals/l1-l2-node)) requires three domain levels:
+The combined L1/L2 node ([proposal](https://github.com/erigontech/erigon-documents/tree/master/cocoon/pocs-and-proposals/l1-l2-node)) requires three domain levels:
 
 ```
 root domain (shared base)

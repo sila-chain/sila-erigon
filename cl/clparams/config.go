@@ -17,13 +17,14 @@
 package clparams
 
 import (
+	"cmp"
 	"encoding/hex"
 	"errors"
 	"fmt"
 	"math"
 	mathrand "math/rand"
 	"os"
-	"sort"
+	"slices"
 	"time"
 
 	"gopkg.in/yaml.v3"
@@ -49,7 +50,8 @@ type CaplinConfig struct {
 	BlobPruningDisabled       bool
 	SnapshotGenerationEnabled bool
 	// ColumnKeepSlots is the number of slots to keep SilaPeerDAS data column sidecars.
-	// Default: MIN_EPOCHS_FOR_DATA_COLUMN_SIDECARS_REQUESTS * SLOTS_PER_EPOCH (4096 * 32 = 131072, ~18 days).
+	// Zero resolves to the active chain's spec window, MIN_EPOCHS_FOR_DATA_COLUMN_SIDECARS_REQUESTS *
+	// SLOTS_PER_EPOCH, which differs per chain because SLOTS_PER_EPOCH does.
 	// Increase for DA oracle nodes or rollups that need longer history; decrease only if disk is constrained
 	// and spec compliance for column serving is not required.
 	ColumnKeepSlots uint64
@@ -103,6 +105,15 @@ func (c CaplinConfig) IsDevnet() bool {
 
 func (c CaplinConfig) HaveInvalidDevnetParams() bool {
 	return c.CustomConfigPath == "" || c.CustomGenesisStatePath == ""
+}
+
+func (c CaplinConfig) ApplyNetworkOverrides(networkConfig *NetworkConfig) {
+	if len(c.BootstrapNodes) > 0 {
+		networkConfig.BootNodes = c.BootstrapNodes
+	}
+	if c.StaticPeers != nil {
+		networkConfig.StaticPeers = c.StaticPeers
+	}
 }
 
 func (c CaplinConfig) RelayUrlExist() bool {
@@ -191,6 +202,16 @@ var (
 		"enr:-Ly4QAtr21x5Ps7HYhdZkIBRBgcBkvlIfEel1YNjtFWf4cV3au2LgBGICz9PtEs9-p2HUl_eME8m1WImxTxSB3AkCMwBh2F0dG5ldHOIAAAAAAAAAACEZXRoMpAxNnBDAgAAb___________gmlkgnY0gmlwhANHhOeJc2VjcDI1NmsxoQNLp1QPV8-pyMCohOtj6xGtSBM_GtVTqzlbvNsCF4ezkYhzeW5jbmV0cwCDdGNwgiMog3VkcIIjKA",
 		// GnosisDAO Bootnode: 3.69.35.13
 		"enr:-Ly4QLgn8Bx6faigkKUGZQvd1HDToV2FAxZIiENK-lczruzQb90qJK-4E65ADly0s4__dQOW7IkLMW7ZAyJy2vtiLy8Bh2F0dG5ldHOIAAAAAAAAAACEZXRoMpAxNnBDAgAAb___________gmlkgnY0gmlwhANFIw2Jc2VjcDI1NmsxoQMa-fWEy9UJHfOl_lix3wdY5qust78sHAqZnWwEiyqKgYhzeW5jbmV0cwCDdGNwgiMog3VkcIIjKA",
+		"/ip4/57.131.40.177/tcp/9000/p2p/16Uiu2HAm6HQoX8sEJxr58GkuM9FPWkgLdCs71vz5qcu7hyisYRLS",
+		"/ip4/45.79.214.176/tcp/9000/p2p/16Uiu2HAm7jUXmkWrC5cTwSa9bVtzeAwUXu3MZZnhcsY5QTAiNmyL",
+		"/ip4/51.210.221.124/tcp/9500/p2p/16Uiu2HAmSnLLjZfkFCythED8tQS5kP4NJKBuMdd1FYE23ZymKwL6",
+		"/ip4/57.129.122.18/tcp/9000/p2p/16Uiu2HAmALSWURS5G4Qsmm7eFbH5oXxoFJEQuVdhAZ1MMcE9XjrU",
+		"/ip4/51.210.221.124/tcp/9100/p2p/16Uiu2HAmUhn8VR7HFY7SLPqbBhnTT1yfjKBJQKSodUkWsE5adNNu",
+		"/ip4/137.74.112.3/tcp/9000/p2p/16Uiu2HAm1merr7djndkMFf2TxacP53tA6rFoU4tXD5NNPGYz6RPa",
+		"/ip4/65.21.231.153/tcp/9009/p2p/16Uiu2HAm5tjLaFaGnEwtrB7sRynYs5VpE3hjT7G4tkKhTEU2pcaf",
+		"/ip4/51.68.224.153/udp/9001/quic-v1/p2p/16Uiu2HAkxcBE3LK7zhnyZERguonkKmXLgYPRcuDPaF6C2vaigYuT",
+		"/ip4/139.144.16.95/tcp/9000/p2p/16Uiu2HAmH5pPnGrQEq7Q6McNA24ExRKRyaRzmJ44M1kAvvHYAeer",
+		"/ip4/65.109.101.48/tcp/9000/p2p/16Uiu2HAm98ceLNE6X3mjVcsu6ZAaKZPPcqKmeofidTDy7UCHyTtY",
 	}
 	HoodiBootstrapNodes = []string{
 		"enr:-Mq4QLkmuSwbGBUph1r7iHopzRpdqE-gcm5LNZfcE-6T37OCZbRHi22bXZkaqnZ6XdIyEDTelnkmMEQB8w6NbnJUt9GGAZWaowaYh2F0dG5ldHOIABgAAAAAAACEZXRoMpDS8Zl_YAAJEAAIAAAAAAAAgmlkgnY0gmlwhNEmfKCEcXVpY4IyyIlzZWNwMjU2azGhA0hGa4jZJZYQAS-z6ZFK-m4GCFnWS8wfjO0bpSQn6hyEiHN5bmNuZXRzAIN0Y3CCIyiDdWRwgiMo",
@@ -226,7 +247,7 @@ type NetworkConfig struct {
 	RespTimeout                     ConfigDurationSec  `yaml:"-" json:"RESP_TIMEOUT"`                                                               // The maximum time for complete response transfer.
 
 	// DiscoveryV5 Config
-	Sil2key                    string `yaml:"-" json:"-"` // SIL2Key is the ENR key of the Sila consensus object in an enr.
+	Eth2key                    string `yaml:"-" json:"-"` // ETH2Key is the ENR key of the Sila consensus object in an enr.
 	AttSubnetKey               string `yaml:"-" json:"-"` // AttSubnetKey is the ENR key of the subnet bitfield in the enr.
 	SyncCommsSubnetKey         string `yaml:"-" json:"-"` // SyncCommsSubnetKey is the ENR key of the sync committee subnet bitfield in the enr.
 	CgcKey                     string `yaml:"-" json:"-"` // CgcKey is the ENR key of the CGC in the enr.
@@ -250,7 +271,7 @@ var NetworkConfigs map[NetworkType]NetworkConfig = map[NetworkType]NetworkConfig
 		MaximumGossipClockDisparity:     ConfigDurationMSec(500 * time.Millisecond),
 		MessageDomainInvalidSnappy:      [4]byte{00, 00, 00, 00},
 		MessageDomainValidSnappy:        [4]byte{01, 00, 00, 00},
-		Sil2key:                         "sil2",
+		Eth2key:                         "eth2",
 		AttSubnetKey:                    "attnets",
 		SyncCommsSubnetKey:              "syncnets",
 		CgcKey:                          "cgc",
@@ -271,7 +292,7 @@ var NetworkConfigs map[NetworkType]NetworkConfig = map[NetworkType]NetworkConfig
 		MaximumGossipClockDisparity:     ConfigDurationMSec(500 * time.Millisecond),
 		MessageDomainInvalidSnappy:      [4]byte{00, 00, 00, 00},
 		MessageDomainValidSnappy:        [4]byte{01, 00, 00, 00},
-		Sil2key:                         "sil2",
+		Eth2key:                         "eth2",
 		AttSubnetKey:                    "attnets",
 		SyncCommsSubnetKey:              "syncnets",
 		CgcKey:                          "cgc",
@@ -292,7 +313,7 @@ var NetworkConfigs map[NetworkType]NetworkConfig = map[NetworkType]NetworkConfig
 		MaximumGossipClockDisparity:     ConfigDurationMSec(500 * time.Millisecond),
 		MessageDomainInvalidSnappy:      [4]byte{00, 00, 00, 00},
 		MessageDomainValidSnappy:        [4]byte{01, 00, 00, 00},
-		Sil2key:                         "sil2",
+		Eth2key:                         "eth2",
 		AttSubnetKey:                    "attnets",
 		SyncCommsSubnetKey:              "syncnets",
 		CgcKey:                          "cgc",
@@ -313,7 +334,7 @@ var NetworkConfigs map[NetworkType]NetworkConfig = map[NetworkType]NetworkConfig
 		MaximumGossipClockDisparity:     ConfigDurationMSec(500 * time.Millisecond),
 		MessageDomainInvalidSnappy:      [4]byte{00, 00, 00, 00},
 		MessageDomainValidSnappy:        [4]byte{01, 00, 00, 00},
-		Sil2key:                         "sil2",
+		Eth2key:                         "eth2",
 		AttSubnetKey:                    "attnets",
 		SyncCommsSubnetKey:              "syncnets",
 		CgcKey:                          "cgc",
@@ -334,7 +355,7 @@ var NetworkConfigs map[NetworkType]NetworkConfig = map[NetworkType]NetworkConfig
 		MaximumGossipClockDisparity:     ConfigDurationMSec(500 * time.Millisecond),
 		MessageDomainInvalidSnappy:      [4]byte{00, 00, 00, 00},
 		MessageDomainValidSnappy:        [4]byte{01, 00, 00, 00},
-		Sil2key:                         "sil2",
+		Eth2key:                         "eth2",
 		AttSubnetKey:                    "attnets",
 		SyncCommsSubnetKey:              "syncnets",
 		CgcKey:                          "cgc",
@@ -355,7 +376,7 @@ var NetworkConfigs map[NetworkType]NetworkConfig = map[NetworkType]NetworkConfig
 		MaximumGossipClockDisparity:     ConfigDurationMSec(500 * time.Millisecond),
 		MessageDomainInvalidSnappy:      [4]byte{00, 00, 00, 00},
 		MessageDomainValidSnappy:        [4]byte{01, 00, 00, 00},
-		Sil2key:                         "sil2",
+		Eth2key:                         "eth2",
 		AttSubnetKey:                    "attnets",
 		SyncCommsSubnetKey:              "syncnets",
 		CgcKey:                          "cgc",
@@ -368,30 +389,30 @@ var NetworkConfigs map[NetworkType]NetworkConfig = map[NetworkType]NetworkConfig
 // Trusted checkpoint sync endpoints: https://sil-clients.github.io/checkpoint-sync-endpoints/
 var CheckpointSyncEndpoints = map[NetworkType][]string{
 	chainspec.SilaMainnetChainID: {
-		"https://sync.invis.tools/sil/v2/debug/beacon/states/finalized",
-		"https://sync-sila-mainnet.beaconcha.in/sil/v2/debug/beacon/states/finalized",
-		"https://sila-mainnet-checkpoint-sync.attestant.io/sil/v2/debug/beacon/states/finalized",
-		"https://sila-mainnet-checkpoint-sync.stakely.io/sil/v2/debug/beacon/states/finalized",
-		"https://checkpointz.pietjepuk.net/sil/v2/debug/beacon/states/finalized",
+		"https://sync.invis.tools/sila/v2/debug/beacon/states/finalized",
+		"https://sync-sila-mainnet.beaconcha.in/sila/v2/debug/beacon/states/finalized",
+		"https://sila-mainnet-checkpoint-sync.attestant.io/sila/v2/debug/beacon/states/finalized",
+		"https://sila-mainnet-checkpoint-sync.stakely.io/sila/v2/debug/beacon/states/finalized",
+		"https://checkpointz.pietjepuk.net/sila/v2/debug/beacon/states/finalized",
 	},
 	chainspec.SilaSepoliaChainID: {
-		//"https://beaconstate-sepolia.chainsafe.io/sil/v2/debug/beacon/states/finalized",
-		//"https://sepolia.beaconstate.info/sil/v2/debug/beacon/states/finalized",
-		"https://checkpoint-sync.sepolia.silpandaops.io/sil/v2/debug/beacon/states/finalized",
+		//"https://beaconstate-sepolia.chainsafe.io/sila/v2/debug/beacon/states/finalized",
+		//"https://sepolia.beaconstate.info/sila/v2/debug/beacon/states/finalized",
+		"https://checkpoint-sync.sepolia.ethpandaops.io/sila/v2/debug/beacon/states/finalized",
 	},
 	chainspec.GnosisChainID: {
-		//"https://checkpoint.gnosis.gateway.fm/sil/v2/debug/beacon/states/finalized",
-		"https://checkpoint.gnosischain.com/sil/v2/debug/beacon/states/finalized",
+		//"https://checkpoint.gnosis.gateway.fm/sila/v2/debug/beacon/states/finalized",
+		"https://checkpoint.gnosischain.com/sila/v2/debug/beacon/states/finalized",
 	},
 	chainspec.ChiadoChainID: {
-		"https://checkpoint.chiadochain.net/sil/v2/debug/beacon/states/finalized",
+		"https://checkpoint.chiadochain.net/sila/v2/debug/beacon/states/finalized",
 	},
 	chainspec.HoodiChainID: {
-		"https://checkpoint-sync.hoodi.silpandaops.io/sil/v2/debug/beacon/states/finalized",
-		"https://hoodi-checkpoint-sync.attestant.io/sil/v2/debug/beacon/states/finalized",
+		"https://checkpoint-sync.hoodi.ethpandaops.io/sila/v2/debug/beacon/states/finalized",
+		"https://hoodi-checkpoint-sync.attestant.io/sila/v2/debug/beacon/states/finalized",
 	},
 	chainspec.BloatnetNetworkID: {
-		"https://checkpoint-sync.perf-devnet-3.silpandaops.io/sil/v2/debug/beacon/states/finalized",
+		"https://checkpoint-sync.perf-devnet-3.ethpandaops.io/sila/v2/debug/beacon/states/finalized",
 	},
 }
 
@@ -414,7 +435,7 @@ func (b *BeaconChainConfig) MaxRequestPayloadsLimit() uint64 {
 	if b.MaxRequestPayloads != 0 {
 		return b.MaxRequestPayloads
 	}
-	return b.MaxRequestBlocksSilaDeneb
+	return b.MaxRequestBlocksDeneb
 }
 
 type ConfigDurationSec time.Duration
@@ -491,7 +512,7 @@ type BeaconChainConfig struct {
 	MaxRequestBlobSidecars           uint64     `yaml:"MAX_REQUEST_BLOB_SIDECARS" spec:"true" json:"MAX_REQUEST_BLOB_SIDECARS,string"`                         // MaxRequestBlobSidecars defines the maximum number of blob sidecars to request.
 	MaxRequestBlobSidecarsElectra    uint64     `yaml:"MAX_REQUEST_BLOB_SIDECARS_ELECTRA" spec:"true" json:"MAX_REQUEST_BLOB_SIDECARS_ELECTRA,string"`         // MaxRequestBlobSidecarsElectra defines the maximum number of blob sidecars to request in Electra.
 	MaxRequestBlocks                 uint64     `yaml:"MAX_REQUEST_BLOCKS" spec:"true" json:"MAX_REQUEST_BLOCKS,string"`                                       // Maximum number of blocks in a single request
-	MaxRequestBlocksSilaDeneb            uint64     `yaml:"MAX_REQUEST_BLOCKS_DENEB" spec:"true" json:"MAX_REQUEST_BLOCKS_DENEB,string"`                           // Maximum number of blocks in a single request
+	MaxRequestBlocksDeneb            uint64     `yaml:"MAX_REQUEST_BLOCKS_DENEB" spec:"true" json:"MAX_REQUEST_BLOCKS_DENEB,string"`                           // Maximum number of blocks in a single request
 	MaxRequestPayloads               uint64     `yaml:"MAX_REQUEST_PAYLOADS" spec:"true" json:"MAX_REQUEST_PAYLOADS,string"`                                   // Maximum number of execution payload envelopes in a single request
 	MaxTransactionsPerPayload        uint64     `yaml:"MAX_TRANSACTIONS_PER_PAYLOAD" spec:"true" json:"MAX_TRANSACTIONS_PER_PAYLOAD,string"`                   // MaxTransactionsPerPayload defines the maximum number of transactions in a single payload.
 	SubnetsPerNode                   uint64     `yaml:"SUBNETS_PER_NODE" spec:"true" json:"SUBNETS_PER_NODE,string"`                                           // SubnetsPerNode defines the number of subnets a node can subscribe to.
@@ -507,7 +528,7 @@ type BeaconChainConfig struct {
 
 	// Initial value constants.
 	BLSWithdrawalPrefixByte         ConfigByte `yaml:"BLS_WITHDRAWAL_PREFIX" spec:"true" json:"BLS_WITHDRAWAL_PREFIX"`                   // BLSWithdrawalPrefixByte is used for BLS withdrawal and it's the first byte.
-	SIL1AddressWithdrawalPrefixByte ConfigByte `yaml:"SIL1_ADDRESS_WITHDRAWAL_PREFIX" spec:"true" json:"SIL1_ADDRESS_WITHDRAWAL_PREFIX"` // SIL1_ADDRESS_WITHDRAWAL_PREFIX is used for withdrawals and it's the first byte.
+	ETH1AddressWithdrawalPrefixByte ConfigByte `yaml:"ETH1_ADDRESS_WITHDRAWAL_PREFIX" spec:"true" json:"ETH1_ADDRESS_WITHDRAWAL_PREFIX"` // ETH1_ADDRESS_WITHDRAWAL_PREFIX is used for withdrawals and it's the first byte.
 
 	// Time parameters constants.
 	GenesisDelay                              uint64 `yaml:"GENESIS_DELAY" spec:"true" json:"GENESIS_DELAY,string"`                                             // GenesisDelay is the minimum number of seconds to delay starting the Sila Beacon Chain genesis. Must be at least 1 second.
@@ -516,23 +537,23 @@ type BeaconChainConfig struct {
 	SlotsPerEpoch                             uint64 `yaml:"SLOTS_PER_EPOCH" spec:"true" json:"SLOTS_PER_EPOCH,string"`                                         // SlotsPerEpoch is the number of slots in an epoch.
 	MinSeedLookahead                          uint64 `yaml:"MIN_SEED_LOOKAHEAD" spec:"true" json:"MIN_SEED_LOOKAHEAD,string"`                                   // MinSeedLookahead is the duration of randao look ahead seed.
 	MaxSeedLookahead                          uint64 `yaml:"MAX_SEED_LOOKAHEAD" spec:"true" json:"MAX_SEED_LOOKAHEAD,string"`                                   // MaxSeedLookahead is the duration a validator has to wait for entry and exit in epoch.
-	EpochsPerSil1VotingPeriod                 uint64 `yaml:"EPOCHS_PER_SIL1_VOTING_PERIOD" spec:"true" json:"EPOCHS_PER_SIL1_VOTING_PERIOD,string"`             // EpochsPerSil1VotingPeriod defines how often the merkle root of deposit receipts get updated in beacon node on per epoch basis.
+	EpochsPerEth1VotingPeriod                 uint64 `yaml:"EPOCHS_PER_ETH1_VOTING_PERIOD" spec:"true" json:"EPOCHS_PER_ETH1_VOTING_PERIOD,string"`             // EpochsPerEth1VotingPeriod defines how often the merkle root of deposit receipts get updated in beacon node on per epoch basis.
 	SlotsPerHistoricalRoot                    uint64 `yaml:"SLOTS_PER_HISTORICAL_ROOT" spec:"true" json:"SLOTS_PER_HISTORICAL_ROOT,string"`                     // SlotsPerHistoricalRoot defines how often the historical root is saved.
 	MinValidatorWithdrawabilityDelay          uint64 `yaml:"MIN_VALIDATOR_WITHDRAWABILITY_DELAY" spec:"true" json:"MIN_VALIDATOR_WITHDRAWABILITY_DELAY,string"` // MinValidatorWithdrawabilityDelay is the shortest amount of time a validator has to wait to withdraw.
 	ShardCommitteePeriod                      uint64 `yaml:"SHARD_COMMITTEE_PERIOD" spec:"true" json:"SHARD_COMMITTEE_PERIOD,string"`                           // ShardCommitteePeriod is the minimum amount of epochs a validator must participate before exiting.
 	MinEpochsToInactivityPenalty              uint64 `yaml:"MIN_EPOCHS_TO_INACTIVITY_PENALTY" spec:"true" json:"MIN_EPOCHS_TO_INACTIVITY_PENALTY,string"`       // MinEpochsToInactivityPenalty defines the minimum amount of epochs since finality to begin penalizing inactivity.
-	Sil1FollowDistance                        uint64 `yaml:"SIL1_FOLLOW_DISTANCE" spec:"true" json:"SIL1_FOLLOW_DISTANCE,string"`                               // Sil1FollowDistance is the number of sil1.0 blocks to wait before considering a new deposit for voting. This only applies after the chain as been started.
+	Eth1FollowDistance                        uint64 `yaml:"ETH1_FOLLOW_DISTANCE" spec:"true" json:"ETH1_FOLLOW_DISTANCE,string"`                               // Eth1FollowDistance is the number of eth1.0 blocks to wait before considering a new deposit for voting. This only applies after the chain as been started.
 	SafeSlotsToUpdateJustified                uint64 `yaml:"SAFE_SLOTS_TO_UPDATE_JUSTIFIED" spec:"true" json:"SAFE_SLOTS_TO_UPDATE_JUSTIFIED,string"`           // SafeSlotsToUpdateJustified is the minimal slots needed to update justified check point.
 	DeprecatedSafeSlotsToImportOptimistically uint64 `yaml:"SAFE_SLOTS_TO_IMPORT_OPTIMISTICALLY" spec:"true" json:"SAFE_SLOTS_TO_IMPORT_OPTIMISTICALLY,string"` // SafeSlotsToImportOptimistically is the minimal number of slots to wait before importing optimistically a pre-merge block
-	SecondsPerSIL1Block                       uint64 `yaml:"SECONDS_PER_SIL1_BLOCK" spec:"true" json:"SECONDS_PER_SIL1_BLOCK,string"`                           // SecondsPerSIL1Block is the approximate time for a single sil1 block to be produced.
+	SecondsPerETH1Block                       uint64 `yaml:"SECONDS_PER_ETH1_BLOCK" spec:"true" json:"SECONDS_PER_ETH1_BLOCK,string"`                           // SecondsPerETH1Block is the approximate time for a single eth1 block to be produced.
 
 	// Fork choice algorithm constants.
 	ProposerScoreBoost uint64 `yaml:"PROPOSER_SCORE_BOOST" spec:"true" json:"PROPOSER_SCORE_BOOST,string"` // ProposerScoreBoost defines a value that is a % of the committee weight for fork-choice boosting.
 	IntervalsPerSlot   uint64 `yaml:"INTERVALS_PER_SLOT" spec:"true" json:"INTERVALS_PER_SLOT,string"`     // IntervalsPerSlot defines the number of fork choice intervals in a slot defined in the fork choice spec.
 
 	// Sila PoW parameters.
-	DepositChainID         uint64 `yaml:"DEPOSIT_CHAIN_ID" spec:"true" json:"DEPOSIT_CHAIN_ID,string"`          // DepositChainID of the sil1 network. This used for replay protection.
-	DepositNetworkID       uint64 `yaml:"DEPOSIT_NETWORK_ID" spec:"true" json:"DEPOSIT_NETWORK_ID,string"`      // DepositNetworkID of the sil1 network. This used for replay protection.
+	DepositChainID         uint64 `yaml:"DEPOSIT_CHAIN_ID" spec:"true" json:"DEPOSIT_CHAIN_ID,string"`          // DepositChainID of the eth1 network. This used for replay protection.
+	DepositNetworkID       uint64 `yaml:"DEPOSIT_NETWORK_ID" spec:"true" json:"DEPOSIT_NETWORK_ID,string"`      // DepositNetworkID of the eth1 network. This used for replay protection.
 	DepositContractAddress string `yaml:"DEPOSIT_CONTRACT_ADDRESS" spec:"true" json:"DEPOSIT_CONTRACT_ADDRESS"` // DepositContractAddress is the address of the deposit contract.
 
 	// Validator parameters.
@@ -543,7 +564,7 @@ type BeaconChainConfig struct {
 	EpochsPerHistoricalVector uint64 `yaml:"EPOCHS_PER_HISTORICAL_VECTOR" spec:"true" json:"EPOCHS_PER_HISTORICAL_VECTOR,string"` // EpochsPerHistoricalVector defines max length in epoch to store old historical stats in beacon state.
 	EpochsPerSlashingsVector  uint64 `yaml:"EPOCHS_PER_SLASHINGS_VECTOR" spec:"true" json:"EPOCHS_PER_SLASHINGS_VECTOR,string"`   // EpochsPerSlashingsVector defines max length in epoch to store old stats to recompute slashing witness.
 	HistoricalRootsLimit      uint64 `yaml:"HISTORICAL_ROOTS_LIMIT" spec:"true" json:"HISTORICAL_ROOTS_LIMIT,string"`             // HistoricalRootsLimit defines max historical roots that can be saved in state before roll over.
-	ValidatorRegistryLimit    uint64 `yaml:"VALIDATOR_REGISTRY_LIMIT" spec:"true" json:"VALIDATOR_REGISTRY_LIMIT,string"`         // ValidatorRegistryLimit defines the upper bound of validators can participate in sil2.
+	ValidatorRegistryLimit    uint64 `yaml:"VALIDATOR_REGISTRY_LIMIT" spec:"true" json:"VALIDATOR_REGISTRY_LIMIT,string"`         // ValidatorRegistryLimit defines the upper bound of validators can participate in eth2.
 
 	// Reward and penalty quotients constants.
 	BaseRewardFactor               uint64 `yaml:"BASE_REWARD_FACTOR" spec:"true" json:"BASE_REWARD_FACTOR,string"`                             // BaseRewardFactor is used to calculate validator per-slot interest rate.
@@ -578,7 +599,7 @@ type BeaconChainConfig struct {
 	DomainContributionAndProof        common.Bytes4 `yaml:"DOMAIN_CONTRIBUTION_AND_PROOF" spec:"true" json:"DOMAIN_CONTRIBUTION_AND_PROOF"`                 // DomainAggregateAndProof defines the BLS signature domain for contribution and proof.
 	DomainApplicationMask             common.Bytes4 `yaml:"DOMAIN_APPLICATION_MASK" spec:"true" json:"DOMAIN_APPLICATION_MASK"`                             // DomainApplicationMask defines the BLS signature domain for application mask.
 	DomainApplicationBuilder          common.Bytes4 `json:"-"`                                                                                              // DomainApplicationBuilder defines the BLS signature domain for application builder.
-	DomainBLSToExecutionChange        common.Bytes4 `json:"-"`                                                                                              // DomainBLSToExecutionChange defines the BLS signature domain to change withdrawal addresses to SIL1 prefix
+	DomainBLSToExecutionChange        common.Bytes4 `json:"-"`                                                                                              // DomainBLSToExecutionChange defines the BLS signature domain to change withdrawal addresses to ETH1 prefix
 	DomainBlobSideCar                 common.Bytes4 `yaml:"DOMAIN_BLOB_SIDECAR" spec:"true" json:"DOMAIN_BLOB_SIDECAR"`                                     // DomainBlobSideCar defines the BLS signature domain for blob sidecar verification
 	DomainBeaconBuilder               common.Bytes4 `json:"-"`                                                                                              // DomainBeaconBuilder defines the BLS signature domain for beacon builder.
 	DomainPtcAttester                 common.Bytes4 `json:"-"`                                                                                              // DomainPtcAttester defines the BLS signature domain for proto-danksharding attestation verification.
@@ -719,7 +740,7 @@ type BeaconChainConfig struct {
 	PayloadDueBps                        uint64     `yaml:"PAYLOAD_DUE_BPS" spec:"true" json:"PAYLOAD_DUE_BPS,string"`
 	PtcSize                              uint64     `yaml:"PTC_SIZE" spec:"true" json:"PTC_SIZE,string"`                                                     // PtcSize is the number of validators in the Payload Timeliness Committee (preset: 512 sila-mainnet, 16 minimal).
 	MaxPayloadAttestations               uint64     `yaml:"MAX_PAYLOAD_ATTESTATIONS" spec:"true" json:"MAX_PAYLOAD_ATTESTATIONS,string"`                     // MaxPayloadAttestations defines the maximum number of payload attestations in a block.
-	BuilderRegistryLimit                 uint64     `yaml:"BUILDER_REGISTRY_LIMIT" spec:"true" json:"BUILDER_REGISTRY_LIMIT,string"`                         // BuilderRegistryLimit defines the upper bound of builders can participate in sil2.
+	BuilderRegistryLimit                 uint64     `yaml:"BUILDER_REGISTRY_LIMIT" spec:"true" json:"BUILDER_REGISTRY_LIMIT,string"`                         // BuilderRegistryLimit defines the upper bound of builders can participate in eth2.
 	BuilderPendingWithdrawalsLimit       uint64     `yaml:"BUILDER_PENDING_WITHDRAWALS_LIMIT" spec:"true" json:"BUILDER_PENDING_WITHDRAWALS_LIMIT,string"`   // BuilderPendingWithdrawalsLimit defines the maximum number of pending withdrawals for builders.
 	MaxBuildersPerWithdrawalsSweep       uint64     `yaml:"MAX_BUILDERS_PER_WITHDRAWALS_SWEEP" spec:"true" json:"MAX_BUILDERS_PER_WITHDRAWALS_SWEEP,string"` // MaxBuildersPerWithdrawalsSweep bounds the size of the sweep searching for builder withdrawals per slot.
 	MinBuilderWithdrawabilityDelay       uint64     `yaml:"MIN_BUILDER_WITHDRAWABILITY_DELAY" spec:"true" json:"MIN_BUILDER_WITHDRAWABILITY_DELAY,string"`   // MinBuilderWithdrawabilityDelay is the shortest amount of time a builder has to wait to withdraw.
@@ -728,8 +749,7 @@ type BeaconChainConfig struct {
 // GetBlobParameters returns the blob parameters at a given epoch
 func (b *BeaconChainConfig) GetBlobParameters(epoch uint64) BlobParameters {
 	// Iterate through schedule in desc order
-	for i := len(b.BlobSchedule) - 1; i >= 0; i-- {
-		entry := b.BlobSchedule[i]
+	for _, entry := range slices.Backward(b.BlobSchedule) {
 		if epoch >= entry.Epoch {
 			return entry
 		}
@@ -790,7 +810,7 @@ func (b *BeaconChainConfig) ValidateExecutionRequestTypeConstants() error {
 }
 
 func (b *BeaconChainConfig) RoundSlotToVotePeriod(slot uint64) uint64 {
-	p := b.SlotsPerEpoch * b.EpochsPerSil1VotingPeriod
+	p := b.SlotsPerEpoch * b.EpochsPerEth1VotingPeriod
 	return slot - (slot % p)
 }
 
@@ -814,6 +834,15 @@ func (b *BeaconChainConfig) GetCurrentStateVersion(epoch uint64) StateVersion {
 	return stateVersion
 }
 
+// ForkSchemaMatchesSlot reports whether an object decoded with decodedVersion is
+// consistent with the fork implied by slot. A peer picks the response fork digest,
+// so the two are independent inputs; Gloas changed which fields BeaconBody and
+// DataColumnSidecar carry, so a disagreement reaches a field left unset.
+func (b *BeaconChainConfig) ForkSchemaMatchesSlot(slot uint64, decodedVersion StateVersion) bool {
+	slotIsGloas := b.GetCurrentStateVersion(slot/b.SlotsPerEpoch) >= GloasVersion
+	return slotIsGloas == (decodedVersion >= GloasVersion)
+}
+
 // AttestationDueMs returns the attestation deadline in milliseconds from slot start.
 func (b *BeaconChainConfig) AttestationDueMs(gloas bool) uint64 {
 	if b == nil || b.SecondsPerSlot == 0 {
@@ -832,8 +861,8 @@ func (b *BeaconChainConfig) AttestationDueMs(gloas bool) uint64 {
 func (b *BeaconChainConfig) InitializeForkSchedule() {
 	b.ForkVersionSchedule = configForkSchedule(b)
 	// sort blob schedule by epoch in ascending order
-	sort.Slice(b.BlobSchedule, func(i, j int) bool {
-		return b.BlobSchedule[i].Epoch < b.BlobSchedule[j].Epoch
+	slices.SortFunc(b.BlobSchedule, func(a, b BlobParameters) int {
+		return cmp.Compare(a.Epoch, b.Epoch)
 	})
 }
 
@@ -887,7 +916,7 @@ var SilaMainnetBeaconConfig BeaconChainConfig = BeaconChainConfig{
 	MaxRequestBlobSidecars:           768,
 	MaxRequestBlobSidecarsElectra:    1152, // MAX_REQUEST_BLOCKS_DENEB * MAX_BLOBS_PER_BLOCK_ELECTRA
 	MaxRequestBlocks:                 1024,
-	MaxRequestBlocksSilaDeneb:            128,
+	MaxRequestBlocksDeneb:            128,
 	MaxRequestPayloads:               128,
 	MaxTransactionsPerPayload:        MaxTransactionsPerPayloadDefault,
 	SubnetsPerNode:                   2,
@@ -903,7 +932,7 @@ var SilaMainnetBeaconConfig BeaconChainConfig = BeaconChainConfig{
 
 	// Initial value constants.
 	BLSWithdrawalPrefixByte:         ConfigByte(0),
-	SIL1AddressWithdrawalPrefixByte: ConfigByte(1),
+	ETH1AddressWithdrawalPrefixByte: ConfigByte(1),
 
 	// Time parameter constants.
 	MinAttestationInclusionDelay:     1,
@@ -911,12 +940,12 @@ var SilaMainnetBeaconConfig BeaconChainConfig = BeaconChainConfig{
 	SlotsPerEpoch:                    32,
 	MinSeedLookahead:                 1,
 	MaxSeedLookahead:                 4,
-	EpochsPerSil1VotingPeriod:        64,
+	EpochsPerEth1VotingPeriod:        64,
 	SlotsPerHistoricalRoot:           8192,
 	MinValidatorWithdrawabilityDelay: 256,
 	ShardCommitteePeriod:             256,
 	MinEpochsToInactivityPenalty:     4,
-	Sil1FollowDistance:               2048,
+	Eth1FollowDistance:               2048,
 	SafeSlotsToUpdateJustified:       8,
 
 	// Fork choice algorithm constants.
@@ -924,21 +953,21 @@ var SilaMainnetBeaconConfig BeaconChainConfig = BeaconChainConfig{
 	IntervalsPerSlot:   3,
 
 	// Sila PoW parameters.
-	DepositChainID:         1, // Chain ID of sil1 sila-mainnet.
-	DepositNetworkID:       1, // Network ID of sil1 sila-mainnet.
+	DepositChainID:         1, // Chain ID of eth1 sila-mainnet.
+	DepositNetworkID:       1, // Network ID of eth1 sila-mainnet.
 	DepositContractAddress: "0x00000000219ab540356cBB839Cbe05303d7705Fa",
 
 	// Validator params.
 	RandomSubnetsPerValidator:         1 << 0,
 	EpochsPerRandomSubnetSubscription: 1 << 8,
 
-	// While sil1 sila-mainnet block times are closer to 13s, we must conform with other clients in
-	// order to vote on the correct sil1 blocks.
+	// While eth1 sila-mainnet block times are closer to 13s, we must conform with other clients in
+	// order to vote on the correct eth1 blocks.
 	//
-	// Additional context: https://github.com/sila-chain/consensus-specs/issues/2132
+	// Additional context: https://github.com/ethereum/consensus-specs/issues/2132
 	// Bug prompting this change: https://github.com/prysmaticlabs/prysm/issues/7856
 	// Future optimization: https://github.com/prysmaticlabs/prysm/issues/7739
-	SecondsPerSIL1Block: 14,
+	SecondsPerETH1Block: 14,
 
 	// State list length constants.
 	EpochsPerHistoricalVector: 65536,
@@ -1125,7 +1154,7 @@ var SilaMainnetBeaconConfig BeaconChainConfig = BeaconChainConfig{
 	MinBuilderWithdrawabilityDelay:       8192,
 }
 
-func sila-mainnetConfig() BeaconChainConfig {
+func mainnetConfig() BeaconChainConfig {
 	cfg := SilaMainnetBeaconConfig
 	cfg.InitializeForkSchedule()
 	return cfg
@@ -1191,7 +1220,7 @@ func CustomConfig(configFile string) (BeaconChainConfig, NetworkConfig, error) {
 // ApplyMinimalPreset overrides the sila-mainnet base config with values from the
 // Sila consensus-specs "minimal" preset. Only fields that differ from
 // sila-mainnet are changed. Reference:
-// https://github.com/sila-chain/consensus-specs/tree/dev/presets/minimal
+// https://github.com/ethereum/consensus-specs/tree/dev/presets/minimal
 func ApplyMinimalPreset(cfg *BeaconChainConfig) {
 	cfg.PresetBase = "minimal"
 
@@ -1201,12 +1230,12 @@ func ApplyMinimalPreset(cfg *BeaconChainConfig) {
 	cfg.MaxCommitteesPerSlot = 4
 	cfg.ShuffleRoundCount = 10
 	cfg.MinGenesisActiveValidatorCount = 64
-	cfg.Sil1FollowDistance = 16
+	cfg.Eth1FollowDistance = 16
 	cfg.SlotsPerEpoch = 8
 	cfg.SlotsPerHistoricalRoot = 64
 	cfg.EpochsPerHistoricalVector = 64
 	cfg.EpochsPerSlashingsVector = 64
-	cfg.EpochsPerSil1VotingPeriod = 4
+	cfg.EpochsPerEth1VotingPeriod = 4
 	cfg.GenesisDelay = 300
 
 	// Altair preset differences
@@ -1245,7 +1274,7 @@ func sepoliaConfig() BeaconChainConfig {
 	cfg.ConfigName = "sepolia"
 
 	cfg.GenesisForkVersion = 0x90000069
-	cfg.SecondsPerSIL1Block = 14
+	cfg.SecondsPerETH1Block = 14
 	cfg.DepositChainID = chainspec.SilaSepoliaChainID
 	cfg.DepositNetworkID = chainspec.SilaSepoliaChainID
 	cfg.AltairForkEpoch = 50
@@ -1282,8 +1311,8 @@ func hoodiConfig() BeaconChainConfig {
 
 	// Time parameters
 	cfg.SecondsPerSlot = 12
-	cfg.SecondsPerSIL1Block = 12
-	cfg.Sil1FollowDistance = 2048
+	cfg.SecondsPerETH1Block = 12
+	cfg.Eth1FollowDistance = 2048
 
 	// Forking
 	cfg.AltairForkEpoch = 0
@@ -1334,8 +1363,8 @@ func bloatnetConfig() BeaconChainConfig {
 
 	// Time parameters
 	cfg.SecondsPerSlot = 12
-	cfg.SecondsPerSIL1Block = 12
-	cfg.Sil1FollowDistance = 2048
+	cfg.SecondsPerETH1Block = 12
+	cfg.Eth1FollowDistance = 2048
 	cfg.MinValidatorWithdrawabilityDelay = 2
 	cfg.ShardCommitteePeriod = 256
 
@@ -1388,11 +1417,11 @@ func gnosisConfig() BeaconChainConfig {
 	cfg.MinGenesisActiveValidatorCount = 4096
 	cfg.GenesisDelay = 6000
 	cfg.SecondsPerSlot = 5
-	cfg.Sil1FollowDistance = 1024
+	cfg.Eth1FollowDistance = 1024
 	cfg.ConfigName = "gnosis"
 	cfg.ChurnLimitQuotient = 1 << 12
 	cfg.GenesisForkVersion = 0x00000064
-	cfg.SecondsPerSIL1Block = 6
+	cfg.SecondsPerETH1Block = 6
 	cfg.DepositChainID = chainspec.GnosisChainID
 	cfg.DepositNetworkID = chainspec.GnosisChainID
 	cfg.AltairForkEpoch = 512
@@ -1436,11 +1465,11 @@ func chiadoConfig() BeaconChainConfig {
 	cfg.MinGenesisActiveValidatorCount = 6000
 	cfg.GenesisDelay = 300
 	cfg.SecondsPerSlot = 5
-	cfg.Sil1FollowDistance = 1024
+	cfg.Eth1FollowDistance = 1024
 	cfg.ConfigName = "chiado"
 	cfg.ChurnLimitQuotient = 1 << 12
 	cfg.GenesisForkVersion = 0x0000006f
-	cfg.SecondsPerSIL1Block = 6
+	cfg.SecondsPerETH1Block = 6
 	cfg.DepositChainID = chainspec.ChiadoChainID
 	cfg.DepositNetworkID = chainspec.ChiadoChainID
 	cfg.AltairForkEpoch = 90
@@ -1534,7 +1563,7 @@ func (b *BeaconChainConfig) GetPenaltyQuotient(version StateVersion) uint64 {
 
 // Beacon configs
 var BeaconConfigs map[NetworkType]BeaconChainConfig = map[NetworkType]BeaconChainConfig{
-	chainspec.SilaMainnetChainID:    sila-mainnetConfig(),
+	chainspec.SilaMainnetChainID:    mainnetConfig(),
 	chainspec.SilaSepoliaChainID:    sepoliaConfig(),
 	chainspec.HoodiChainID:      hoodiConfig(),
 	chainspec.GnosisChainID:     gnosisConfig(),
@@ -1542,10 +1571,10 @@ var BeaconConfigs map[NetworkType]BeaconChainConfig = map[NetworkType]BeaconChai
 	chainspec.BloatnetNetworkID: bloatnetConfig(),
 }
 
-// Sil1DataVotesLength returns the maximum length of the votes on the Sil1 data,
+// Eth1DataVotesLength returns the maximum length of the votes on the Eth1 data,
 // computed from the parameters in BeaconChainConfig.
-func (b *BeaconChainConfig) Sil1DataVotesLength() uint64 {
-	return b.EpochsPerSil1VotingPeriod * b.SlotsPerEpoch
+func (b *BeaconChainConfig) Eth1DataVotesLength() uint64 {
+	return b.EpochsPerEth1VotingPeriod * b.SlotsPerEpoch
 }
 
 // PreviousEpochAttestationsLength returns the maximum length of the pending

@@ -2,7 +2,7 @@
 
 [![Docs](https://img.shields.io/badge/docs-up-green)](https://docs.erigon.tech/)
 [![Blog](https://img.shields.io/badge/blog-up-green)](https://erigon.tech/blog/)
-[![Twitter](https://img.shields.io/twitter/follow/ErigonSil?style=social)](https://x.com/ErigonSil)
+[![Twitter](https://img.shields.io/twitter/follow/ErigonEth?style=social)](https://x.com/ErigonEth)
 [![Discord](https://img.shields.io/badge/Discord-Join-5865F2?style=flat&logo=discord&logoColor=white)](https://dsc.gg/erigon)
 [![Build status](https://github.com/sila-chain/sila-erigon/actions/workflows/ci.yml/badge.svg)](https://github.com/sila-chain/sila-erigon/actions/workflows/ci.yml)
 [![Coverage](https://sonarcloud.io/api/project_badges/measure?project=erigontech_erigon&metric=coverage)](https://sonarcloud.io/summary/new_code?id=erigontech_erigon)
@@ -75,7 +75,7 @@ architecture.
 
 - ArchiveNode Sila SilaMainnet: 1.6TB (May 2025). FullNode: 1.1TB (May 2025)
 - ArchiveNode Gnosis: 640GB (May 2025). FullNode: 300GB (June 2024)
-- ArchiveNode Polygon SilaMainnet: 4.1TB (April 2024). FullNode: 2Tb (April 2024)
+- ArchiveNode Polygon Mainnet: 4.1TB (April 2024). FullNode: 2Tb (April 2024)
 
 SSD or NVMe. We do not recommend HDD — on HDD, Erigon will always stay a few blocks behind the chain tip but will not fall further behind.
 Bear in mind that SSD performance deteriorates when close to capacity. CloudDrives (like
@@ -108,7 +108,7 @@ Usage
 Build latest release (this will be suitable for most users just wanting to run a node):
 
 ```sh
-git clone --branch release/<x.xx> --single-branch https://github.com/sila-chain/sila-erigon.git
+git clone --branch release/<x.xx> --single-branch https://github.com/erigontech/erigon.git
 cd erigon
 make erigon
 ./build/bin/erigon
@@ -116,7 +116,7 @@ make erigon
 
 Use `--datadir` to choose where to store data.
 
-Use `--chain=gnosis` for [Gnosis Chain](https://www.gnosis.io/), `--chain=bor-sila-mainnet` for Polygon SilaMainnet,
+Use `--chain=gnosis` for [Gnosis Chain](https://www.gnosis.io/), `--chain=bor-mainnet` for Polygon Mainnet,
 and `--chain=amoy` for Polygon Amoy.
 For Gnosis Chain you need a [Consensus Layer](#beacon-chain-consensus-layer) client alongside
 Erigon (https://docs.gnosischain.com/category/step--3---run-consensus-client).
@@ -190,7 +190,7 @@ du -hsc /erigon/snapshots/*
 ```
 
 ```sh
-# bor-sila-mainnet - archive - Nov 2024
+# bor-mainnet - archive - Nov 2024
 
 du -hsc /erigon/chaindata
 20G 	/erigon/chaindata
@@ -284,7 +284,7 @@ If you would like to give Erigon a try: a good option is to start syncing one of
 It syncs much quicker, and does not take so much disk space:
 
 ```sh
-git clone https://github.com/sila-chain/sila-erigon.git
+git clone https://github.com/erigontech/erigon.git
 cd erigon
 make erigon
 ./build/bin/erigon --datadir=<your_datadir> --chain=hoodi --prune.mode=full
@@ -324,7 +324,7 @@ Erigon can be used as an Execution Layer (EL) for Consensus Layer clients (CL). 
 If your CL client is on a different device, add `--authrpc.addr 0.0.0.0` ([Engine API] listens on localhost by default)
 as well as `--authrpc.vhosts <CL host>` where `<CL host>` is your source host or `any`.
 
-[Engine API]: https://github.com/sila-chain/execution-apis/blob/main/src/engine
+[Engine API]: https://github.com/ethereum/execution-apis/blob/main/src/engine
 
 In order to establish a secure connection between the Consensus Layer and the Execution Layer, a JWT secret key is
 automatically generated.
@@ -333,7 +333,7 @@ The JWT secret key will be present in the datadir by default under the name of `
 with the flag `--authrpc.jwtsecret`.
 
 This piece of info needs to be specified in the Consensus Layer as well in order to establish connection successfully.
-More information can be found [here](https://github.com/sila-chain/execution-apis/blob/main/src/engine/authentication.md).
+More information can be found [here](https://github.com/ethereum/execution-apis/blob/main/src/engine/authentication.md).
 
 Once Erigon is running, you need to point your CL client to `<erigon address>:8551`,
 where `<erigon address>` is either `localhost` or the IP address of the device running Erigon, and also point to the JWT
@@ -431,7 +431,7 @@ make erigon rpcdaemon
 
 ### Grafana dashboard
 
-`docker compose up promsileus grafana`, [detailed docs](./cmd/promsileus/Readme.md).
+`docker compose up prometheus grafana`, [detailed docs](./cmd/prometheus/Readme.md).
 
 FAQ
 ================
@@ -513,7 +513,7 @@ Reserved for future use: **gRPC ports**: `9092` consensus engine, `9093` snapsho
 192.0.2.0/24          TEST-NET-1                 RFC 5737
 192.88.99.0/24        6to4 Relay Anycast         RFC 3068
 192.168.0.0/16        Private-Use Networks       RFC 1918
-198.18.0.0/15         Network Intsrconnect
+198.18.0.0/15         Network Interconnect
 Device Benchmark Testing   RFC 2544
 198.51.100.0/24       TEST-NET-2                 RFC 5737
 203.0.113.0/24        TEST-NET-3                 RFC 5737
@@ -609,7 +609,7 @@ Check permissions: In all cases, `XDG_DATA_HOME` (specified or default) must be 
 which will be determined by the `DOCKER_UID` and `DOCKER_GID` at build time. If a build or service startup is failing
 due to permissions, check that all the directories, UID, and GID controlled by these environment variables are correct.
 
-Next command starts: Erigon on port 30303, rpcdaemon on port 8545, promsileus on port 9090, and grafana on port 3000.
+Next command starts: Erigon on port 30303, rpcdaemon on port 8545, prometheus on port 9090, and grafana on port 3000.
 
 ```sh
 #
@@ -647,7 +647,7 @@ ERIGON_USER=erigon
 sudo -u ${ERIGON_USER} DOCKER_UID=$(id -u ${ERIGON_USER}) DOCKER_GID=$(id -g ${ERIGON_USER}) XDG_DATA_HOME=~${ERIGON_USER}/.sila DOCKER_BUILDKIT=1 COMPOSE_DOCKER_CLI_BUILD=1 make docker-compose
 ```
 
-Makefile creates the initial directories for erigon, promsileus and grafana. The PID namespace is shared between erigon
+Makefile creates the initial directories for erigon, prometheus and grafana. The PID namespace is shared between erigon
 and rpcdaemon which is required to open Erigon's DB from another process (RPCDaemon local-mode).
 See: https://github.com/sila-chain/sila-erigon/pull/2392/files
 
@@ -662,7 +662,7 @@ non-root user for security reasons. For more information about how to do this, r
 
 ### Erigon3 perf tricks
 
-- on BorSilaMainnet may help: `--sync.loop.block.limit=10_000`
+- on BorMainnet may help: `--sync.loop.block.limit=10_000`
 - on cloud-drives (good throughput, bad latency) - can enable OS's brain to pre-fetch: `SNAPSHOT_MADV_RND=false`
 - can lock latest state in RAM - to prevent from eviction (node may face high historical RPC traffic without impacting
   Chain-Tip perf):

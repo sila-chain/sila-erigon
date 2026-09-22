@@ -30,7 +30,7 @@ import (
 
 // AccountRef is a reference to an account address.
 //
-// Account references are used during SAVM initialisation and
+// Account references are used during EVM initialisation and
 // it's primary use is to fetch addresses. Removing this object
 // proves difficult because of the cached jump destinations which
 // are fetched from the parent contract (i.e. the caller).
@@ -66,7 +66,7 @@ type Contract struct {
 // around 64MB cache in the worst case.
 var jumpDestCache = cache.NewGenericCache[bitvec](64*datasize.MB, func(v bitvec) int { return len(v) }, cache.ModeEvictLRU)
 
-// NewContract returns a new contract environment for the execution of SAVM.
+// NewContract returns a new contract environment for the execution of EVM.
 func NewContract(caller accounts.Address, callerAddress accounts.Address, addr accounts.Address, value uint256.Int) *Contract {
 	return &Contract{
 		caller: callerAddress,

@@ -16,7 +16,7 @@
 
 package execution_client
 
-import "github.com/sila-chain/sila-erigon/execution/engineapi/engine_types"
+import "github.com/sila-chain/sila-erigon/execution/engineapi/silaEngine_types"
 
 type PayloadStatus int
 
@@ -27,13 +27,13 @@ const (
 	PayloadStatusValidated
 )
 
-func newPayloadStatusByEngineStatus(status engine_types.EngineStatus) PayloadStatus {
+func newPayloadStatusByEngineStatus(status silaEngine_types.EngineStatus) PayloadStatus {
 	switch status {
-	case engine_types.SyncingStatus, engine_types.AcceptedStatus:
+	case silaEngine_types.SyncingStatus, silaEngine_types.AcceptedStatus:
 		return PayloadStatusNotValidated
-	case engine_types.InvalidStatus, engine_types.InvalidBlockHashStatus:
+	case silaEngine_types.InvalidStatus, silaEngine_types.InvalidBlockHashStatus:
 		return PayloadStatusInvalidated
-	case engine_types.ValidStatus:
+	case silaEngine_types.ValidStatus:
 		return PayloadStatusValidated
 	}
 	return PayloadStatusNone

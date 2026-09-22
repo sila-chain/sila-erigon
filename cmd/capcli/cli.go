@@ -56,6 +56,7 @@ import (
 	"github.com/sila-chain/sila-erigon/cl/utils/sil_clock"
 	"github.com/sila-chain/sila-erigon/cmd/caplin/caplin1"
 	"github.com/sila-chain/sila-erigon/common"
+	"github.com/sila-chain/sila-erigon/common/crypto"
 	"github.com/sila-chain/sila-erigon/common/estimate"
 	"github.com/sila-chain/sila-erigon/common/log/v3"
 	"github.com/sila-chain/sila-erigon/db/datadir"
@@ -148,7 +149,7 @@ func (c *Chain) Run(ctx *Context) error {
 		return err
 	}
 
-	silClock := sil_clock.NewSilaClock(bs.GenesisTime(), bs.GenesisValidatorsRoot(), beaconConfig)
+	silClock := sil_clock.NewEthereumClock(bs.GenesisTime(), bs.GenesisValidatorsRoot(), beaconConfig)
 	db, blobStorage, err := caplin1.OpenCaplinDatabase(ctx, beaconConfig, silClock, dirs.CaplinIndexing, dirs.CaplinBlobs, nil, false, 0)
 	if err != nil {
 		return err
@@ -289,7 +290,7 @@ func (c *ChainEndpoint) Run(ctx *Context) error {
 	if err != nil {
 		return err
 	}
-	silClock := sil_clock.NewSilaClock(bs.GenesisTime(), bs.GenesisValidatorsRoot(), beaconConfig)
+	silClock := sil_clock.NewEthereumClock(bs.GenesisTime(), bs.GenesisValidatorsRoot(), beaconConfig)
 
 	dirs := datadir.New(c.Datadir)
 	db, blobDB, err := caplin1.OpenCaplinDatabase(ctx, beaconConfig, silClock, dirs.CaplinIndexing, dirs.CaplinBlobs, nil, false, 0)
@@ -683,13 +684,13 @@ func (r *RetrieveHistoricalState) Run(ctx *Context) error {
 	}
 
 	blockReader := freezeblocks.NewBlockReader(allSnapshots, nil)
-	sil1Getter := getters.NewExecutionSnapshotReader(ctx, blockReader, db)
-	sil1Getter.SetBeaconChainConfig(beaconConfig)
+	eth1Getter := getters.NewExecutionSnapshotReader(ctx, blockReader, db)
+	eth1Getter.SetBeaconChainConfig(beaconConfig)
 	csn := freezeblocks.NewCaplinSnapshots(freezingCfg, beaconConfig, dirs, log.Root())
 	if err := csn.OpenFolder(); err != nil {
 		return err
 	}
-	snr := freezeblocks.NewBeaconSnapshotReader(csn, sil1Getter, beaconConfig)
+	snr := freezeblocks.NewBeaconSnapshotReader(csn, eth1Getter, beaconConfig)
 	gSpot, err := initial_state.GetGenesisState(t)
 	if err != nil {
 		return err
@@ -814,7 +815,7 @@ type ArchiveSanitizer struct {
 
 func getHead(beaconApiURL string) (uint64, error) {
 	headResponse := map[string]any{}
-	req, err := http.NewRequest("GET", beaconApiURL+"/sil/v2/debug/beacon/heads", nil)
+	req, err := http.NewRequest("GET", beaconApiURL+"/sila/v2/debug/beacon/heads", nil)
 	if err != nil {
 		return 0, err
 	}
@@ -845,7 +846,7 @@ func getHead(beaconApiURL string) (uint64, error) {
 
 func getStateRootAtSlot(beaconApiURL string, slot uint64) (common.Hash, error) {
 	response := map[string]any{}
-	req, err := http.NewRequest("GET", fmt.Sprintf("%s/sil/v1/beacon/states/%d/root", beaconApiURL, slot), nil)
+	req, err := http.NewRequest("GET", fmt.Sprintf("%s/sila/v1/beacon/states/%d/root", beaconApiURL, slot), nil)
 	if err != nil {
 		return common.Hash{}, err
 	}
@@ -910,7 +911,7 @@ func (a *ArchiveSanitizer) Run(ctx *Context) error {
 	}
 	log.Root().SetHandler(log.LvlFilterHandler(log.LvlDebug, log.StderrHandler))
 
-	// retrieve the head slot first through /sil/v2/debug/beacon/heads
+	// retrieve the head slot first through /sila/v2/debug/beacon/heads
 	headSlot, err := getHead(a.BeaconApiURL)
 	if err != nil {
 		return err
@@ -924,7 +925,7 @@ func (a *ArchiveSanitizer) Run(ctx *Context) error {
 		if stateRoot == (common.Hash{}) {
 			continue
 		}
-		state, err := getBeaconState(ctx, beaconConfig, fmt.Sprintf("%s/sil/v2/debug/beacon/states/%d", a.BeaconApiURL, i), i)
+		state, err := getBeaconState(ctx, beaconConfig, fmt.Sprintf("%s/sila/v2/debug/beacon/states/%d", a.BeaconApiURL, i), i)
 		if err != nil {
 			return err
 		}
@@ -952,7 +953,7 @@ func (a *ArchiveSanitizer) Run(ctx *Context) error {
 type BenchmarkNode struct {
 	chainCfg
 	BaseURL  string `help:"base url" default:"http://localhost:5555"`
-	Endpoint string `help:"endpoint" default:"/sil/v1/beacon/states/{slot}/validators"`
+	Endpoint string `help:"endpoint" default:"/sila/v1/beacon/states/{slot}/validators"`
 	OutCSV   string `help:"output csv" default:""`
 	Accept   string `help:"accept" default:"application/json"`
 	Head     bool   `help:"head" default:"false"`
@@ -967,7 +968,7 @@ func (b *BenchmarkNode) Run(ctx *Context) error {
 	}
 	log.Root().SetHandler(log.LvlFilterHandler(log.LvlDebug, log.StderrHandler))
 
-	// retrieve the head slot first through /sil/v2/debug/beacon/heads
+	// retrieve the head slot first through /sila/v2/debug/beacon/heads
 	headSlot, err := getHead(b.BaseURL)
 	if err != nil {
 		return err
@@ -1406,7 +1407,7 @@ func (c *DumpStateSnapshots) Run(ctx *Context) error {
 type MakeDepositArgs struct {
 	PrivateKey         string `name:"private-key" help:"private key to use for signing deposit" default:""`
 	WithdrawalAddress  string `name:"withdrawal-address" help:"withdrawal address to use for deposit" default:""`
-	AmountSil          uint64 `name:"amount-sil" help:"amount of SIL to deposit" default:"32"`                                     // in SIL
+	AmountEth          uint64 `name:"amount-sil" help:"amount of SIL to deposit" default:"32"`                                     // in SIL
 	DomainDeposit      string `name:"domain-deposit" help:"domain for deposit signature" default:"0x03000000"`                     // 0x03000000 for sila-mainnet
 	GenesisForkVersion string `name:"genesis-fork-version" help:"genesis fork version for deposit signature" default:"0x00000000"` // 0x00000000 for sila-mainnet
 }
@@ -1439,7 +1440,7 @@ func (m *MakeDepositArgs) Run(ctx *Context) error {
 	// get the public key in compressed bytes format
 	publicKey48 := common.Bytes48(bls.CompressPublicKey(publicKey))
 	// amount in gwei
-	amountGwei := m.AmountSil * 1_000_000_000
+	amountGwei := m.AmountEth * 1_000_000_000
 
 	var credentials common.Hash
 	credentials[0] = 0x2
@@ -1483,7 +1484,7 @@ func (m *MakeDepositArgs) Run(ctx *Context) error {
 		return err
 	}
 
-	messageToSign := utils.Sha256(depositMessageRootForSigning[:], domain)
+	messageToSign := crypto.Sha256(depositMessageRootForSigning[:], domain)
 
 	signature := privateKeyBls.Sign(messageToSign[:])
 	signatureBytes := signature.Bytes()

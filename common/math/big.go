@@ -232,7 +232,7 @@ func U256(x *big.Int) *big.Int {
 	return x.And(x, tt256m1)
 }
 
-// U256Bytes converts a big Int into a 256bit SAVM number.
+// U256Bytes converts a big Int into a 256bit EVM number.
 // This operation is destructive.
 func U256Bytes(n *big.Int) []byte {
 	return PaddedBigBytes(U256(n), 32)
@@ -262,7 +262,7 @@ func Exp(base, exponent *big.Int) *big.Int {
 	baseCopy := new(big.Int).Set(base)
 
 	for _, word := range exponent.Bits() {
-		for i := 0; i < wordBits; i++ {
+		for range wordBits {
 			if word&1 == 1 {
 				U256(result.Mul(result, baseCopy))
 			}

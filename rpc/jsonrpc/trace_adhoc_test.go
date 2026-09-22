@@ -48,7 +48,7 @@ import (
 	"github.com/sila-chain/sila-erigon/execution/types"
 	"github.com/sila-chain/sila-erigon/execution/types/accounts"
 	"github.com/sila-chain/sila-erigon/execution/vm"
-	"github.com/sila-chain/sila-erigon/execution/vm/savmtypes"
+	"github.com/sila-chain/sila-erigon/execution/vm/evmtypes"
 	"github.com/sila-chain/sila-erigon/rpc"
 	"github.com/sila-chain/sila-erigon/rpc/silapi"
 )
@@ -402,7 +402,7 @@ func TestOeTracer(t *testing.T) {
 
 			// Configure a blockchain with the given prestate
 			signer := types.MakeSigner(test.Genesis.Config, uint64(test.Context.Number), uint64(test.Context.Time))
-			context := savmtypes.BlockContext{
+			context := evmtypes.BlockContext{
 				CanTransfer: protocol.CanTransfer,
 				Transfer:    misc.Transfer,
 				Coinbase:    accounts.InternAddress(test.Context.Miner),
@@ -427,16 +427,16 @@ func TestOeTracer(t *testing.T) {
 			statedb, _ := testutil.MakePreState(rules, dbTx, test.Genesis.Alloc, context.BlockNumber)
 			msg, err := tx.AsMessage(*signer, test.Context.BaseFee, rules)
 			require.NoError(t, err)
-			txContext := protocol.NewSAVMTxContext(msg)
+			txContext := protocol.NewEVMTxContext(msg)
 
 			traceResult := &TraceCallResult{Trace: []*ParityTrace{}}
 			tracer := OeTracer{}
 			tracer.r = traceResult
 			tracer.config, err = parseOeTracerConfig(&config.TraceConfig{TracerConfig: &test.TracerConfig})
 			require.NoError(t, err)
-			savm := vm.NewSAVM(context, txContext, statedb, test.Genesis.Config, vm.Config{Tracer: tracer.Tracer().Hooks})
+			evm := vm.NewEVM(context, txContext, statedb, test.Genesis.Config, vm.Config{Tracer: tracer.Tracer().Hooks})
 
-			st := protocol.NewTxnExecutor(savm, msg, new(protocol.GasPool).AddGas(tx.GetGasLimit()).AddBlobGas(tx.GetBlobGas()))
+			st := protocol.NewTxnExecutor(evm, msg, new(protocol.GasPool).AddGas(tx.GetGasLimit()).AddBlobGas(tx.GetBlobGas()))
 			_, err = st.Execute(true /* refunds */, false /* gasBailout */)
 			require.NoError(t, err)
 
@@ -636,7 +636,7 @@ func TestTraceCallBlockOverridesBaseFeeAffectsGasPrice(t *testing.T) {
 	m, bankAddr, contractAddr, _ := chainWithDeployedContractAndConfig(t, chain.AllProtocolChanges)
 	api := NewTraceAPI(newBaseApiForTest(m), m.DB, &httpcfg.HttpCfg{})
 
-	// SAVM bytecode: GASPRICE (0x3a), PUSH1 0x00, MSTORE, PUSH1 0x20, PUSH1 0x00, RETURN
+	// EVM bytecode: GASPRICE (0x3a), PUSH1 0x00, MSTORE, PUSH1 0x20, PUSH1 0x00, RETURN
 	gasPriceCode := hexutil.Bytes{0x3a, 0x60, 0x00, 0x52, 0x60, 0x20, 0x60, 0x00, 0xf3}
 	result, err := api.Call(context.Background(), TraceCallParam{
 		From:                 &bankAddr,
@@ -886,7 +886,7 @@ func blockOverrideOpcodeCases() []blockOverrideOpcodeCase {
 
 // TestCallManyBlockOverridesOtherFieldsAffectOpcodes checks BlockOverrides
 // fields other than BaseFeePerGas — number, timestamp, gasLimit,
-// feeRecipient, prevRandao, blobBaseFee — all reach the SAVM via CallMany,
+// feeRecipient, prevRandao, blobBaseFee — all reach the EVM via CallMany,
 // not just baseFee.
 func TestCallManyBlockOverridesOtherFieldsAffectOpcodes(t *testing.T) {
 	if testing.Short() {
@@ -1013,7 +1013,7 @@ func delayedSpuriousDragonConfig() *chain.Config {
 		HomesteadBlock:        common.NewUint64(0),
 		TangerineWhistleBlock: common.NewUint64(0),
 		SpuriousDragonBlock:   common.NewUint64(3),
-		Silash:                new(chain.SilashConfig),
+		Ethash:                new(chain.EthashConfig),
 	}
 }
 

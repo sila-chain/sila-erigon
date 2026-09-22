@@ -32,6 +32,7 @@ import (
 	"github.com/sila-chain/sila-erigon/common/dbg"
 	"github.com/sila-chain/sila-erigon/db/datadir"
 	"github.com/sila-chain/sila-erigon/node/direct"
+	"github.com/sila-chain/sila-erigon/node/silconfig"
 	"github.com/sila-chain/sila-erigon/p2p"
 )
 
@@ -287,7 +288,7 @@ func TestExecPerfFlags_OverrideDbg(t *testing.T) {
 
 func TestNewP2PConfig_DiscoveryDefaults(t *testing.T) {
 	newCfg := func(nodiscover bool) *p2p.Config {
-		cfg, err := NewP2PConfig(nodiscover, datadir.New(t.TempDir()), "", "none", 100, 1000, "test", nil, nil, 30303, direct.SIL68, false, false)
+		cfg, err := NewP2PConfig(nodiscover, datadir.New(t.TempDir()), "", "none", 100, 1000, "test", nil, nil, 30303, direct.ETH68, false, false)
 		require.NoError(t, err)
 		return cfg
 	}
@@ -305,11 +306,34 @@ func TestNewP2PConfig_DiscoveryDefaults(t *testing.T) {
 	})
 }
 
+// The spec states column retention in epochs, so its slot count depends on SLOTS_PER_EPOCH.
+// Zero is the pruner's signal to derive the window from the active chain config, so an unset
+// flag must stay zero rather than pin one chain's slot count.
+func TestCaplinColumnKeepSlots_UnsetDefersToChainConfig(t *testing.T) {
+	parse := func(args ...string) uint64 {
+		keepSlots := CaplinColumnKeepSlotsFlag
+		cfg := silconfig.Config{}
+		app := &cli.Command{
+			Flags: []cli.Flag{&keepSlots},
+			Action: func(_ context.Context, cmd *cli.Command) error {
+				setCaplin(cmd, &cfg)
+				return nil
+			},
+		}
+		require.NoError(t, app.Run(context.Background(), append([]string{"test"}, args...)))
+		return cfg.CaplinConfig.ColumnKeepSlots
+	}
+
+	require.Zero(t, parse(), "unset must defer to the chain config, not pin sila-mainnet's slot count")
+	require.Equal(t, uint64(12345), parse("--caplin.columns-keep-slots=12345"), "a user-set window must reach the config")
+}
+
 func TestCommitmentPlainValuesFromCtx(t *testing.T) {
 	parse := func(args ...string) *bool {
 		var got *bool
+		flag := cli.BoolFlag{Name: CommitmentPlainValuesFlag.Name}
 		app := &cli.Command{
-			Flags: []cli.Flag{&CommitmentPlainValuesFlag},
+			Flags: []cli.Flag{&flag},
 			Action: func(ctx context.Context, cmd *cli.Command) error {
 				got = CommitmentPlainValuesFromCtx(cmd)
 				return nil

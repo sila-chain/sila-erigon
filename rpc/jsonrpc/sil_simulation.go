@@ -48,7 +48,7 @@ import (
 	"github.com/sila-chain/sila-erigon/execution/types"
 	"github.com/sila-chain/sila-erigon/execution/types/accounts"
 	"github.com/sila-chain/sila-erigon/execution/vm"
-	"github.com/sila-chain/sila-erigon/execution/vm/savmtypes"
+	"github.com/sila-chain/sila-erigon/execution/vm/evmtypes"
 	"github.com/sila-chain/sila-erigon/rpc"
 	"github.com/sila-chain/sila-erigon/rpc/silapi"
 	"github.com/sila-chain/sila-erigon/rpc/rpchelper"
@@ -154,7 +154,7 @@ func (api *APIImpl) SimulateV1(ctx context.Context, req SimulationRequest, block
 	}
 
 	// Create a simulator instance to help with input sanitisation and execution of the simulated blocks.
-	sim := newSimulator(&req, block.Header(), chainConfig, api.dirs, api.engine(), api._txNumReader, api._blockReader, api.logger, api.GasCap, api.ReturnDataLimit, api.savmCallTimeout, commitmentHistory)
+	sim := newSimulator(&req, block.Header(), chainConfig, api.dirs, api.engine(), api._txNumReader, api._blockReader, api.logger, api.GasCap, api.ReturnDataLimit, api.evmCallTimeout, commitmentHistory)
 	simulatedBlocks, err := sim.sanitizeSimulatedBlocks(req.BlockStateCalls)
 	if err != nil {
 		return nil, err
@@ -219,7 +219,7 @@ type simulator struct {
 	logger            log.Logger
 	gasPool           *protocol.GasPool
 	returnDataLimit   int
-	savmCallTimeout    time.Duration
+	evmCallTimeout    time.Duration
 	commitmentHistory bool
 	traceTransfers    bool
 	validation        bool
@@ -237,7 +237,7 @@ func newSimulator(
 	logger log.Logger,
 	gasCap uint64,
 	returnDataLimit int,
-	savmCallTimeout time.Duration,
+	evmCallTimeout time.Duration,
 	commitmentHistory bool,
 ) *simulator {
 	// The gas pool is intentionally shared across all simulated blocks as a global gas budget
@@ -254,7 +254,7 @@ func newSimulator(
 		logger:            logger,
 		gasPool:           new(protocol.GasPool).AddGas(gasCap),
 		returnDataLimit:   returnDataLimit,
-		savmCallTimeout:    savmCallTimeout,
+		evmCallTimeout:    evmCallTimeout,
 		commitmentHistory: commitmentHistory,
 		traceTransfers:    req.TraceTransfers,
 		validation:        req.Validation,
@@ -289,7 +289,7 @@ func (s *simulator) sanitizeSimulatedBlocks(blocks []SimulatedBlock) ([]Simulate
 			// Fill the gap with empty blocks.
 			gap := diff - 1
 			// Assign block number to the empty blocks.
-			for i := uint64(0); i < gap; i++ {
+			for i := range gap {
 				n := prevNumber + i + 1
 				t := prevTimestamp + timestampIncrement
 				b := SimulatedBlock{
@@ -334,11 +334,11 @@ func (s *simulator) makeHeaders(blocks []SimulatedBlock) ([]*types.Header, error
 		overrides := block.BlockOverrides
 
 		var withdrawalsHash *common.Hash
-		if s.chainConfig.IsSilaShanghai((uint64)(*overrides.Time)) {
+		if s.chainConfig.IsShanghai((uint64)(*overrides.Time)) {
 			withdrawalsHash = &empty.WithdrawalsHash
 		}
 		var parentBeaconRoot *common.Hash
-		if s.chainConfig.IsSilaCancun((uint64)(*overrides.Time)) {
+		if s.chainConfig.IsCancun((uint64)(*overrides.Time)) {
 			parentBeaconRoot = &common.Hash{}
 			if overrides.BeaconRoot != nil {
 				parentBeaconRoot = overrides.BeaconRoot
@@ -363,7 +363,7 @@ func (s *simulator) makeHeaders(blocks []SimulatedBlock) ([]*types.Header, error
 func (s *simulator) sanitizeCall(
 	args *silapi.CallArgs,
 	intraBlockState *state.IntraBlockState,
-	blockContext *savmtypes.BlockContext,
+	blockContext *evmtypes.BlockContext,
 	baseFee *uint256.Int,
 	gasUsed uint64,
 	globalGasCap uint64,
@@ -513,7 +513,7 @@ func (s *simulator) simulateBlock(
 ) (SimulatedBlockResult, *types.Block, error) {
 	header.ParentHash = parent.Hash()
 	if s.chainConfig.IsLondon(header.Number.Uint64()) {
-		// In non-validation mode base fee is set to 0 if not overridden to avoid an edge case in SAVM where gasPrice < baseFee.
+		// In non-validation mode base fee is set to 0 if not overridden to avoid an edge case in EVM where gasPrice < baseFee.
 		if header.BaseFee == nil {
 			if s.validation {
 				header.BaseFee = misc.CalcBaseFee(s.chainConfig, parent)
@@ -522,9 +522,9 @@ func (s *simulator) simulateBlock(
 			}
 		}
 	}
-	if s.chainConfig.IsSilaCancun(header.Time) {
+	if s.chainConfig.IsCancun(header.Time) {
 		var excess uint64
-		if s.chainConfig.IsSilaCancun(parent.Time) {
+		if s.chainConfig.IsCancun(parent.Time) {
 			excess = misc.CalcExcessBlobGas(s.chainConfig, parent, header.Time)
 		}
 		header.ExcessBlobGas = &excess
@@ -545,7 +545,7 @@ func (s *simulator) simulateBlock(
 	intraBlockState := state.New(stateReader)
 
 	// Create a custom block context and apply any custom block overrides
-	blockCtx := transactions.NewSAVMBlockContextWithOverrides(ctx, s.engine, header, tx, s.newSimulatedCanonicalReader(ancestors), s.chainConfig,
+	blockCtx := transactions.NewEVMBlockContextWithOverrides(ctx, s.engine, header, tx, s.newSimulatedCanonicalReader(ancestors), s.chainConfig,
 		bsc.BlockOverrides, blockHashOverrides)
 	rules := blockCtx.Rules(s.chainConfig)
 
@@ -566,7 +566,7 @@ func (s *simulator) simulateBlock(
 
 	vmConfig := vm.Config{NoBaseFee: !s.validation}
 	if s.traceTransfers {
-		// Transfers must be recorded as if they were logs: use a tracer that records all logs and siler transfers
+		// Transfers must be recorded as if they were logs: use a tracer that records all logs and sila transfers
 		vmConfig.Tracer = tracer.Hooks()
 		intraBlockState.SetHooks(vmConfig.Tracer)
 	}
@@ -606,12 +606,12 @@ func (s *simulator) simulateBlock(
 		}
 	}
 	header.GasUsed = cumulativeGasUsed
-	if s.chainConfig.IsSilaCancun(header.Time) {
+	if s.chainConfig.IsCancun(header.Time) {
 		header.BlobGasUsed = &cumulativeBlobGasUsed
 	}
 
 	var withdrawals types.Withdrawals
-	if s.chainConfig.IsSilaShanghai(header.Time) {
+	if s.chainConfig.IsShanghai(header.Time) {
 		withdrawals = types.Withdrawals{}
 	}
 	systemCall := func(contract accounts.Address, data []byte) ([]byte, error) {
@@ -691,7 +691,7 @@ func (s *simulator) newStateReaderForBlock(
 
 	if len(ancestors) > 0 {
 		// Multi-block simulation: overlay sharedDomains.mem (previous blocks' simulation changes)
-		// on top of the canonical base state so the SAVM sees the correct simulated balances.
+		// on top of the canonical base state so the EVM sees the correct simulated balances.
 		return newSimulationIntraBlockStateReader(tx, sharedDomains, firstMinTxNum), minTxNum, firstMinTxNum, nil
 	}
 	return state.NewHistoryReaderV3(tx, minTxNum), minTxNum, firstMinTxNum, nil
@@ -757,10 +757,10 @@ func (s *simulator) computeSimulatedStateRoot(
 	return nil
 }
 
-// simulateCall simulates a single call in the SAVM using the given intra-block state and possibly tracing transfers.
+// simulateCall simulates a single call in the EVM using the given intra-block state and possibly tracing transfers.
 func (s *simulator) simulateCall(
 	ctx context.Context,
-	blockCtx savmtypes.BlockContext,
+	blockCtx evmtypes.BlockContext,
 	intraBlockState *state.IntraBlockState,
 	callIndex int,
 	call *silapi.CallArgs,
@@ -771,7 +771,7 @@ func (s *simulator) simulateCall(
 	vmConfig vm.Config,
 	precompiles vm.PrecompiledContracts,
 ) (*CallResult, types.Transaction, *types.Receipt, error) {
-	_, storeSAVM, cleanup := setupSAVMTimeout(ctx, s.savmCallTimeout)
+	_, storeEVM, cleanup := setupEVMTimeout(ctx, s.evmCallTimeout)
 	defer cleanup()
 
 	err := s.sanitizeCall(call, intraBlockState, &blockCtx, header.BaseFee, *cumulativeGasUsed, s.gasPool.Gas())
@@ -786,7 +786,7 @@ func (s *simulator) simulateCall(
 	}
 	msg.SetCheckGas(false) // SIP-7825 gas cap does not apply to simulated calls (matches Geth SkipTransactionChecks)
 	msg.SetCheckNonce(s.validation)
-	txCtx := protocol.NewSAVMTxContext(msg)
+	txCtx := protocol.NewEVMTxContext(msg)
 	txn, err := call.ToTransaction(s.gasPool.Gas(), &blockCtx.BaseFee)
 	if err != nil {
 		return nil, nil, nil, err
@@ -794,24 +794,24 @@ func (s *simulator) simulateCall(
 	intraBlockState.SetTxContext(header.Number.Uint64(), callIndex)
 	logTracer.Reset(txn.Hash(), uint(callIndex))
 
-	// Create a new instance of the SAVM with necessary configuration options
-	savm := vm.NewSAVM(blockCtx, txCtx, intraBlockState, s.chainConfig, vmConfig)
+	// Create a new instance of the EVM with necessary configuration options
+	evm := vm.NewEVM(blockCtx, txCtx, intraBlockState, s.chainConfig, vmConfig)
 
-	// It is possible to override precompiles with SAVM bytecode or move them to another address.
-	savm.SetPrecompiles(precompiles)
-	storeSAVM(savm)
+	// It is possible to override precompiles with EVM bytecode or move them to another address.
+	evm.SetPrecompiles(precompiles)
+	storeEVM(evm)
 
 	s.gasPool.AddBlobGas(msg.BlobGas())
-	result, err := protocol.ApplyMessage(savm, msg, s.gasPool, true, false, s.engine)
+	result, err := protocol.ApplyMessage(evm, msg, s.gasPool, true, false, s.engine)
 	if err != nil {
 		return nil, nil, nil, txValidationError(err)
 	}
 
-	if savm.Cancelled() {
-		return nil, nil, nil, fmt.Errorf("execution aborted (timeout = %v)", s.savmCallTimeout)
+	if evm.Cancelled() {
+		return nil, nil, nil, fmt.Errorf("execution aborted (timeout = %v)", s.evmCallTimeout)
 	}
 	*cumulativeGasUsed += result.ReceiptGasUsed
-	receipt := protocol.MakeReceipt(&header.Number, common.Hash{}, msg, txn, *cumulativeGasUsed, result, intraBlockState, savm)
+	receipt := protocol.MakeReceipt(&header.Number, common.Hash{}, msg, txn, *cumulativeGasUsed, result, intraBlockState, evm)
 	*cumulativeBlobGasUsed += receipt.BlobGasUsed
 
 	var logs []*types.Log
@@ -1009,7 +1009,7 @@ func newHistoryCommitmentOnlyReader(roTx kv.TemporalTx, sd *execctx.SharedDomain
 //
 // A plain HistoryReaderV3 reads from the canonical DB via GetAsOf and misses state changes written
 // by previous simulation blocks (which live in sharedDomains.mem). This reader overlays those
-// in-memory changes on top of the canonical base-parent state so that block N+1's SAVM execution
+// in-memory changes on top of the canonical base-parent state so that block N+1's EVM execution
 // sees the correct simulated state from block N.
 //
 // Read routing:

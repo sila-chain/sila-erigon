@@ -8,7 +8,7 @@
     - [Relations between prune options and rpc methods](#relations-between-prune-options-and-rpc-methods)
     - [RPC Implementation Status](#rpc-implementation-status)
     - [Securing the communication between RPC daemon and Erigon instance via TLS and authentication](#securing-the-communication-between-rpc-daemon-and-erigon-instance-via-tls-and-authentication)
-    - [Silstats](#silstats)
+    - [Ethstats](#silstats)
     - [Allowing only specific methods (Allowlist)](#allowing-only-specific-methods-allowlist)
     - [Server load too high](#server-load-too-high)
     - [Faster Batch requests](#faster-batch-requests)
@@ -328,30 +328,30 @@ The following table shows the current implementation status of Erigon's RPC daem
 |                                            |         | logs                                                  |
 | sil_unsubscribe                            | Yes     | Websock Only                                          |
 |                                            |         |                                                       |
-| engine_exchangeCapabilities                | Yes     |                                                       |
-| engine_newPayloadV1                        | Yes     |                                                       |
-| engine_newPayloadV2                        | Yes     |                                                       |
-| engine_newPayloadV3                        | Yes     |                                                       |
-| engine_newPayloadV4                        | Yes     | Added in Pectra                                       |
-| engine_newPayloadV5                        | Yes     | Added in SilaAmsterdam                                    |
-| engine_forkchoiceUpdatedV1                 | Yes     |                                                       |
-| engine_forkchoiceUpdatedV2                 | Yes     |                                                       |
-| engine_forkchoiceUpdatedV3                 | Yes     |                                                       |
-| engine_forkchoiceUpdatedV4                 | Yes     | Added in SilaAmsterdam                                    |
-| engine_getPayloadV1                        | Yes     |                                                       |
-| engine_getPayloadV2                        | Yes     |                                                       |
-| engine_getPayloadV3                        | Yes     |                                                       |
-| engine_getPayloadV4                        | Yes     | Added in Pectra                                       |
-| engine_getPayloadV5                        | Yes     | Added in SilaAmsterdam                                    |
-| engine_getPayloadV6                        | Yes     | Added in SilaAmsterdam                                    |
-| engine_getPayloadBodiesByHashV1            | Yes     |                                                       |
-| engine_getPayloadBodiesByHashV2            | Yes     |                                                       |
-| engine_getPayloadBodiesByRangeV1           | Yes     |                                                       |
-| engine_getPayloadBodiesByRangeV2           | Yes     |                                                       |
-| engine_getClientVersionV1                  | Yes     |                                                       |
-| engine_getBlobsV1                          | Yes     |                                                       |
-| engine_getBlobsV2                          | Yes     | Added in Fusaka                                       |
-| engine_getBlobsV3                          | Yes     | Added with BPO3                                       |
+| silaEngine_exchangeCapabilities                | Yes     |                                                       |
+| silaEngine_newPayloadV1                        | Yes     |                                                       |
+| silaEngine_newPayloadV2                        | Yes     |                                                       |
+| silaEngine_newPayloadV3                        | Yes     |                                                       |
+| silaEngine_newPayloadV4                        | Yes     | Added in Pectra                                       |
+| silaEngine_newPayloadV5                        | Yes     | Added in SilaAmsterdam                                    |
+| silaEngine_forkchoiceUpdatedV1                 | Yes     |                                                       |
+| silaEngine_forkchoiceUpdatedV2                 | Yes     |                                                       |
+| silaEngine_forkchoiceUpdatedV3                 | Yes     |                                                       |
+| silaEngine_forkchoiceUpdatedV4                 | Yes     | Added in SilaAmsterdam                                    |
+| silaEngine_getPayloadV1                        | Yes     |                                                       |
+| silaEngine_getPayloadV2                        | Yes     |                                                       |
+| silaEngine_getPayloadV3                        | Yes     |                                                       |
+| silaEngine_getPayloadV4                        | Yes     | Added in Pectra                                       |
+| silaEngine_getPayloadV5                        | Yes     | Added in SilaAmsterdam                                    |
+| silaEngine_getPayloadV6                        | Yes     | Added in SilaAmsterdam                                    |
+| silaEngine_getPayloadBodiesByHashV1            | Yes     |                                                       |
+| silaEngine_getPayloadBodiesByHashV2            | Yes     |                                                       |
+| silaEngine_getPayloadBodiesByRangeV1           | Yes     |                                                       |
+| silaEngine_getPayloadBodiesByRangeV2           | Yes     |                                                       |
+| silaEngine_getClientVersionV1                  | Yes     |                                                       |
+| silaEngine_getBlobsV1                          | Yes     |                                                       |
+| silaEngine_getBlobsV2                          | Yes     | Added in Fusaka                                       |
+| silaEngine_getBlobsV3                          | Yes     | Added with BPO3                                       |
 |                                            |         |                                                       |
 | testing_buildBlockV1                       | Yes     | Testing environments only, disabled by default        |
 | testing_commitBlockV1                      | Yes     | Testing environments only, disabled by default        |
@@ -362,6 +362,7 @@ The following table shows the current implementation status of Erigon's RPC daem
 | debug_getModifiedAccountsByNumber          | Yes     |                                                       |
 | debug_getModifiedAccountsByHash            | Yes     |                                                       |
 | debug_getRawBlock                          | Yes     |                                                       |
+| debug_getRawBlockAccessList                | Yes     | Added in SilaAmsterdam (SIP-7928)                         |
 | debug_getRawHeader                         | Yes     |                                                       |
 | debug_getRawReceipts                       | Yes     |                                                       |
 | debug_getRawTransaction                    | Yes     |                                                       |
@@ -554,7 +555,7 @@ When running Erigon instance in the Google Cloud, for example, you need to speci
 the `--private.api.addr` option. And, you will need to open the firewall on the port you are using, so that connection
 to the Erigon instances can be made.
 
-### Silstats
+### Ethstats
 
 This version of the RPC daemon is compatible with [silstats-client](https://github.com/goerli/silstats-client).
 

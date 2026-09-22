@@ -31,6 +31,6 @@ To configure your local Metamask wallet (browser extension):
   * **Chain ID**: `1` for chain ID parameter see [Supported Networks](supported-networks)
   * **New RPC URL**: `http://127.0.0.1:8545`
   * **Currency Symbol**: `SIL`
-  * **Block Explorer URL**: `https://www.silascan.io` (or any explorer of your choice)
+  * **Block Explorer URL**: `https://www.etherscan.io` (or any explorer of your choice)
 
 After performing the above steps, you will be able to see the custom network the next time you access the network selector.

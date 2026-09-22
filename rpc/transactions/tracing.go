@@ -41,7 +41,7 @@ import (
 	"github.com/sila-chain/sila-erigon/execution/types"
 	"github.com/sila-chain/sila-erigon/execution/types/accounts"
 	"github.com/sila-chain/sila-erigon/execution/vm"
-	"github.com/sila-chain/sila-erigon/execution/vm/savmtypes"
+	"github.com/sila-chain/sila-erigon/execution/vm/evmtypes"
 	"github.com/sila-chain/sila-erigon/rpc/jsonstream"
 	"github.com/sila-chain/sila-erigon/rpc/rpchelper"
 )
@@ -57,22 +57,22 @@ type BlockGetter interface {
 // ComputeBlockContext returns the execution environment of a certain block.
 func ComputeBlockContext(ctx context.Context, engine rules.EngineReader, header *types.Header, cfg *chain.Config,
 	headerReader dbservices.HeaderReader, stateCache kvcache.Cache, txNumsReader rawdbv3.TxNumsReader, dbtx kv.TemporalTx,
-	txIndex int) (*state.IntraBlockState, savmtypes.BlockContext, state.StateReader, *chain.Rules, *types.Signer, error) {
+	txIndex int) (*state.IntraBlockState, evmtypes.BlockContext, state.StateReader, *chain.Rules, *types.Signer, error) {
 	var reader state.StateReader
 	if stateCache != nil {
 		cacheView, err := stateCache.View(ctx, dbtx)
 		if err != nil {
-			return nil, savmtypes.BlockContext{}, nil, nil, nil, err
+			return nil, evmtypes.BlockContext{}, nil, nil, nil, err
 		}
 		reader, err = rpchelper.CreateHistoryCachedStateReader(ctx, cacheView, dbtx, header.Number.Uint64(), txIndex, txNumsReader)
 		if err != nil {
-			return nil, savmtypes.BlockContext{}, nil, nil, nil, err
+			return nil, evmtypes.BlockContext{}, nil, nil, nil, err
 		}
 	} else {
 		var err error
 		reader, err = rpchelper.CreateHistoryStateReader(ctx, dbtx, header.Number.Uint64(), txIndex, txNumsReader)
 		if err != nil {
-			return nil, savmtypes.BlockContext{}, nil, nil, nil, err
+			return nil, evmtypes.BlockContext{}, nil, nil, nil, err
 		}
 	}
 
@@ -83,7 +83,7 @@ func ComputeBlockContext(ctx context.Context, engine rules.EngineReader, header 
 		return headerReader.HeaderByNumber(ctx, dbtx, n)
 	}
 
-	blockContext := protocol.NewSAVMBlockContext(header, protocol.GetHashFn(header, getHeader), engine, accounts.NilAddress, cfg)
+	blockContext := protocol.NewEVMBlockContext(header, protocol.GetHashFn(header, getHeader), engine, accounts.NilAddress, cfg)
 	rules := blockContext.Rules(cfg)
 
 	// Recompute transactions up to the target index.
@@ -93,14 +93,14 @@ func ComputeBlockContext(ctx context.Context, engine rules.EngineReader, header 
 }
 
 // ComputeTxContext returns the execution environment of a certain transaction.
-func ComputeTxContext(statedb *state.IntraBlockState, engine rules.EngineReader, rules *chain.Rules, signer *types.Signer, block *types.Block, cfg *chain.Config, txIndex int) (protocol.Message, savmtypes.TxContext, error) {
+func ComputeTxContext(statedb *state.IntraBlockState, engine rules.EngineReader, rules *chain.Rules, signer *types.Signer, block *types.Block, cfg *chain.Config, txIndex int) (protocol.Message, evmtypes.TxContext, error) {
 	txn := block.Transactions()[txIndex]
 	statedb.SetTxContext(block.NumberU64(), txIndex)
 	msg, err := txn.AsMessage(*signer, block.BaseFee(), rules)
 	if err != nil {
-		return nil, savmtypes.TxContext{}, fmt.Errorf("convert transaction at index %d (%s) to message: %w", txIndex, txn.Hash(), err)
+		return nil, evmtypes.TxContext{}, fmt.Errorf("convert transaction at index %d (%s) to message: %w", txIndex, txn.Hash(), err)
 	}
-	txContext := protocol.NewSAVMTxContext(msg)
+	txContext := protocol.NewEVMTxContext(msg)
 	return msg, txContext, nil
 }
 
@@ -112,8 +112,8 @@ func TraceTx(
 	engine rules.EngineReader,
 	tx types.Transaction,
 	message protocol.Message,
-	blockCtx savmtypes.BlockContext,
-	txCtx savmtypes.TxContext,
+	blockCtx evmtypes.BlockContext,
+	txCtx evmtypes.TxContext,
 	blockNumber *uint256.Int,
 	blockHash common.Hash,
 	txnIndex int,
@@ -131,12 +131,12 @@ func TraceTx(
 
 	defer cancel()
 
-	execCb := func(savm *vm.SAVM, refunds bool) (*savmtypes.ExecutionResult, error) {
+	execCb := func(evm *vm.EVM, refunds bool) (*evmtypes.ExecutionResult, error) {
 		gp := new(protocol.GasPool).AddGas(message.Gas()).AddBlobGas(message.BlobGas())
 		if tracer != nil && tracer.OnTxStart != nil {
-			tracer.OnTxStart(savm.GetVMContext(), tx, message.From())
+			tracer.OnTxStart(evm.GetVMContext(), tx, message.From())
 		}
-		result, err := protocol.ApplyMessage(savm, message, gp, refunds, false /* gasBailout */, engine)
+		result, err := protocol.ApplyMessage(evm, message, gp, refunds, false /* gasBailout */, engine)
 		if err != nil {
 			if tracer != nil && tracer.OnTxEnd != nil {
 				tracer.OnTxEnd(nil, err)
@@ -208,8 +208,8 @@ func AssembleTracer(
 }
 
 func ExecuteTraceTx(
-	blockCtx savmtypes.BlockContext,
-	txCtx savmtypes.TxContext,
+	blockCtx evmtypes.BlockContext,
+	txCtx evmtypes.TxContext,
 	ibs *state.IntraBlockState,
 	config *tracersConfig.TraceConfig,
 	chainConfig *chain.Config,
@@ -217,22 +217,22 @@ func ExecuteTraceTx(
 	tracer *tracers.Tracer,
 	streaming bool,
 	precompiles vm.PrecompiledContracts,
-	execCb func(savm *vm.SAVM, refunds bool) (*savmtypes.ExecutionResult, error),
+	execCb func(evm *vm.EVM, refunds bool) (*evmtypes.ExecutionResult, error),
 ) error {
 	// Set the tracer hooks to the intra-block state before execute, so the OnLog hook may be set correctly.
 	ibs.SetHooks(tracer.Hooks)
 	// Run the transaction with tracing enabled.
-	savm := vm.NewSAVM(blockCtx, txCtx, ibs, chainConfig, vm.Config{Tracer: tracer.Hooks, NoBaseFee: true})
+	evm := vm.NewEVM(blockCtx, txCtx, ibs, chainConfig, vm.Config{Tracer: tracer.Hooks, NoBaseFee: true})
 	var refunds = true
 	if config != nil && config.NoRefunds != nil && *config.NoRefunds {
 		refunds = false
 	}
 	if precompiles != nil {
-		savm.SetPrecompiles(precompiles)
+		evm.SetPrecompiles(precompiles)
 
 	}
 
-	result, err := execCb(savm, refunds)
+	result, err := execCb(evm, refunds)
 	if err != nil {
 		return fmt.Errorf("tracing failed: %w", err)
 	}

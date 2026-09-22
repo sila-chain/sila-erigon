@@ -24,7 +24,7 @@ func TestExecutionPayloadEnvelopeRequestsRejectOverLimit(t *testing.T) {
 func TestMaxRequestPayloadsFallback(t *testing.T) {
 	cfg := clparams.SilaMainnetBeaconConfig
 	cfg.MaxRequestPayloads = 0
-	cfg.MaxRequestBlocksSilaDeneb = 17
+	cfg.MaxRequestBlocksDeneb = 17
 	rpc := &BeaconRpcP2P{beaconConfig: &cfg}
 
 	require.Equal(t, uint64(17), rpc.MaxRequestPayloads())

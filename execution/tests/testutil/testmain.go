@@ -28,7 +28,7 @@ import (
 //
 // If ERIGON_SKIP_EXECUTION_TESTS is set to a non-empty value, the entire
 // package is skipped immediately. This is set on macOS/Windows CI runners
-// where the heavy SAVM/blockchain spec-test suites would time out; Linux is
+// where the heavy EVM/blockchain spec-test suites would time out; Linux is
 // sufficient for consensus-correctness coverage.
 func RunTestMain(m *testing.M) {
 	if os.Getenv("ERIGON_SKIP_EXECUTION_TESTS") != "" {

@@ -79,7 +79,7 @@ func TestLightClientOptimistic(t *testing.T) {
 	}
 	f.NewestLCUpdate.AttestedHeader.Beacon.Slot = altairSlot
 
-	silClock := getSilClock(t)
+	silClock := getEthClock(t)
 	_, beaconCfg := clparams.GetConfigsByNetwork(1)
 	c := NewConsensusHandlers(
 		ctx,
@@ -148,7 +148,7 @@ func TestLightClientFinality(t *testing.T) {
 		NextSyncCommitteeBranch: solid.NewHashVector(cltypes.SyncCommitteeBranchSize),
 	}
 	f.NewestLCUpdate.AttestedHeader.Beacon.Slot = altairSlot
-	silClock := getSilClock(t)
+	silClock := getEthClock(t)
 
 	_, beaconCfg := clparams.GetConfigsByNetwork(1)
 	c := NewConsensusHandlers(
@@ -190,7 +190,7 @@ func TestLightClientFinality(t *testing.T) {
 
 func TestLightClientBootstrap(t *testing.T) {
 	ctx := context.Background()
-	silClock := getSilClock(t)
+	silClock := getEthClock(t)
 
 	host, err := libp2p.New(libp2p.ListenAddrStrings("/ip4/127.0.0.1/tcp/0"))
 	require.NoError(t, err)
@@ -252,7 +252,7 @@ func TestLightClientBootstrap(t *testing.T) {
 	}
 	require.NoError(t, err)
 
-	reqData := common.Copy(reqBuf.Bytes())
+	reqData := bytes.Clone(reqBuf.Bytes())
 	_, err = stream.Write(reqData)
 	require.NoError(t, err)
 
@@ -293,7 +293,7 @@ func TestLightClientUpdates(t *testing.T) {
 	beaconDB, indiciesDB := setupStore(t)
 
 	f := mock_services.NewForkChoiceStorageMock(t)
-	silClock := getSilClock(t)
+	silClock := getEthClock(t)
 
 	_, beaconCfg := clparams.GetConfigsByNetwork(1)
 
@@ -327,7 +327,7 @@ func TestLightClientUpdates(t *testing.T) {
 	}
 	require.NoError(t, err)
 
-	reqData := common.Copy(reqBuf.Bytes())
+	reqData := bytes.Clone(reqBuf.Bytes())
 	_, err = stream.Write(reqData)
 	require.NoError(t, err)
 
@@ -340,7 +340,7 @@ func TestLightClientUpdates(t *testing.T) {
 	_ = got
 	expectedCount := 1
 	currentPeriod := 1
-	for i := 0; i < expectedCount; i++ {
+	for range expectedCount {
 		forkDigest := make([]byte, 4)
 
 		_, err := stream.Read(forkDigest)

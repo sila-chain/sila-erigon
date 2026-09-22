@@ -38,7 +38,7 @@
       "panels": [
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "fieldConfig": {
@@ -132,7 +132,7 @@
         },
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "fieldConfig": {
@@ -226,7 +226,7 @@
         },
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "fieldConfig": {
@@ -320,7 +320,7 @@
         },
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "fieldConfig": {
@@ -414,7 +414,7 @@
         },
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "fieldConfig": {
@@ -508,7 +508,7 @@
         },
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "fieldConfig": {
@@ -602,7 +602,7 @@
         },
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "fieldConfig": {
@@ -696,7 +696,7 @@
         },
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "fieldConfig": {
@@ -804,7 +804,7 @@
       "panels": [
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "fieldConfig": {
@@ -832,19 +832,19 @@
                       "erigon_branch{branch=\"main\", instance=\"validator-bm-chishutter-e3caplin-c1-n1\", job=\"devops\"}",
                       "erigon_branch{branch=\"release/3.0\", instance=\"snapshotter-bm-e3-sepolia-n1\", job=\"devops\"}",
                       "erigon_branch{branch=\"v3.0.0-rc2\", instance=\"snapshotter-bm-e3-amoy-n1\", job=\"devops\"}",
-                      "erigon_branch{branch=\"v3.0.0-rc2\", instance=\"snapshotter-bm-e3-borsila-mainnet-n1\", job=\"devops\"}",
+                      "erigon_branch{branch=\"v3.0.0-rc2\", instance=\"snapshotter-bm-e3-bormainnet-n1\", job=\"devops\"}",
                       "erigon_branch{branch=\"v3.0.0-rc2\", instance=\"snapshotter-bm-e3-chiado-n1\", job=\"devops\"}",
-                      "erigon_branch{branch=\"v3.0.0-rc2\", instance=\"snapshotter-bm-e3-silsila-mainnet-n2\", job=\"devops\"}",
+                      "erigon_branch{branch=\"v3.0.0-rc2\", instance=\"snapshotter-bm-e3-ethmainnet-n2\", job=\"devops\"}",
                       "erigon_branch{branch=\"v3.0.0-rc2\", instance=\"snapshotter-bm-e3-gnosis-n2\", job=\"devops\"}",
                       "erigon_branch{branch=\"v3.0.0-rc2\", instance=\"snapshotter-bm-e3-sepolia-n2\", job=\"devops\"}",
                       "erigon_branch{branch=\"v3.0.0-rc2\", instance=\"validator-bm-chiado-e3caplin-c1-n1\", job=\"devops\"}",
                       "erigon_branch{branch=\"v3.0.0-rc2\", instance=\"validator-bm-gnosis-e3caplin-c1-n1\", job=\"devops\"}",
                       "erigon_branch{branch=\"v3.0.0-rc2\", instance=\"validator-bm-sepolia-e3caplin-c1-n1\", job=\"devops\"}",
-                      "{__name__=\"erigon_commit\", commit=\"42bb602dc4d23546e4f10c20a5c452bc953fbcda 25 Feb 2025\", instance=\"validator-bm-silgiuweak-e3caplin-c1-n1\", job=\"devops\"}",
+                      "{__name__=\"erigon_commit\", commit=\"42bb602dc4d23546e4f10c20a5c452bc953fbcda 25 Feb 2025\", instance=\"validator-bm-ethgiuweak-e3caplin-c1-n1\", job=\"devops\"}",
                       "{__name__=\"erigon_commit\", commit=\"672eb4894dd96fc2d5485a129e2e9954bbc781cb 05 Mar 2025\", instance=\"validator-bm-chishutter-e3caplin-c1-n1\", job=\"devops\"}",
                       "{__name__=\"erigon_commit\", commit=\"676cd336a4b461428658d4e0019b6da5ce5d08f4 05 Mar 2025\", instance=\"snapshotter-bm-e3-amoy-n1\", job=\"devops\"}",
-                      "{__name__=\"erigon_commit\", commit=\"676cd336a4b461428658d4e0019b6da5ce5d08f4 05 Mar 2025\", instance=\"snapshotter-bm-e3-borsila-mainnet-n1\", job=\"devops\"}",
-                      "{__name__=\"erigon_commit\", commit=\"676cd336a4b461428658d4e0019b6da5ce5d08f4 05 Mar 2025\", instance=\"snapshotter-bm-e3-silsila-mainnet-n2\", job=\"devops\"}",
+                      "{__name__=\"erigon_commit\", commit=\"676cd336a4b461428658d4e0019b6da5ce5d08f4 05 Mar 2025\", instance=\"snapshotter-bm-e3-bormainnet-n1\", job=\"devops\"}",
+                      "{__name__=\"erigon_commit\", commit=\"676cd336a4b461428658d4e0019b6da5ce5d08f4 05 Mar 2025\", instance=\"snapshotter-bm-e3-ethmainnet-n2\", job=\"devops\"}",
                       "{__name__=\"erigon_commit\", commit=\"676cd336a4b461428658d4e0019b6da5ce5d08f4 05 Mar 2025\", instance=\"snapshotter-bm-e3-gnosis-n2\", job=\"devops\"}",
                       "{__name__=\"erigon_commit\", commit=\"676cd336a4b461428658d4e0019b6da5ce5d08f4 05 Mar 2025\", instance=\"snapshotter-bm-e3-sepolia-n2\", job=\"devops\"}",
                       "{__name__=\"erigon_commit\", commit=\"676cd336a4b461428658d4e0019b6da5ce5d08f4 05 Mar 2025\", instance=\"validator-bm-chiado-e3caplin-c1-n1\", job=\"devops\"}",
@@ -853,16 +853,16 @@
                       "{__name__=\"erigon_commit\", commit=\"e3e858a0d7be9c220efcdd005ed3b3e93db7cc87 28 Feb 2025\", instance=\"snapshotter-bm-e3-sepolia-n1\", job=\"devops\"}",
                       "{__name__=\"erigon_commit\", commit=\"676cd336a4b461428658d4e0019b6da5ce5d08f4 05 Mar 2025\", instance=\"snapshotter-bm-e3-chiado-n1\", job=\"devops\"}",
                       "{__name__=\"erigon_commit\", commit=\"469f95e2d568839165af7b50c7d6bcb5af2a6399 05 Mar 2025\", instance=\"validator-bm-sepolia-e3caplin-c1-n1\", job=\"devops\"}",
-                      "erigon_branch{branch=\"release/3.0\", instance=\"validator-bm-silgiuweak-e3caplin-c1-n1\", job=\"devops\"}",
+                      "erigon_branch{branch=\"release/3.0\", instance=\"validator-bm-ethgiuweak-e3caplin-c1-n1\", job=\"devops\"}",
                       "erigon_branch{branch=\"v3.0.0-beta1-277-g469f95e2d5\", instance=\"validator-bm-sepolia-e3caplin-c1-n1\", job=\"devops\"}",
                       "erigon_branch{branch=\"som/fix_blob_marshal\", instance=\"validator-bm-sepolia-e3caplin-c1-n1\", job=\"devops\"}",
-                      "erigon_branch{branch=\"bor-txnum-statesync-eradication_dbg\", instance=\"snapshotter-bm-e3-borsila-mainnet-n1\", job=\"devops\"}",
-                      "erigon_branch{branch=\"release/3.0\", instance=\"snapshotter-bm-e3-silsila-mainnet-n2\", job=\"devops\"}",
+                      "erigon_branch{branch=\"bor-txnum-statesync-eradication_dbg\", instance=\"snapshotter-bm-e3-bormainnet-n1\", job=\"devops\"}",
+                      "erigon_branch{branch=\"release/3.0\", instance=\"snapshotter-bm-e3-ethmainnet-n2\", job=\"devops\"}",
                       "erigon_branch{branch=\"release/3.0\", instance=\"snapshotter-bm-e3-sepolia-n2\", job=\"devops\"}",
-                      "{__name__=\"erigon_commit\", commit=\"9e416fb0fc74fe074d18be5d27b4138ff8f0d33e 06 Mar 2025\", instance=\"snapshotter-bm-e3-silsila-mainnet-n2\", job=\"devops\"}",
+                      "{__name__=\"erigon_commit\", commit=\"9e416fb0fc74fe074d18be5d27b4138ff8f0d33e 06 Mar 2025\", instance=\"snapshotter-bm-e3-ethmainnet-n2\", job=\"devops\"}",
                       "{__name__=\"erigon_commit\", commit=\"9e416fb0fc74fe074d18be5d27b4138ff8f0d33e 06 Mar 2025\", instance=\"snapshotter-bm-e3-gnosis-n2\", job=\"devops\"}",
                       "{__name__=\"erigon_commit\", commit=\"9e416fb0fc74fe074d18be5d27b4138ff8f0d33e 06 Mar 2025\", instance=\"snapshotter-bm-e3-sepolia-n2\", job=\"devops\"}",
-                      "{__name__=\"erigon_commit\", commit=\"d3d3a08aaa1e2dcd19b1bf63c94e24ced4a6636f 06 Mar 2025\", instance=\"snapshotter-bm-e3-borsila-mainnet-n1\", job=\"devops\"}",
+                      "{__name__=\"erigon_commit\", commit=\"d3d3a08aaa1e2dcd19b1bf63c94e24ced4a6636f 06 Mar 2025\", instance=\"snapshotter-bm-e3-bormainnet-n1\", job=\"devops\"}",
                       "erigon_branch{branch=\"release/3.0\", instance=\"snapshotter-bm-e3-gnosis-n2\", job=\"devops\"}",
                       "erigon_branch{branch=\"* (HEAD detached from origin/som/fix_blob_marshal)\\n  main\\n  som/fix_blob_marshal\", instance=\"validator-bm-sepolia-e3caplin-c1-n1\", job=\"devops\"}",
                       "erigon_branch{branch=\"shutter-metrics\", instance=\"validator-bm-chishutter-e3caplin-c1-n1\", job=\"devops\"}",
@@ -875,32 +875,32 @@
                       "erigon_branch{branch=\"(HEAD detached at v3.0.0-rc2)\", instance=\"snapshotter-bm-e3-chiado-n1\", job=\"devops\"}",
                       "erigon_branch{branch=\"(HEAD detached at v3.0.0-rc2)\", instance=\"validator-bm-gnosis-e3caplin-c1-n1\", job=\"devops\"}",
                       "{__name__=\"erigon_commit\", commit=\"bad92f7a890425ba9d58b654f3d2ade533c1dccc 13 Mar 2025\", instance=\"snapshotter-bm-e3-sepolia-n2\", job=\"devops\"}",
-                      "erigon_branch{branch=\"release/3.0\", instance=\"snapshotter-bm-e3-borsila-mainnet-n1\", job=\"devops\"}",
-                      "{__name__=\"erigon_commit\", commit=\"b0008acf058e298c7ebcffa87c8e5656b6d30d18 12 Mar 2025\", instance=\"snapshotter-bm-e3-borsila-mainnet-n1\", job=\"devops\"}",
-                      "{__name__=\"erigon_commit\", commit=\"b0008acf058e298c7ebcffa87c8e5656b6d30d18 12 Mar 2025\", instance=\"snapshotter-bm-e3-silsila-mainnet-n2\", job=\"devops\"}",
-                      "erigon_branch{branch=\"main\", instance=\"snapshotter-bm-e3-silsila-mainnet-n2\", job=\"devops\"}",
+                      "erigon_branch{branch=\"release/3.0\", instance=\"snapshotter-bm-e3-bormainnet-n1\", job=\"devops\"}",
+                      "{__name__=\"erigon_commit\", commit=\"b0008acf058e298c7ebcffa87c8e5656b6d30d18 12 Mar 2025\", instance=\"snapshotter-bm-e3-bormainnet-n1\", job=\"devops\"}",
+                      "{__name__=\"erigon_commit\", commit=\"b0008acf058e298c7ebcffa87c8e5656b6d30d18 12 Mar 2025\", instance=\"snapshotter-bm-e3-ethmainnet-n2\", job=\"devops\"}",
+                      "erigon_branch{branch=\"main\", instance=\"snapshotter-bm-e3-ethmainnet-n2\", job=\"devops\"}",
                       "erigon_branch{branch=\"main\", instance=\"snapshotter-bm-e3-gnosis-n2\", job=\"devops\"}",
                       "erigon_branch{branch=\"r3_integ\", instance=\"snapshotter-bm-e3-sepolia-n2\", job=\"devops\"}",
                       "erigon_branch{branch=\"release/3.0\", instance=\"snapshotter-bm-e3-amoy-n1\", job=\"devops\"}",
-                      "{__name__=\"erigon_commit\", commit=\"8db76a88a4d1f60210e2cfd7b89769b80a0e09c1 17 Mar 2025\", instance=\"snapshotter-bm-e3-silsila-mainnet-n2\", job=\"devops\"}",
+                      "{__name__=\"erigon_commit\", commit=\"8db76a88a4d1f60210e2cfd7b89769b80a0e09c1 17 Mar 2025\", instance=\"snapshotter-bm-e3-ethmainnet-n2\", job=\"devops\"}",
                       "{__name__=\"erigon_commit\", commit=\"8db76a88a4d1f60210e2cfd7b89769b80a0e09c1 17 Mar 2025\", instance=\"snapshotter-bm-e3-gnosis-n2\", job=\"devops\"}",
                       "{__name__=\"erigon_commit\", commit=\"a63259db09a82df91d3a7f1477a0f4fdfc0b3db1 15 Mar 2025\", instance=\"snapshotter-bm-e3-amoy-n1\", job=\"devops\"}",
                       "{__name__=\"erigon_commit\", commit=\"c9754a10a1ad2c5e34c5d7c307f4d162e772f6d0 18 Mar 2025\", instance=\"snapshotter-bm-e3-sepolia-n2\", job=\"devops\"}",
-                      "{__name__=\"erigon_commit\", commit=\"d3a91ec0d998e5d22715b2328bbfc465d4f722a4 17 Mar 2025\", instance=\"snapshotter-bm-e3-borsila-mainnet-n1\", job=\"devops\"}",
+                      "{__name__=\"erigon_commit\", commit=\"d3a91ec0d998e5d22715b2328bbfc465d4f722a4 17 Mar 2025\", instance=\"snapshotter-bm-e3-bormainnet-n1\", job=\"devops\"}",
                       "erigon_branch{branch=\"(HEAD detached from origin/som/fix_blob_marshal)  commit e20081d31e461403fcf69fe0a79deee25a7a3103 07 Mar 2025\", instance=\"validator-bm-sepolia-e3caplin-c1-n1\", job=\"devops\"}",
                       "erigon_branch{branch=\"r3_integ  commit c9754a10a1ad2c5e34c5d7c307f4d162e772f6d0 18 Mar 2025\", instance=\"snapshotter-bm-e3-sepolia-n2\", job=\"devops\"}",
-                      "erigon_branch{branch=\"release/3.0  commit 340cb21f7e4c49692017930dc1ba815b96050c8f 18 Mar 2025\", instance=\"snapshotter-bm-e3-borsila-mainnet-n1\", job=\"devops\"}",
+                      "erigon_branch{branch=\"release/3.0  commit 340cb21f7e4c49692017930dc1ba815b96050c8f 18 Mar 2025\", instance=\"snapshotter-bm-e3-bormainnet-n1\", job=\"devops\"}",
                       "erigon_branch{branch=\"release/3.0  commit 340cb21f7e4c49692017930dc1ba815b96050c8f 18 Mar 2025\", instance=\"snapshotter-bm-e3-chiado-n1\", job=\"devops\"}",
-                      "erigon_branch{branch=\"release/3.0  commit 340cb21f7e4c49692017930dc1ba815b96050c8f 18 Mar 2025\", instance=\"snapshotter-bm-e3-silsila-mainnet-n2\", job=\"devops\"}",
+                      "erigon_branch{branch=\"release/3.0  commit 340cb21f7e4c49692017930dc1ba815b96050c8f 18 Mar 2025\", instance=\"snapshotter-bm-e3-ethmainnet-n2\", job=\"devops\"}",
                       "erigon_branch{branch=\"release/3.0  commit 340cb21f7e4c49692017930dc1ba815b96050c8f 18 Mar 2025\", instance=\"snapshotter-bm-e3-sepolia-n1\", job=\"devops\"}",
-                      "erigon_branch{branch=\"release/3.0  commit 42bb602dc4d23546e4f10c20a5c452bc953fbcda 25 Feb 2025\", instance=\"validator-bm-silgiuweak-e3caplin-c1-n1\", job=\"devops\"}",
+                      "erigon_branch{branch=\"release/3.0  commit 42bb602dc4d23546e4f10c20a5c452bc953fbcda 25 Feb 2025\", instance=\"validator-bm-ethgiuweak-e3caplin-c1-n1\", job=\"devops\"}",
                       "erigon_branch{branch=\"(HEAD detached at v3.0.0-rc2)  commit 676cd336a4b461428658d4e0019b6da5ce5d08f4 05 Mar 2025\", instance=\"validator-bm-gnosis-e3caplin-c1-n1\", job=\"devops\"}",
                       "erigon_branch{branch=\"shutter-metrics  commit df2fe771a8a5af4dd0924fdae2f390e310500f10 09 Mar 2025\", instance=\"validator-bm-chishutter-e3caplin-c1-n1\", job=\"devops\"}",
                       "erigon_branch{branch=\"(HEAD detached at v3.0.0-rc2)  commit 676cd336a4b461428658d4e0019b6da5ce5d08f4 05 Mar 2025\", instance=\"validator-bm-chiado-e3caplin-c1-n1\", job=\"devops\"}",
                       "erigon_branch{branch=\"(HEAD detached from origin/som/fix_blob_marshal)  commit 130bb89a9f00d1c59ef3a1be318f5ebb90c33bc5 19 Mar 2025\", instance=\"validator-bm-sepolia-e3caplin-c1-n1\", job=\"devops\"}",
-                      "erigon_branch{branch=\"release/3.0  commit e393ee1219cb54f95a271a3fa4e1d3666b06fb94 19 Mar 2025\", instance=\"validator-bm-silgiuweak-e3caplin-c1-n1\", job=\"devops\"}",
+                      "erigon_branch{branch=\"release/3.0  commit e393ee1219cb54f95a271a3fa4e1d3666b06fb94 19 Mar 2025\", instance=\"validator-bm-ethgiuweak-e3caplin-c1-n1\", job=\"devops\"}",
                       "erigon_branch{branch=\"shutter-metrics  commit 1896625da8ced8b387eadcb85ce0ea2e1dacf2ec 20 Mar 2025\", instance=\"validator-bm-chishutter-e3caplin-c1-n1\", job=\"devops\"}",
-                      "erigon_branch{branch=\"release/3.1  commit f6233a87314faf64653f6ea86578809e094cdc21 31 Jul 2025\", instance=\"snapshotter-bm-e31staging-borsila-mainnet-n1\", job=\"devops\"}"
+                      "erigon_branch{branch=\"release/3.1  commit f6233a87314faf64653f6ea86578809e094cdc21 31 Jul 2025\", instance=\"snapshotter-bm-e31staging-bormainnet-n1\", job=\"devops\"}"
                     ],
                     "prefix": "All except:",
                     "readOnly": true
@@ -1014,7 +1014,7 @@
       "panels": [
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "fieldConfig": {
@@ -1040,7 +1040,7 @@
                   "options": {
                     "mode": "exclude",
                     "names": [
-                      " dev-bm-e3-silsila-mainnet-n1"
+                      " dev-bm-e3-ethmainnet-n1"
                     ],
                     "prefix": "All except:",
                     "readOnly": true
@@ -1090,7 +1090,7 @@
             {
               "editorMode": "code",
               "exemplar": false,
-              "expr": "((aggregate_and_proof_signatures{instance=\"validator-bm-silgiuweak-e3caplin-c1-n1\"}/577)*3)*0.4",
+              "expr": "((aggregate_and_proof_signatures{instance=\"validator-bm-ethgiuweak-e3caplin-c1-n1\"}/577)*3)*0.4",
               "instant": true,
               "legendFormat": "Aggregate verification",
               "range": false,
@@ -1098,7 +1098,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "code",
@@ -1128,7 +1128,7 @@
       "panels": [
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "fieldConfig": {
@@ -1190,7 +1190,7 @@
         },
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "fieldConfig": {
@@ -1276,18 +1276,18 @@
           "targets": [
             {
               "editorMode": "code",
-              "expr": "aggregate_quality_50{instance=\"dev-bm-e3-silsila-mainnet-n1\"}*100",
+              "expr": "aggregate_quality_50{instance=\"dev-bm-e3-ethmainnet-n1\"}*100",
               "legendFormat": "{{label_name}} {{instance}} 50th",
               "range": true,
               "refId": "A"
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "code",
-              "expr": "aggregate_quality_25{instance=\"dev-bm-e3-silsila-mainnet-n1\"}*100",
+              "expr": "aggregate_quality_25{instance=\"dev-bm-e3-ethmainnet-n1\"}*100",
               "instant": false,
               "legendFormat": "{{label_name}} {{instance}} 25th",
               "range": true,
@@ -1295,11 +1295,11 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "code",
-              "expr": "aggregate_quality_75{instance=\"dev-bm-e3-silsila-mainnet-n1\"}*100",
+              "expr": "aggregate_quality_75{instance=\"dev-bm-e3-ethmainnet-n1\"}*100",
               "instant": false,
               "legendFormat": "{{label_name}} {{instance}} 75th",
               "range": true,
@@ -1307,11 +1307,11 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "code",
-              "expr": "aggregate_quality_max{instance=\"dev-bm-e3-silsila-mainnet-n1\"}*100",
+              "expr": "aggregate_quality_max{instance=\"dev-bm-e3-ethmainnet-n1\"}*100",
               "instant": false,
               "legendFormat": "{{label_name}} {{instance}} max",
               "range": true,
@@ -1319,11 +1319,11 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "code",
-              "expr": "aggregate_quality_min{instance=\"dev-bm-e3-silsila-mainnet-n1\"}*100",
+              "expr": "aggregate_quality_min{instance=\"dev-bm-e3-ethmainnet-n1\"}*100",
               "instant": false,
               "legendFormat": "{{label_name}} {{instance}} min",
               "range": true,
@@ -1335,7 +1335,7 @@
         },
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "fieldConfig": {
@@ -1399,7 +1399,7 @@
         },
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "fieldConfig": {
@@ -1477,7 +1477,7 @@
       "panels": [
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "fieldConfig": {
@@ -1535,18 +1535,18 @@
           "targets": [
             {
               "editorMode": "code",
-              "expr": "execution_time{instance=\"dev-bm-e3-silsila-mainnet-n1\"}",
+              "expr": "execution_time{instance=\"dev-bm-e3-ethmainnet-n1\"}",
               "legendFormat": "Block Execution",
               "range": true,
               "refId": "A"
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "code",
-              "expr": "blob_verification_time{instance=\"dev-bm-e3-silsila-mainnet-n1\"}",
+              "expr": "blob_verification_time{instance=\"dev-bm-e3-ethmainnet-n1\"}",
               "instant": false,
               "legendFormat": "Blob verificaton time",
               "range": true,
@@ -1554,11 +1554,11 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "code",
-              "expr": "block_importing_latency{instance=\"dev-bm-e3-silsila-mainnet-n1\"}",
+              "expr": "block_importing_latency{instance=\"dev-bm-e3-ethmainnet-n1\"}",
               "instant": false,
               "legendFormat": "Network Latency",
               "range": true,
@@ -1566,11 +1566,11 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "code",
-              "expr": "(4000-block_importing_latency{instance=\"dev-bm-e3-silsila-mainnet-n1\"}-blob_verification_time{instance=\"dev-bm-e3-silsila-mainnet-n1\"}-execution_time{instance=\"dev-bm-e3-silsila-mainnet-n1\"}-full_block_processing_time{instance=\"dev-bm-e3-silsila-mainnet-n1\"}) > 0",
+              "expr": "(4000-block_importing_latency{instance=\"dev-bm-e3-ethmainnet-n1\"}-blob_verification_time{instance=\"dev-bm-e3-ethmainnet-n1\"}-execution_time{instance=\"dev-bm-e3-ethmainnet-n1\"}-full_block_processing_time{instance=\"dev-bm-e3-ethmainnet-n1\"}) > 0",
               "instant": false,
               "legendFormat": "Spare time",
               "range": true,
@@ -1578,11 +1578,11 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "code",
-              "expr": "full_block_processing_time{instance=\"dev-bm-e3-silsila-mainnet-n1\"}",
+              "expr": "full_block_processing_time{instance=\"dev-bm-e3-ethmainnet-n1\"}",
               "instant": false,
               "legendFormat": "Consensus Processing",
               "range": true,
@@ -1594,7 +1594,7 @@
         },
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "fieldConfig": {
@@ -1691,7 +1691,7 @@
         },
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "fieldConfig": {
@@ -1788,7 +1788,7 @@
         },
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "fieldConfig": {
@@ -1857,7 +1857,7 @@
         },
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "fieldConfig": {
@@ -1952,7 +1952,7 @@
         },
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "fieldConfig": {
@@ -2021,7 +2021,7 @@
         },
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "fieldConfig": {
@@ -2090,7 +2090,7 @@
         },
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "fieldConfig": {
@@ -2189,7 +2189,7 @@
         },
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "fieldConfig": {
@@ -2258,7 +2258,7 @@
         },
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "fieldConfig": {
@@ -2324,7 +2324,7 @@
                   "options": {
                     "mode": "exclude",
                     "names": [
-                      "  dev-bm-e3-silsila-mainnet-n1"
+                      "  dev-bm-e3-ethmainnet-n1"
                     ],
                     "prefix": "All except:",
                     "readOnly": true
@@ -2378,7 +2378,7 @@
         },
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "fieldConfig": {
@@ -2475,7 +2475,7 @@
         },
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "fieldConfig": {
@@ -2564,7 +2564,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "code",
@@ -2576,7 +2576,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "code",
@@ -2588,7 +2588,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "code",
@@ -2600,7 +2600,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "code",
@@ -2612,7 +2612,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "code",
@@ -2624,7 +2624,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "code",
@@ -2640,7 +2640,7 @@
         },
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "fieldConfig": {
@@ -2741,7 +2741,7 @@
         },
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "fieldConfig": {
@@ -2807,7 +2807,7 @@
                   "options": {
                     "mode": "exclude",
                     "names": [
-                      "  snapshotter-bm-e3-silsila-mainnet-n1"
+                      "  snapshotter-bm-e3-ethmainnet-n1"
                     ],
                     "prefix": "All except:",
                     "readOnly": true
@@ -2861,7 +2861,7 @@
         },
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "fieldConfig": {
@@ -2956,7 +2956,7 @@
         },
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "fieldConfig": {
@@ -3025,7 +3025,7 @@
         },
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "fieldConfig": {
@@ -3094,7 +3094,7 @@
         },
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "fieldConfig": {
@@ -3193,7 +3193,7 @@
         },
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "fieldConfig": {
@@ -3258,7 +3258,7 @@
                   "options": {
                     "mode": "exclude",
                     "names": [
-                      " snapshotter-bm-e3-silsila-mainnet-n1 blobs"
+                      " snapshotter-bm-e3-ethmainnet-n1 blobs"
                     ],
                     "prefix": "All except:",
                     "readOnly": true
@@ -3308,7 +3308,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "code",
@@ -3324,7 +3324,7 @@
         },
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "fieldConfig": {
@@ -3390,7 +3390,7 @@
                   "options": {
                     "mode": "exclude",
                     "names": [
-                      "{__name__=\"aggregation_per_signature\", instance=\"snapshotter-bm-e3-silsila-mainnet-n1\", job=\"erigon\"}"
+                      "{__name__=\"aggregation_per_signature\", instance=\"snapshotter-bm-e3-ethmainnet-n1\", job=\"erigon\"}"
                     ],
                     "prefix": "All except:",
                     "readOnly": true
@@ -3447,7 +3447,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "expr": "",
@@ -3475,7 +3475,7 @@
       "panels": [
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "fieldConfig": {
@@ -3576,7 +3576,7 @@
         },
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "fieldConfig": {
@@ -3677,7 +3677,7 @@
         },
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "fieldConfig": {
@@ -3771,7 +3771,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "code",
@@ -3784,7 +3784,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "code",
@@ -3800,7 +3800,7 @@
         },
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "fieldConfig": {
@@ -3866,7 +3866,7 @@
         },
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "fieldConfig": {
@@ -3957,7 +3957,7 @@
           "targets": [
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "code",
@@ -3968,7 +3968,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "code",
@@ -3979,7 +3979,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "code",
@@ -3990,7 +3990,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "code",
@@ -4001,7 +4001,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "code",
@@ -4012,7 +4012,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "code",
@@ -4027,7 +4027,7 @@
         },
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "fieldConfig": {
@@ -4095,7 +4095,7 @@
           "targets": [
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "code",
@@ -4106,7 +4106,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "code",
@@ -4117,7 +4117,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "code",
@@ -4128,7 +4128,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "code",
@@ -4139,7 +4139,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "code",
@@ -4151,7 +4151,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "code",
@@ -4167,7 +4167,7 @@
         },
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "fieldConfig": {
@@ -4255,7 +4255,7 @@
           "targets": [
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "code",
@@ -4271,7 +4271,7 @@
         },
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "fieldConfig": {
@@ -4374,7 +4374,7 @@
         },
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "fieldConfig": {
@@ -4434,7 +4434,7 @@
           "targets": [
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "code",
@@ -4445,7 +4445,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "code",
@@ -4460,7 +4460,7 @@
         },
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "fieldConfig": {
@@ -4565,7 +4565,7 @@
         },
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "fieldConfig": {
@@ -4670,7 +4670,7 @@
         },
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "fieldConfig": {
@@ -4775,7 +4775,7 @@
         },
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "fieldConfig": {
@@ -4892,7 +4892,7 @@
       "panels": [
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "fieldConfig": {
@@ -4943,7 +4943,7 @@
           "targets": [
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "code",
@@ -4959,7 +4959,7 @@
         },
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "fieldConfig": {
@@ -5049,7 +5049,7 @@
           "targets": [
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "code",
@@ -5068,7 +5068,7 @@
         },
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "fieldConfig": {
@@ -5156,7 +5156,7 @@
           "targets": [
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "disableTextWrap": false,
@@ -5183,7 +5183,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "disableTextWrap": false,
@@ -5203,7 +5203,7 @@
         },
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "fieldConfig": {
@@ -5269,7 +5269,7 @@
                   "options": {
                     "mode": "exclude",
                     "names": [
-                      "execution_duration dev-bm-e3-borsila-mainnet-n2"
+                      "execution_duration dev-bm-e3-bormainnet-n2"
                     ],
                     "prefix": "All except:",
                     "readOnly": true
@@ -5311,7 +5311,7 @@
           "targets": [
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "disableTextWrap": false,
@@ -5331,7 +5331,7 @@
         },
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "fieldConfig": {
@@ -5434,7 +5434,7 @@
         },
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "fieldConfig": {
@@ -5522,7 +5522,7 @@
           "targets": [
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "code",
@@ -5533,7 +5533,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "code",
@@ -5544,7 +5544,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "code",
@@ -5555,7 +5555,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "code",
@@ -5570,7 +5570,7 @@
         },
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "fieldConfig": {
@@ -5677,7 +5677,7 @@
         },
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "fieldConfig": {
@@ -5780,7 +5780,7 @@
         },
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "fieldConfig": {
@@ -5886,7 +5886,7 @@
         },
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "fieldConfig": {
@@ -5978,7 +5978,7 @@
           "targets": [
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "builder",
@@ -5993,7 +5993,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "builder",
@@ -6009,7 +6009,7 @@
         },
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "fieldConfig": {
@@ -6076,7 +6076,7 @@
                   "options": {
                     "mode": "exclude",
                     "names": [
-                      "block: dev-bm-e3-silsila-mainnet-n0"
+                      "block: dev-bm-e3-ethmainnet-n0"
                     ],
                     "prefix": "All except:",
                     "readOnly": true
@@ -6127,7 +6127,7 @@
           "targets": [
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "code",
@@ -6142,7 +6142,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "builder",
@@ -6154,7 +6154,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "builder",
@@ -6170,7 +6170,7 @@
         },
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "fieldConfig": {
@@ -6261,7 +6261,7 @@
           "targets": [
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "code",
@@ -6274,7 +6274,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "code",
@@ -6287,7 +6287,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "code",
@@ -6304,7 +6304,7 @@
         },
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "fieldConfig": {
@@ -6401,7 +6401,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "builder",
@@ -6413,7 +6413,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "builder",
@@ -6425,7 +6425,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "builder",
@@ -6437,7 +6437,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "builder",
@@ -6449,7 +6449,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "builder",
@@ -6465,7 +6465,7 @@
         },
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "fieldConfig": {
@@ -6581,7 +6581,7 @@
           "targets": [
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "code",
@@ -6596,7 +6596,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "builder",
@@ -6613,7 +6613,7 @@
         },
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "fieldConfig": {
@@ -6703,7 +6703,7 @@
           "targets": [
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "builder",
@@ -6715,7 +6715,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "builder",
@@ -6727,7 +6727,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "builder",
@@ -6739,7 +6739,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "builder",
@@ -6751,7 +6751,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "builder",
@@ -6767,7 +6767,7 @@
         },
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "fieldConfig": {
@@ -6864,7 +6864,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "builder",
@@ -6876,7 +6876,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "builder",
@@ -6888,7 +6888,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "builder",
@@ -6904,7 +6904,7 @@
         },
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "fieldConfig": {
@@ -7018,7 +7018,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "builder",
@@ -7034,7 +7034,7 @@
         },
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "fieldConfig": {
@@ -7131,7 +7131,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "builder",
@@ -7143,7 +7143,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "builder",
@@ -7155,7 +7155,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "builder",
@@ -7171,7 +7171,7 @@
         },
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "fieldConfig": {
@@ -7261,7 +7261,7 @@
           "targets": [
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "builder",
@@ -7273,7 +7273,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "builder",
@@ -7285,7 +7285,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "builder",
@@ -7297,7 +7297,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "builder",
@@ -7313,7 +7313,7 @@
         },
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "fieldConfig": {
@@ -7410,7 +7410,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "builder",
@@ -7422,7 +7422,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "builder",
@@ -7434,7 +7434,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "builder",
@@ -7450,7 +7450,7 @@
         },
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "fieldConfig": {
@@ -7547,7 +7547,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "builder",
@@ -7559,7 +7559,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "builder",
@@ -7571,7 +7571,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "builder",
@@ -7587,7 +7587,7 @@
         },
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "fieldConfig": {
@@ -7684,7 +7684,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "builder",
@@ -7696,7 +7696,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "builder",
@@ -7708,7 +7708,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "builder",
@@ -7724,7 +7724,7 @@
         },
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "fieldConfig": {
@@ -7821,7 +7821,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "builder",
@@ -7833,7 +7833,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "builder",
@@ -7845,7 +7845,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "builder",
@@ -7861,7 +7861,7 @@
         },
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "fieldConfig": {
@@ -7958,7 +7958,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "builder",
@@ -7970,7 +7970,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "builder",
@@ -7982,7 +7982,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "builder",
@@ -7998,7 +7998,7 @@
         },
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "fieldConfig": {
@@ -8095,7 +8095,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "builder",
@@ -8107,7 +8107,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "builder",
@@ -8119,7 +8119,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "builder",
@@ -8135,7 +8135,7 @@
         },
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "fieldConfig": {
@@ -8232,7 +8232,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "builder",
@@ -8244,7 +8244,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "builder",
@@ -8256,7 +8256,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "builder",
@@ -8272,7 +8272,7 @@
         },
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "fieldConfig": {
@@ -8386,7 +8386,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "builder",
@@ -8402,7 +8402,7 @@
         },
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "fieldConfig": {
@@ -8573,7 +8573,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "builder",
@@ -8589,7 +8589,7 @@
         },
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "fieldConfig": {
@@ -8703,7 +8703,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "builder",
@@ -8719,7 +8719,7 @@
         },
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "fieldConfig": {
@@ -8833,7 +8833,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "builder",
@@ -8866,7 +8866,7 @@
     },
     {
       "datasource": {
-        "type": "promsileus",
+        "type": "prometheus",
         "uid": "grafanacloud-prom"
       },
       "fieldConfig": {
@@ -8956,7 +8956,7 @@
       "targets": [
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "${DS_GRAFANACLOUD-ERIGONOVHMONITORING-PROM}"
           },
           "editorMode": "code",
@@ -8968,19 +8968,19 @@
         },
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "${DS_GRAFANACLOUD-ERIGONOVHMONITORING-PROM}"
           },
           "editorMode": "code",
           "expr": "exec_txn_exec_dur{instance=~\"$instance\"}",
           "instant": false,
-          "legendFormat": "savm exec {{instance}}",
+          "legendFormat": "evm exec {{instance}}",
           "range": true,
           "refId": "B"
         },
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "${DS_GRAFANACLOUD-ERIGONOVHMONITORING-PROM}"
           },
           "editorMode": "code",
@@ -8992,7 +8992,7 @@
         },
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "${DS_GRAFANACLOUD-ERIGONOVHMONITORING-PROM}"
           },
           "editorMode": "code",
@@ -9004,7 +9004,7 @@
         },
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "${DS_GRAFANACLOUD-ERIGONOVHMONITORING-PROM}"
           },
           "editorMode": "code",
@@ -9016,7 +9016,7 @@
         },
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "${DS_GRAFANACLOUD-ERIGONOVHMONITORING-PROM}"
           },
           "editorMode": "code",
@@ -9032,7 +9032,7 @@
     },
     {
       "datasource": {
-        "type": "promsileus",
+        "type": "prometheus",
         "uid": "grafanacloud-prom"
       },
       "fieldConfig": {
@@ -9122,7 +9122,7 @@
       "targets": [
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "${DS_GRAFANACLOUD-ERIGONOVHMONITORING-PROM}"
           },
           "editorMode": "code",
@@ -9134,7 +9134,7 @@
         },
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "${DS_GRAFANACLOUD-ERIGONOVHMONITORING-PROM}"
           },
           "editorMode": "code",
@@ -9146,7 +9146,7 @@
         },
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "${DS_GRAFANACLOUD-ERIGONOVHMONITORING-PROM}"
           },
           "editorMode": "code",
@@ -9158,7 +9158,7 @@
         },
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "${DS_GRAFANACLOUD-ERIGONOVHMONITORING-PROM}"
           },
           "editorMode": "code",
@@ -9170,7 +9170,7 @@
         },
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "${DS_GRAFANACLOUD-ERIGONOVHMONITORING-PROM}"
           },
           "editorMode": "code",
@@ -9196,7 +9196,7 @@
       "panels": [
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "fieldConfig": {
@@ -9286,7 +9286,7 @@
           "targets": [
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "code",
@@ -9297,7 +9297,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "code",
@@ -9308,7 +9308,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "code",
@@ -9323,7 +9323,7 @@
         },
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "fieldConfig": {
@@ -9413,7 +9413,7 @@
           "targets": [
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "code",
@@ -9424,7 +9424,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "code",
@@ -9439,7 +9439,7 @@
         },
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "fieldConfig": {
@@ -9529,7 +9529,7 @@
           "targets": [
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "code",
@@ -9540,7 +9540,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "code",
@@ -9551,7 +9551,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "code",
@@ -9562,7 +9562,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "code",
@@ -9573,7 +9573,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "code",
@@ -9588,7 +9588,7 @@
         },
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "fieldConfig": {
@@ -9695,7 +9695,7 @@
           "targets": [
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "code",
@@ -9724,7 +9724,7 @@
       "panels": [
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "fieldConfig": {
@@ -9812,7 +9812,7 @@
           "targets": [
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "expr": "db_size{instance=~\"$instance\"}",
@@ -9822,7 +9822,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "code",
@@ -9838,7 +9838,7 @@
         },
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "fieldConfig": {
@@ -9941,7 +9941,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "disableTextWrap": false,
@@ -9956,7 +9956,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "disableTextWrap": false,
@@ -9975,7 +9975,7 @@
         },
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "fieldConfig": {
@@ -10076,7 +10076,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "disableTextWrap": false,
@@ -10095,7 +10095,7 @@
         },
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "fieldConfig": {
@@ -10186,7 +10186,7 @@
           "targets": [
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "code",
@@ -10199,7 +10199,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "code",
@@ -10212,7 +10212,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "code",
@@ -10225,7 +10225,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "code",
@@ -10238,7 +10238,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "code",
@@ -10255,7 +10255,7 @@
         },
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "fieldConfig": {
@@ -10360,7 +10360,7 @@
           "targets": [
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "code",
@@ -10373,7 +10373,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "code",
@@ -10389,7 +10389,7 @@
         },
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "fieldConfig": {
@@ -10491,7 +10491,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "disableTextWrap": false,
@@ -10510,7 +10510,7 @@
         },
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "fieldConfig": {
@@ -10599,7 +10599,7 @@
           "targets": [
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "code",
@@ -10615,7 +10615,7 @@
         },
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "fieldConfig": {
@@ -10716,7 +10716,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "disableTextWrap": false,
@@ -10731,7 +10731,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "disableTextWrap": false,
@@ -10746,7 +10746,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "disableTextWrap": false,
@@ -10761,7 +10761,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "disableTextWrap": false,
@@ -10780,7 +10780,7 @@
         },
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "fieldConfig": {
@@ -10869,7 +10869,7 @@
           "targets": [
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "code",
@@ -10881,7 +10881,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "code",
@@ -10894,7 +10894,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "code",
@@ -10912,7 +10912,7 @@
         },
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "fieldConfig": {
@@ -11001,7 +11001,7 @@
           "targets": [
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "code",
@@ -11018,7 +11018,7 @@
         },
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "fieldConfig": {
@@ -11107,7 +11107,7 @@
           "targets": [
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "code",
@@ -11119,7 +11119,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "code",
@@ -11135,7 +11135,7 @@
         },
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "fieldConfig": {
@@ -11201,7 +11201,7 @@
                   "options": {
                     "mode": "exclude",
                     "names": [
-                      "exec_steps_in_db: dev-bm-e3-silsila-mainnet-n0"
+                      "exec_steps_in_db: dev-bm-e3-ethmainnet-n0"
                     ],
                     "prefix": "All except:",
                     "readOnly": true
@@ -11250,7 +11250,7 @@
           "targets": [
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "code",
@@ -11263,7 +11263,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "code",
@@ -11276,7 +11276,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "code",
@@ -11293,7 +11293,7 @@
         },
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "fieldConfig": {
@@ -11383,7 +11383,7 @@
           "targets": [
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "code",
@@ -11396,7 +11396,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "code",
@@ -11409,7 +11409,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "code",
@@ -11422,7 +11422,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "code",
@@ -11435,7 +11435,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "code",
@@ -11448,7 +11448,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "code",
@@ -11461,7 +11461,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "code",
@@ -11474,7 +11474,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "code",
@@ -11487,7 +11487,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "code",
@@ -11500,7 +11500,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "code",
@@ -11513,7 +11513,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "code",
@@ -11526,7 +11526,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "code",
@@ -11539,7 +11539,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "code",
@@ -11552,7 +11552,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "code",
@@ -11565,7 +11565,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "code",
@@ -11596,7 +11596,7 @@
       "panels": [
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "fieldConfig": {
@@ -11687,7 +11687,7 @@
           "targets": [
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "disableTextWrap": false,
@@ -11710,7 +11710,7 @@
         },
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "fieldConfig": {
@@ -11798,7 +11798,7 @@
           "targets": [
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "code",
@@ -11810,7 +11810,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "code",
@@ -11826,7 +11826,7 @@
         },
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "fieldConfig": {
@@ -11916,7 +11916,7 @@
           "targets": [
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "code",
@@ -11931,7 +11931,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "code",
@@ -11946,7 +11946,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "code",
@@ -11961,7 +11961,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "code",
@@ -11976,7 +11976,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "code",
@@ -11991,7 +11991,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "code",
@@ -12010,7 +12010,7 @@
         },
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "fieldConfig": {
@@ -12100,7 +12100,7 @@
           "targets": [
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "code",
@@ -12115,7 +12115,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "code",
@@ -12134,7 +12134,7 @@
         },
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "fieldConfig": {
@@ -12224,7 +12224,7 @@
           "targets": [
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "exemplar": true,
@@ -12236,7 +12236,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "exemplar": true,
@@ -12248,7 +12248,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "exemplar": true,
@@ -12259,7 +12259,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "expr": "mem_data{instance=~\"$instance\"}",
@@ -12269,7 +12269,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "expr": "mem_stack{instance=~\"$instance\"}",
@@ -12279,7 +12279,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "expr": "mem_locked{instance=~\"$instance\"}",
@@ -12289,7 +12289,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "expr": "mem_swap{instance=~\"$instance\"}",
@@ -12303,7 +12303,7 @@
         },
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "fieldConfig": {
@@ -12391,7 +12391,7 @@
           "targets": [
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "disableTextWrap": false,
@@ -12412,7 +12412,7 @@
         },
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "fieldConfig": {
@@ -12502,7 +12502,7 @@
           "targets": [
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "code",
@@ -12519,7 +12519,7 @@
         },
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "fieldConfig": {
@@ -12609,7 +12609,7 @@
           "targets": [
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "code",
@@ -12624,7 +12624,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "code",
@@ -12643,7 +12643,7 @@
         },
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "fieldConfig": {
@@ -12733,7 +12733,7 @@
           "targets": [
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "code",
@@ -12746,7 +12746,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "code",
@@ -12763,7 +12763,7 @@
         },
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "fieldConfig": {
@@ -12853,7 +12853,7 @@
           "targets": [
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "code",
@@ -12868,7 +12868,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "code",
@@ -12901,7 +12901,7 @@
       "panels": [
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "fieldConfig": {
@@ -12988,7 +12988,7 @@
           "targets": [
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "disableTextWrap": false,
@@ -13005,7 +13005,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "disableTextWrap": false,
@@ -13026,7 +13026,7 @@
         },
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "fieldConfig": {
@@ -13113,7 +13113,7 @@
           "targets": [
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "exemplar": true,
@@ -13128,7 +13128,7 @@
         },
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "fieldConfig": {
@@ -13215,7 +13215,7 @@
           "targets": [
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "exemplar": true,
@@ -13230,7 +13230,7 @@
         },
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "fieldConfig": {
@@ -13314,7 +13314,7 @@
           "targets": [
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "expr": "go_goroutines{instance=~\"$instance\"}",
@@ -13325,7 +13325,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "expr": "go_threads{instance=~\"$instance\"}",
@@ -13340,7 +13340,7 @@
         },
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "fieldConfig": {
@@ -13427,7 +13427,7 @@
           "targets": [
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "builder",
@@ -13440,7 +13440,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "builder",
@@ -13453,7 +13453,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "builder",
@@ -13466,7 +13466,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "builder",
@@ -13483,7 +13483,7 @@
         },
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "fieldConfig": {
@@ -13569,7 +13569,7 @@
           "targets": [
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "code",
@@ -13582,7 +13582,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "exemplar": true,
@@ -13611,7 +13611,7 @@
       "panels": [
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "fieldConfig": {
@@ -13700,7 +13700,7 @@
           "targets": [
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "code",
@@ -13715,7 +13715,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "code",
@@ -13734,7 +13734,7 @@
         },
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "fieldConfig": {
@@ -13823,7 +13823,7 @@
           "targets": [
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "expr": "p2p_peers{instance=~\"$instance\"}",
@@ -13835,7 +13835,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "code",
@@ -13849,7 +13849,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "code",
@@ -13881,7 +13881,7 @@
       "panels": [
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "fieldConfig": {
@@ -13972,7 +13972,7 @@
           "targets": [
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "exemplar": true,
@@ -13983,7 +13983,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "exemplar": true,
@@ -13994,7 +13994,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "exemplar": true,
@@ -14005,7 +14005,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "exemplar": true,
@@ -14016,7 +14016,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "exemplar": true,
@@ -14027,7 +14027,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "exemplar": true,
@@ -14042,7 +14042,7 @@
         },
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "fieldConfig": {
@@ -14133,7 +14133,7 @@
           "targets": [
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "code",
@@ -14146,7 +14146,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "code",
@@ -14159,7 +14159,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "code",
@@ -14172,7 +14172,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "code",
@@ -14185,7 +14185,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "code",
@@ -14202,7 +14202,7 @@
         },
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "fieldConfig": {
@@ -14293,7 +14293,7 @@
           "targets": [
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "editorMode": "code",
@@ -14310,7 +14310,7 @@
         },
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "fieldConfig": {
@@ -14400,7 +14400,7 @@
           "targets": [
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "exemplar": true,
@@ -14411,7 +14411,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "exemplar": true,
@@ -14426,7 +14426,7 @@
         },
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "fieldConfig": {
@@ -14516,7 +14516,7 @@
           "targets": [
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "exemplar": true,
@@ -14531,7 +14531,7 @@
         },
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "fieldConfig": {
@@ -14622,7 +14622,7 @@
           "targets": [
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "exemplar": true,
@@ -14633,7 +14633,7 @@
             },
             {
               "datasource": {
-                "type": "promsileus",
+                "type": "prometheus",
                 "uid": "grafanacloud-prom"
               },
               "exemplar": true,
@@ -14648,7 +14648,7 @@
         },
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "fieldConfig": {
@@ -14750,7 +14750,7 @@
         },
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "fieldConfig": {
@@ -14869,7 +14869,7 @@
     },
     {
       "datasource": {
-        "type": "promsileus",
+        "type": "prometheus",
         "uid": "grafanacloud-prom"
       },
       "fieldConfig": {
@@ -14971,7 +14971,7 @@
     },
     {
       "datasource": {
-        "type": "promsileus",
+        "type": "prometheus",
         "uid": "grafanacloud-prom"
       },
       "fieldConfig": {
@@ -15069,7 +15069,7 @@
         },
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "disableTextWrap": false,
@@ -15089,7 +15089,7 @@
     },
     {
       "datasource": {
-        "type": "promsileus",
+        "type": "prometheus",
         "uid": "grafanacloud-prom"
       },
       "fieldConfig": {
@@ -15192,7 +15192,7 @@
     },
     {
       "datasource": {
-        "type": "promsileus",
+        "type": "prometheus",
         "uid": "grafanacloud-prom"
       },
       "fieldConfig": {
@@ -15295,7 +15295,7 @@
     },
     {
       "datasource": {
-        "type": "promsileus",
+        "type": "prometheus",
         "uid": "grafanacloud-prom"
       },
       "fieldConfig": {
@@ -15397,7 +15397,7 @@
     },
     {
       "datasource": {
-        "type": "promsileus",
+        "type": "prometheus",
         "uid": "grafanacloud-prom"
       },
       "fieldConfig": {
@@ -15495,7 +15495,7 @@
         },
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "disableTextWrap": false,
@@ -15515,7 +15515,7 @@
     },
     {
       "datasource": {
-        "type": "promsileus",
+        "type": "prometheus",
         "uid": "grafanacloud-prom"
       },
       "fieldConfig": {
@@ -15618,7 +15618,7 @@
     },
     {
       "datasource": {
-        "type": "promsileus",
+        "type": "prometheus",
         "uid": "grafanacloud-prom"
       },
       "fieldConfig": {
@@ -15721,7 +15721,7 @@
     },
     {
       "datasource": {
-        "type": "promsileus",
+        "type": "prometheus",
         "uid": "grafanacloud-prom"
       },
       "fieldConfig": {
@@ -15823,7 +15823,7 @@
     },
     {
       "datasource": {
-        "type": "promsileus",
+        "type": "prometheus",
         "uid": "grafanacloud-prom"
       },
       "fieldConfig": {
@@ -15910,7 +15910,7 @@
       "targets": [
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "disableTextWrap": false,
@@ -15941,7 +15941,7 @@
     },
     {
       "datasource": {
-        "type": "promsileus",
+        "type": "prometheus",
         "uid": "grafanacloud-prom"
       },
       "fieldConfig": {
@@ -16028,7 +16028,7 @@
       "targets": [
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "disableTextWrap": false,
@@ -16059,7 +16059,7 @@
     },
     {
       "datasource": {
-        "type": "promsileus",
+        "type": "prometheus",
         "uid": "grafanacloud-prom"
       },
       "fieldConfig": {
@@ -16161,7 +16161,7 @@
     },
     {
       "datasource": {
-        "type": "promsileus",
+        "type": "prometheus",
         "uid": "grafanacloud-prom"
       },
       "fieldConfig": {
@@ -16264,7 +16264,7 @@
     },
     {
       "datasource": {
-        "type": "promsileus",
+        "type": "prometheus",
         "uid": "grafanacloud-prom"
       },
       "fieldConfig": {
@@ -16367,7 +16367,7 @@
     },
     {
       "datasource": {
-        "type": "promsileus",
+        "type": "prometheus",
         "uid": "grafanacloud-prom"
       },
       "fieldConfig": {
@@ -16470,7 +16470,7 @@
     },
     {
       "datasource": {
-        "type": "promsileus",
+        "type": "prometheus",
         "uid": "grafanacloud-prom"
       },
       "fieldConfig": {
@@ -16568,7 +16568,7 @@
         },
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "disableTextWrap": false,
@@ -16588,7 +16588,7 @@
     },
     {
       "datasource": {
-        "type": "promsileus",
+        "type": "prometheus",
         "uid": "grafanacloud-prom"
       },
       "fieldConfig": {
@@ -16691,7 +16691,7 @@
     },
     {
       "datasource": {
-        "type": "promsileus",
+        "type": "prometheus",
         "uid": "grafanacloud-prom"
       },
       "fieldConfig": {
@@ -16789,7 +16789,7 @@
         },
         {
           "datasource": {
-            "type": "promsileus",
+            "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
           "disableTextWrap": false,
@@ -16809,7 +16809,7 @@
     },
     {
       "datasource": {
-        "type": "promsileus",
+        "type": "prometheus",
         "uid": "grafanacloud-prom"
       },
       "fieldConfig": {
@@ -16936,7 +16936,7 @@
           ]
         },
         "datasource": {
-          "type": "promsileus",
+          "type": "prometheus",
           "uid": "grafanacloud-prom"
         },
         "definition": "go_goroutines",
@@ -16948,7 +16948,7 @@
         "query": {
           "qryType": 4,
           "query": "go_goroutines",
-          "refId": "PromsileusVariableQueryEditor-VariableQuery"
+          "refId": "PrometheusVariableQueryEditor-VariableQuery"
         },
         "refresh": 1,
         "regex": "/.*instance=\"([^\"]*).*/",
@@ -16969,7 +16969,7 @@
         "query": {
           "qryType": 1,
           "query": "label_values(node_uname_info,instance)",
-          "refId": "PromsileusVariableQueryEditor-VariableQuery"
+          "refId": "PrometheusVariableQueryEditor-VariableQuery"
         },
         "refresh": 1,
         "regex": "",

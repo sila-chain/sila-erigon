@@ -31,7 +31,7 @@ var allocs embed.FS
 
 var (
 	amoyChainConfig       = readBorChainSpec("chainspecs/amoy.json")
-	borSilaMainnetChainConfig = readBorChainSpec("chainspecs/bor-sila-mainnet.json")
+	borMainnetChainConfig = readBorChainSpec("chainspecs/bor-mainnet.json")
 	borDevnetChainConfig  = readBorChainSpec("chainspecs/bor-devnet.json")
 	mumbaiChainConfig     = readBorChainSpec("chainspecs/mumbai.json")
 )
@@ -50,10 +50,10 @@ func AmoyGenesisBlock() *types.Genesis {
 	}
 }
 
-// BorSilaMainnetGenesisBlock returns the Bor SilaMainnet network genesis block.
-func BorSilaMainnetGenesisBlock() *types.Genesis {
+// BorMainnetGenesisBlock returns the Bor SilaMainnet network genesis block.
+func BorMainnetGenesisBlock() *types.Genesis {
 	return &types.Genesis{
-		Config:     borSilaMainnetChainConfig,
+		Config:     borMainnetChainConfig,
 		Nonce:      0,
 		Timestamp:  1590824836,
 		GasLimit:   10000000,

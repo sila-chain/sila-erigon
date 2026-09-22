@@ -41,7 +41,7 @@ import (
 	"github.com/sila-chain/sila-erigon/execution/types"
 	"github.com/sila-chain/sila-erigon/execution/types/accounts"
 	"github.com/sila-chain/sila-erigon/execution/vm"
-	"github.com/sila-chain/sila-erigon/execution/vm/savmtypes"
+	"github.com/sila-chain/sila-erigon/execution/vm/evmtypes"
 
 	// Force-load native and js packages, to trigger registration
 	_ "github.com/sila-chain/sila-erigon/execution/tracing/tracers/js"
@@ -71,11 +71,11 @@ func TestPrestateTracerCreate2(t *testing.T) {
 	    result: 0x60f3f640a8508fC6a86d45DF051962668E1e8AC7
 	*/
 	origin, _ := signer.Sender(txn)
-	txContext := savmtypes.TxContext{
+	txContext := evmtypes.TxContext{
 		Origin:   origin,
 		GasPrice: *uint256.NewInt(1),
 	}
-	context := savmtypes.BlockContext{
+	context := evmtypes.BlockContext{
 		CanTransfer: protocol.CanTransfer,
 		Transfer:    misc.Transfer,
 		Coinbase:    accounts.ZeroAddress,
@@ -108,20 +108,20 @@ func TestPrestateTracerCreate2(t *testing.T) {
 	rules := context.Rules(chain.AllProtocolChanges)
 	statedb, _ := testutil.MakePreState(rules, tx, alloc, context.BlockNumber)
 
-	// Create the tracer, the SAVM environment and run it
+	// Create the tracer, the EVM environment and run it
 	tracer, err := tracers.New("prestateTracer", new(tracers.Context), json.RawMessage("{}"))
 	if err != nil {
 		t.Fatalf("failed to prestate tracer: %v", err)
 	}
-	savm := vm.NewSAVM(context, txContext, statedb, chain.AllProtocolChanges, vm.Config{Tracer: tracer.Hooks})
+	evm := vm.NewEVM(context, txContext, statedb, chain.AllProtocolChanges, vm.Config{Tracer: tracer.Hooks})
 
 	msg, err := txn.AsMessage(*signer, nil, rules)
 	if err != nil {
 		t.Fatalf("failed to prepare transaction for tracing: %v", err)
 	}
 
-	tracer.OnTxStart(savm.GetVMContext(), txn, msg.From())
-	st := protocol.NewTxnExecutor(savm, msg, new(protocol.GasPool).AddGas(txn.GetGasLimit()).AddBlobGas(txn.GetBlobGas()))
+	tracer.OnTxStart(evm.GetVMContext(), txn, msg.From())
+	st := protocol.NewTxnExecutor(evm, msg, new(protocol.GasPool).AddGas(txn.GetGasLimit()).AddBlobGas(txn.GetBlobGas()))
 	exeRes, err := st.Execute(false, false)
 	if err != nil {
 		t.Fatalf("failed to execute transaction: %v", err)

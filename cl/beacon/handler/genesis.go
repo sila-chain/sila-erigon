@@ -30,7 +30,7 @@ type genesisResponse struct {
 	GenesisForkVersion   common.Bytes4 `json:"genesis_fork_version"`
 }
 
-func (a *ApiHandler) GetSilV1BeaconGenesis(w http.ResponseWriter, r *http.Request) (*beaconhttp.BeaconResponse, error) {
+func (a *ApiHandler) GetEthV1BeaconGenesis(w http.ResponseWriter, r *http.Request) (*beaconhttp.BeaconResponse, error) {
 	return newBeaconResponse(&genesisResponse{
 		GenesisTime:          a.silClock.GenesisTime(),
 		GenesisValidatorRoot: a.silClock.GenesisValidatorsRoot(),

@@ -63,7 +63,7 @@ func CalcExcessBlobGas(config *chain.Config, parent *types.Header, currentHeader
 	if parentExcessBlobGas+parentBlobGasUsed < targetBlobGas {
 		return 0
 	}
-	if config.IsSilaOsaka(currentHeaderTime) {
+	if config.IsOsaka(currentHeaderTime) {
 		// SIP-7918: Blob base fee bounded by execution cost
 		max := config.GetMaxBlobsPerBlock(currentHeaderTime)
 		refBlobBaseFee, err := GetBlobGasPrice(config, parentExcessBlobGas, currentHeaderTime)
@@ -105,8 +105,8 @@ func FakeExponential(factor, denom *uint256.Int, excessBlobGas uint64) (uint256.
 	return *output.Div(output, denom), nil
 }
 
-// VerifyPresenceOfSilaCancunHeaderFields checks that the fields introduced in SilaCancun (SIP-4844, SIP-4788) are present.
-func VerifyPresenceOfSilaCancunHeaderFields(header *types.Header) error {
+// VerifyPresenceOfCancunHeaderFields checks that the fields introduced in SilaCancun (SIP-4844, SIP-4788) are present.
+func VerifyPresenceOfCancunHeaderFields(header *types.Header) error {
 	if header.BlobGasUsed == nil {
 		return errors.New("header is missing blobGasUsed")
 	}
@@ -119,8 +119,8 @@ func VerifyPresenceOfSilaCancunHeaderFields(header *types.Header) error {
 	return nil
 }
 
-// VerifyAbsenceOfSilaCancunHeaderFields checks that the header doesn't have any fields added in SilaCancun (SIP-4844, SIP-4788).
-func VerifyAbsenceOfSilaCancunHeaderFields(header *types.Header) error {
+// VerifyAbsenceOfCancunHeaderFields checks that the header doesn't have any fields added in SilaCancun (SIP-4844, SIP-4788).
+func VerifyAbsenceOfCancunHeaderFields(header *types.Header) error {
 	if header.BlobGasUsed != nil {
 		return fmt.Errorf("invalid blobGasUsed before fork: have %v, expected 'nil'", header.BlobGasUsed)
 	}

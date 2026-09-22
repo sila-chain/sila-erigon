@@ -55,7 +55,7 @@ func TestSendRawTransaction(t *testing.T) {
 	ctx, conn := rpcdaemontest.CreateTestGrpcConn(t, m)
 	txPool := txpoolproto.NewTxpoolClient(conn)
 	ff := rpchelper.New(ctx, rpchelper.DefaultFiltersConfig, nil, txPool, txpoolproto.NewMiningClient(conn), func() {}, m.Log, nil)
-	api := newSilApiForTest(newBaseApiForTest(m), m.DB, txPool, nil)
+	api := newEthApiForTest(newBaseApiForTest(m), m.DB, txPool, nil)
 	buf := bytes.NewBuffer(nil)
 	err = txn.MarshalBinary(buf)
 	require.NoError(err)
@@ -96,7 +96,7 @@ func TestSendRawTransactionUnprotected(t *testing.T) {
 	ctx, conn := rpcdaemontest.CreateTestGrpcConn(t, m)
 	txPool := txpoolproto.NewTxpoolClient(conn)
 	ff := rpchelper.New(ctx, rpchelper.DefaultFiltersConfig, nil, txPool, txpoolproto.NewMiningClient(conn), func() {}, m.Log, nil)
-	api := newSilApiForTest(newBaseApiForTest(m), m.DB, txPool, nil)
+	api := newEthApiForTest(newBaseApiForTest(m), m.DB, txPool, nil)
 	// Enable unprotected txs flag
 	api.AllowUnprotectedTxs = true
 	buf := bytes.NewBuffer(nil)

@@ -163,7 +163,7 @@ func (w *OperatorMarshaller) GetStats() *BlockWitnessStats {
 
 // witnessKeyNibblesToBytes / witnessKeyBytesToNibbles implement a CUSTOM
 // wire format for the OperatorMarshaller CBOR stream, originally derived
-// from polygon zksavm. It is NOT the Sila yellow-paper compact encoding.
+// from polygon zkevm. It is NOT the Sila yellow-paper compact encoding.
 //
 // Legacy corner case: inputs of length < 2 (empty or a single nibble) are
 // returned as-is with no header byte prepended. In that case the bit layout

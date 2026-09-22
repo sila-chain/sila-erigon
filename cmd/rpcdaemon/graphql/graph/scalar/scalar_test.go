@@ -50,7 +50,7 @@ func TestUnmarshalUint64(t *testing.T) {
 		want    uint64
 		wantErr bool
 	}{
-		{"hex string lowsrcase", "0x2", 2, false},
+		{"hex string lowercase", "0x2", 2, false},
 		{"hex string uppercase", "0xFF", 255, false},
 		{"decimal string", "42", 42, false},
 		{"int64 positive", int64(10), 10, false},

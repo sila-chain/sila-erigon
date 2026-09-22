@@ -28,9 +28,9 @@ const (
 	BlockRootsLeafIndex                  StateLeafIndex = 5
 	StateRootsLeafIndex                  StateLeafIndex = 6
 	HistoricalRootsLeafIndex             StateLeafIndex = 7
-	Sil1DataLeafIndex                    StateLeafIndex = 8
-	Sil1DataVotesLeafIndex               StateLeafIndex = 9
-	Sil1DepositIndexLeafIndex            StateLeafIndex = 10
+	Eth1DataLeafIndex                    StateLeafIndex = 8
+	Eth1DataVotesLeafIndex               StateLeafIndex = 9
+	Eth1DepositIndexLeafIndex            StateLeafIndex = 10
 	ValidatorsLeafIndex                  StateLeafIndex = 11
 	BalancesLeafIndex                    StateLeafIndex = 12
 	RandaoMixesLeafIndex                 StateLeafIndex = 13
@@ -77,9 +77,9 @@ const (
 )
 
 const (
-	StateLeafSizeSilaDeneb   = 32
+	StateLeafSizeDeneb   = 32
 	StateLeafSizeElectra = 37
-	StateLeafSizeSilaFulu    = 38
+	StateLeafSizeFulu    = 38
 	StateLeafSizeGloas   = 46
 
 	StateLeafSizeLatest = StateLeafSizeGloas

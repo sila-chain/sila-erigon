@@ -11,7 +11,7 @@
 *un~
 .DS_Store
 */**/.DS_Store
-.siltest
+.ethtest
 */**/*tx_database*
 */**/*dapps*
 build/_vendor/pkg

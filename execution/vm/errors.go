@@ -25,7 +25,7 @@ import (
 	"math"
 )
 
-// List savm execution errors
+// List evm execution errors
 var (
 	// ErrInvalidSubroutineEntry means that a BEGINSUB was reached via iteration,
 	// as opposed to from a JUMPSUB instruction
@@ -56,7 +56,7 @@ var (
 	ErrIntraBlockStateFailed = errors.New("ibs fatal error")
 )
 
-// ErrStackUnderflow wraps an savm error when the items on the stack less
+// ErrStackUnderflow wraps an evm error when the items on the stack less
 // than the minimal requirement.
 type ErrStackUnderflow struct {
 	stackLen int
@@ -67,7 +67,7 @@ func (e *ErrStackUnderflow) Error() string {
 	return fmt.Sprintf("stack underflow (%d <=> %d)", e.stackLen, e.required)
 }
 
-// ErrStackOverflow wraps an savm error when the items on the stack exceeds
+// ErrStackOverflow wraps an evm error when the items on the stack exceeds
 // the maximum allowance.
 type ErrStackOverflow struct {
 	stackLen int
@@ -78,7 +78,7 @@ func (e *ErrStackOverflow) Error() string {
 	return fmt.Sprintf("stack limit reached %d (%d)", e.stackLen, e.limit)
 }
 
-// ErrInvalidOpCode wraps an savm error when an invalid opcode is encountered.
+// ErrInvalidOpCode wraps an evm error when an invalid opcode is encountered.
 type ErrInvalidOpCode struct {
 	opcode  OpCode
 	operand *byte

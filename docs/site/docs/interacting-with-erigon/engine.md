@@ -25,11 +25,11 @@ You can optionally force Caplin to use the Engine API interface by setting the `
 
 When in use (with external CL clients), the Engine API provides essential methods for Proof-of-Stake operations:
 
-* Payload Execution: `engine_newPayloadV1/V2/V3/V4` validates and executes blocks sent by the CL.
-* Fork Choice Updates: `engine_forkchoiceUpdatedV1/V2/V3` updates the chain head and triggers block building.
-* Payload Retrieval: `engine_getPayloadV1/V2/V3/V4` retrieves built blocks for the CL to propose.
-* Payload Bodies: `engine_getPayloadBodiesByHashV1` and `engine_getPayloadBodiesByRangeV1` fetch historical data.
-* Blob Retrieval: `engine_getBlobsV1/V2/V3` retrieves blobs by versioned hash, with V3 adding support for SilaPeerDAS data columns.
+* Payload Execution: `silaEngine_newPayloadV1/V2/V3/V4` validates and executes blocks sent by the CL.
+* Fork Choice Updates: `silaEngine_forkchoiceUpdatedV1/V2/V3` updates the chain head and triggers block building.
+* Payload Retrieval: `silaEngine_getPayloadV1/V2/V3/V4` retrieves built blocks for the CL to propose.
+* Payload Bodies: `silaEngine_getPayloadBodiesByHashV1` and `silaEngine_getPayloadBodiesByRangeV1` fetch historical data.
+* Blob Retrieval: `silaEngine_getBlobsV1/V2/V3` retrieves blobs by versioned hash, with V3 adding support for SilaPeerDAS data columns.
 
 #### Configuration and Security
 

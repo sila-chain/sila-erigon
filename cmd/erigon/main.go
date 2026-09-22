@@ -81,7 +81,7 @@ func runErigon(ctx context.Context, cliCtx *cli.Command) (err error) {
 		return err
 	}
 
-	silCfg := node.NewSilConfigUrfave(ctx, cliCtx, nodeCfg, logger)
+	silCfg := node.NewEthConfigUrfave(ctx, cliCtx, nodeCfg, logger)
 
 	silNode, err := node.New(ctx, nodeCfg, silCfg, logger, tracer)
 	if err != nil {

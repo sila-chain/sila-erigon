@@ -111,7 +111,7 @@ func TestCapabilities(t *testing.T) {
 		head, err := stages.GetStageProgress(roTx, stages.Execution)
 		require.NoError(t, err)
 
-		return newSilApiForTest(newBaseApiForTest(m), m.DB, nil, nil), head
+		return newEthApiForTest(newBaseApiForTest(m), m.DB, nil, nil), head
 	}
 
 	setupAPIWithMerge := func(t *testing.T, mergeAt uint64, persistReceipts bool) *APIImpl {
@@ -148,7 +148,7 @@ func TestCapabilities(t *testing.T) {
 			require.NoError(t, kvcfg.PersistReceipts.ForceWrite(dbTx, true))
 		}
 		require.NoError(t, dbTx.Commit())
-		return newSilApiForTest(newBaseApiForTest(m), m.DB, nil, nil)
+		return newEthApiForTest(newBaseApiForTest(m), m.DB, nil, nil)
 	}
 
 	oldest := func(t *testing.T, f CapabilityField) uint64 {
@@ -409,7 +409,7 @@ func TestCapabilities(t *testing.T) {
 		require.NoError(t, rawdb.WriteDBCommitmentHistoryEnabled(dbTx, false))
 		require.NoError(t, dbTx.Commit())
 
-		api := newSilApiForTest(newBaseApiForTest(m), m.DB, nil, nil)
+		api := newEthApiForTest(newBaseApiForTest(m), m.DB, nil, nil)
 		result, err := api.Capabilities(ctx)
 		require.NoError(t, err)
 		require.Equal(t, uint64(0), uint64(result.Head.Number))
@@ -446,7 +446,7 @@ func TestGasPrice(t *testing.T) {
 		t.Run(testCase.description, func(t *testing.T) {
 			m := createGasPriceTestKV(t, testCase.chainSize)
 			defer m.DB.Close()
-			sil := newSilApiForTest(newBaseApiForTest(m), m.DB, nil, nil)
+			sil := newEthApiForTest(newBaseApiForTest(m), m.DB, nil, nil)
 
 			ctx := context.Background()
 			result, err := sil.GasPrice(ctx)
@@ -462,7 +462,7 @@ func TestGasPrice(t *testing.T) {
 
 }
 
-func TestSilConfig(t *testing.T) {
+func TestEthConfig(t *testing.T) {
 	if testing.Short() {
 		t.Skip("slow test")
 	}
@@ -562,7 +562,7 @@ func TestSilConfig(t *testing.T) {
 			require.NoError(t, err)
 			m := execmoduletester.New(t, execmoduletester.WithGenesisSpec(&genesis), execmoduletester.WithKey(key))
 			defer m.Close()
-			sil := newSilApiForTest(newBaseApiForTest(m), m.DB, nil, nil)
+			sil := newEthApiForTest(newBaseApiForTest(m), m.DB, nil, nil)
 			if test.head != nil {
 				tx, err := m.DB.BeginTemporalRw(ctx)
 				require.NoError(t, err)
@@ -600,7 +600,7 @@ func TestBaseFee(t *testing.T) {
 			Config: chain.TestChainBerlinConfig,
 			Alloc:  types.GenesisAlloc{addr: {Balance: big.NewInt(math.MaxInt64)}},
 		}), execmoduletester.WithKey(key))
-		api := newSilApiForTest(newBaseApiForTest(m), m.DB, nil, nil)
+		api := newEthApiForTest(newBaseApiForTest(m), m.DB, nil, nil)
 		result, err := api.BaseFee(context.Background())
 		require.NoError(t, err)
 		require.Nil(t, result)
@@ -609,10 +609,10 @@ func TestBaseFee(t *testing.T) {
 	t.Run("post-London returns fee", func(t *testing.T) {
 		t.Parallel()
 		m := execmoduletester.New(t, execmoduletester.WithGenesisSpec(&types.Genesis{
-			Config: chain.TestChainSilaOsakaConfig,
+			Config: chain.TestChainOsakaConfig,
 			Alloc:  types.GenesisAlloc{addr: {Balance: big.NewInt(math.MaxInt64)}},
 		}), execmoduletester.WithKey(key))
-		api := newSilApiForTest(newBaseApiForTest(m), m.DB, nil, nil)
+		api := newEthApiForTest(newBaseApiForTest(m), m.DB, nil, nil)
 		result, err := api.BaseFee(context.Background())
 		require.NoError(t, err)
 		require.NotNil(t, result)
@@ -631,7 +631,7 @@ func TestBlobBaseFee(t *testing.T) {
 			Config: chain.TestChainBerlinConfig,
 			Alloc:  types.GenesisAlloc{addr: {Balance: big.NewInt(math.MaxInt64)}},
 		}), execmoduletester.WithKey(key))
-		api := newSilApiForTest(newBaseApiForTest(m), m.DB, nil, nil)
+		api := newEthApiForTest(newBaseApiForTest(m), m.DB, nil, nil)
 		result, err := api.BlobBaseFee(context.Background())
 		require.NoError(t, err)
 		require.Nil(t, result)
@@ -640,10 +640,10 @@ func TestBlobBaseFee(t *testing.T) {
 	t.Run("post-SilaCancun returns fee", func(t *testing.T) {
 		t.Parallel()
 		m := execmoduletester.New(t, execmoduletester.WithGenesisSpec(&types.Genesis{
-			Config: chain.TestChainSilaOsakaConfig,
+			Config: chain.TestChainOsakaConfig,
 			Alloc:  types.GenesisAlloc{addr: {Balance: big.NewInt(math.MaxInt64)}},
 		}), execmoduletester.WithKey(key))
-		api := newSilApiForTest(newBaseApiForTest(m), m.DB, nil, nil)
+		api := newEthApiForTest(newBaseApiForTest(m), m.DB, nil, nil)
 		result, err := api.BlobBaseFee(context.Background())
 		require.NoError(t, err)
 		require.NotNil(t, result)

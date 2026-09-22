@@ -31,14 +31,14 @@ import (
 	"github.com/sila-chain/sila-erigon/execution/chain"
 )
 
-func TestSIP1559Signing(t *testing.T) {
+func TestEIP1559Signing(t *testing.T) {
 	t.Parallel()
 	key, _ := crypto.GenerateKey()
 	addr := crypto.PubkeyToAddress(key.PublicKey)
 
 	chainId := uint256.NewInt(18)
 	signer := LatestSignerForChainID(chainId)
-	txn, err := SignTx(NewSIP1559Transaction(*chainId, 0, addr, new(uint256.Int), 0, new(uint256.Int), new(uint256.Int), new(uint256.Int), nil), *signer, key)
+	txn, err := SignTx(NewEIP1559Transaction(*chainId, 0, addr, new(uint256.Int), 0, new(uint256.Int), new(uint256.Int), new(uint256.Int), nil), *signer, key)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -52,7 +52,7 @@ func TestSIP1559Signing(t *testing.T) {
 	}
 }
 
-func TestSIP155Signing(t *testing.T) {
+func TestEIP155Signing(t *testing.T) {
 	t.Parallel()
 	key, _ := crypto.GenerateKey()
 	addr := crypto.PubkeyToAddress(key.PublicKey)
@@ -72,7 +72,7 @@ func TestSIP155Signing(t *testing.T) {
 	}
 }
 
-func TestSIP155ChainId(t *testing.T) {
+func TestEIP155ChainId(t *testing.T) {
 	t.Parallel()
 	key, _ := crypto.GenerateKey()
 	addr := crypto.PubkeyToAddress(key.PublicKey)
@@ -105,7 +105,7 @@ func TestSIP155ChainId(t *testing.T) {
 	}
 }
 
-func TestSIP155SigningVitalik(t *testing.T) {
+func TestEIP155SigningVitalik(t *testing.T) {
 	t.Parallel()
 	// Test vectors come from (now broken link) - vitalik.ca/files/sip155_testvec.txt
 	for i, test := range []struct {
@@ -200,9 +200,9 @@ func TestMakeSignerFromRulesEquivalence(t *testing.T) {
 			IsSpuriousDragon: c.IsSpuriousDragon(tc.num),
 			IsBerlin:         c.IsBerlin(tc.num),
 			IsLondon:         c.IsLondon(tc.num),
-			IsSilaCancun:         c.IsSilaCancun(tc.time),
+			IsCancun:         c.IsCancun(tc.time),
 			IsBhilai:         c.IsBhilai(tc.num),
-			IsSilaPrague:         c.IsSilaPrague(tc.time),
+			IsPrague:         c.IsPrague(tc.time),
 		}
 
 		want := MakeSigner(c, tc.num, tc.time)
@@ -298,10 +298,10 @@ func TestMakeSignerFromRulesBhilaiFold(t *testing.T) {
 		IsSpuriousDragon: true,
 		IsBerlin:         true,
 		IsLondon:         true,
-		IsSilaShanghai:       true,
-		IsSilaCancun:         true,
+		IsShanghai:       true,
+		IsCancun:         true,
 		IsBhilai:         true,
-		IsSilaPrague:         true, // BlockContext.Rules folds Bhilai into IsSilaPrague
+		IsPrague:         true, // BlockContext.Rules folds Bhilai into IsPrague
 	}
 	signer := MakeSignerFromRules(uint256.NewInt(137), rules)
 	assert.False(t, signer.blob, "Bhilai does not enable blob transactions")

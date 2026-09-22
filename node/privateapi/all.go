@@ -35,7 +35,7 @@ func StartGrpc(kv *remotedbserver.KvServer, silBackendSrv *SilBackendServer, txP
 	logger.Info("Starting private RPC server", "on", addr)
 
 	grpcServer := grpcutil.NewServer(rateLimit, creds)
-	remoteproto.RegisterSILBACKENDServer(grpcServer, silBackendSrv)
+	remoteproto.RegisterETHBACKENDServer(grpcServer, silBackendSrv)
 	if txPoolServer != nil {
 		txpoolproto.RegisterTxpoolServer(grpcServer, txPoolServer)
 	}

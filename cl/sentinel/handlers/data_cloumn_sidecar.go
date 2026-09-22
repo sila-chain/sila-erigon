@@ -162,11 +162,11 @@ func (c *ConsensusHandlers) dataColumnSidecarsByRootHandler(s network.Stream) er
 
 	// Use current epoch's version for decoding (supports SilaFulu and GLOAS)
 	version := c.beaconConfig.GetCurrentStateVersion(curEpoch)
-	req := solid.NewDynamicListSSZ[*cltypes.DataColumnsByRootIdentifier](int(c.beaconConfig.MaxRequestBlocksSilaDeneb))
+	req := solid.NewDynamicListSSZ[*cltypes.DataColumnsByRootIdentifier](int(c.beaconConfig.MaxRequestBlocksDeneb))
 	if err := ssz_snappy.DecodeAndReadNoForkDigest(s, req, version); err != nil {
 		return ssz_snappy.EncodeAndWrite(s, &emptyString{}, InvalidRequestPrefix)
 	}
-	if req.Len() > int(c.beaconConfig.MaxRequestBlocksSilaDeneb) {
+	if req.Len() > int(c.beaconConfig.MaxRequestBlocksDeneb) {
 		return ssz_snappy.EncodeAndWrite(s, &emptyString{}, InvalidRequestPrefix)
 	}
 

@@ -50,7 +50,7 @@ type GethTrace struct {
 // GethTraces an array of GethTraces
 type GethTraces []*GethTrace
 
-// ParityTrace A trace in the desired format (Parity/OpenSila) See: https://opensila.github.io/JSONRPC-trace-module
+// ParityTrace A trace in the desired format (Parity/OpenEthereum) See: https://openethereum.github.io/JSONRPC-trace-module
 type ParityTrace struct {
 	// Do not change the ordering of these fields -- allows for easier comparison with other clients
 	Action              any          `json:"action"` // Can be either CallTraceAction or CreateTraceAction
@@ -111,7 +111,7 @@ type SuicideTraceAction struct {
 type RewardTraceAction struct {
 	Author     common.Address `json:"author"`
 	RewardType string         `json:"rewardType"`
-	Value      hexutil.Big    `json:"value,omitempty"`
+	Value      hexutil.Big    `json:"value"`
 }
 
 type CreateTraceResult struct {

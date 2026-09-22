@@ -32,7 +32,7 @@ import (
 // this is reason why all methods are accepting context and returning error
 type ApiBackend interface {
 	Syncing(ctx context.Context) (*remoteproto.SyncingReply, error)
-	Silerbase(ctx context.Context) (common.Address, error)
+	Etherbase(ctx context.Context) (common.Address, error)
 	NetVersion(ctx context.Context) (uint64, error)
 	NetPeerCount(ctx context.Context) (uint64, error)
 	ProtocolVersion(ctx context.Context) (uint64, error)

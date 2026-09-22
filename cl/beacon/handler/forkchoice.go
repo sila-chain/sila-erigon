@@ -25,11 +25,11 @@ import (
 	"github.com/sila-chain/sila-erigon/cl/beacon/beaconhttp"
 )
 
-func (a *ApiHandler) GetSilV2DebugBeaconHeads(w http.ResponseWriter, r *http.Request) (*beaconhttp.BeaconResponse, error) {
+func (a *ApiHandler) GetEthV2DebugBeaconHeads(w http.ResponseWriter, r *http.Request) (*beaconhttp.BeaconResponse, error) {
 	if a.syncedData.Syncing() {
 		return nil, beaconhttp.NewEndpointError(http.StatusServiceUnavailable, errors.New("beacon node is syncing"))
 	}
-	root, slot, statusCode, err := a.getHead()
+	root, slot, statusCode, err := a.getSelectedHead()
 	if err != nil {
 		return nil, beaconhttp.NewEndpointError(statusCode, err)
 	}
@@ -38,12 +38,12 @@ func (a *ApiHandler) GetSilV2DebugBeaconHeads(w http.ResponseWriter, r *http.Req
 			map[string]any{
 				"slot":                 strconv.FormatUint(slot, 10),
 				"root":                 root,
-				"execution_optimistic": false,
+				"execution_optimistic": a.forkchoiceStore.IsRootOptimistic(root),
 			},
 		}), nil
 }
 
-func (a *ApiHandler) GetSilV1DebugBeaconForkChoice(w http.ResponseWriter, r *http.Request) {
+func (a *ApiHandler) GetEthV1DebugBeaconForkChoice(w http.ResponseWriter, r *http.Request) {
 	justifiedCheckpoint := a.forkchoiceStore.JustifiedCheckpoint()
 	finalizedCheckpoint := a.forkchoiceStore.FinalizedCheckpoint()
 	forkNodes := a.forkchoiceStore.ForkNodes()

@@ -1,6 +1,6 @@
 # Merry-Go-Round sync (Erigon design)
 
-Initial discussion here: https://silresear.ch/t/merry-go-round-sync/7158
+Initial discussion here: https://ethresear.ch/t/merry-go-round-sync/7158
 
 ## Participants
 

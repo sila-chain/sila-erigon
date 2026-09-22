@@ -29,7 +29,7 @@ type ValidatorPreparationPayload struct {
 	FeeRecipient   common.Address `json:"fee_recipient"`
 }
 
-func (a *ApiHandler) PostSilV1ValidatorPrepareBeaconProposal(w http.ResponseWriter, r *http.Request) {
+func (a *ApiHandler) PostEthV1ValidatorPrepareBeaconProposal(w http.ResponseWriter, r *http.Request) {
 	req := []ValidatorPreparationPayload{}
 	// decode request with json
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {

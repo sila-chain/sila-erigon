@@ -119,7 +119,7 @@ type SilGetTransactionCount struct {
 func (reqGen *requestGenerator) BlockNumber() (uint64, error) {
 	var result hexutil2.Uint64
 
-	if err := reqGen.rpcCall(context.Background(), &result, Methods.SILBlockNumber); err != nil {
+	if err := reqGen.rpcCall(context.Background(), &result, Methods.ETHBlockNumber); err != nil {
 		return 0, err
 	}
 
@@ -131,9 +131,9 @@ func (reqGen *requestGenerator) GetBlockByNumber(ctx context.Context, blockNum r
 	var err error
 
 	if withTxs {
-		err = reqGen.rpcCall(ctx, &result, Methods.SILGetBlockByNumber, blockNum, withTxs)
+		err = reqGen.rpcCall(ctx, &result, Methods.ETHGetBlockByNumber, blockNum, withTxs)
 	} else {
-		err = reqGen.rpcCall(ctx, &result.BlockWithTxHashes, Methods.SILGetBlockByNumber, blockNum, withTxs)
+		err = reqGen.rpcCall(ctx, &result.BlockWithTxHashes, Methods.ETHGetBlockByNumber, blockNum, withTxs)
 	}
 
 	if err != nil {

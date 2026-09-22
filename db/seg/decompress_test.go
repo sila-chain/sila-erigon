@@ -183,7 +183,7 @@ func prepareStupidDict(t *testing.T, size int) *Decompressor {
 		t.Fatal(err)
 	}
 	defer c.Close()
-	for i := 0; i < size; i++ {
+	for i := range size {
 		if err = c.AddWord(fmt.Appendf(nil, "word-%d", i)); err != nil {
 			t.Fatal(err)
 		}
@@ -548,7 +548,7 @@ func TestDecompressor_OpenCorrupted(t *testing.T) {
 }
 
 const lorem = `lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore et
-dolore magna aliqua ut enim ad minim veniam quis nostrud exsrcitation ullamco laboris nisi ut aliquip ex ea commodo
+dolore magna aliqua ut enim ad minim veniam quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo
 consequat duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur
 excepteur sint occaecat cupidatat non proident sunt in culpa qui officia deserunt mollit anim id est laborum`
 
@@ -558,7 +558,7 @@ func rmNewLine(s string) string {
 
 func TestDecompressDeepPositionSubtable(t *testing.T) {
 	// 600 words where a common pattern appears at 600 distinct byte positions
-	// force posMaxDepth=10>9, creating subtables and exsrcising nextPosSubtable.
+	// force posMaxDepth=10>9, creating subtables and exercising nextPosSubtable.
 	const nWords = 600
 	logger := log.New()
 	tmpDir := t.TempDir()
@@ -622,7 +622,7 @@ const N = 100
 func randWord() []byte {
 	size := rand.Intn(256) // size of the word
 	word := make([]byte, size)
-	for i := 0; i < size; i++ {
+	for i := range size {
 		word[i] = byte(rand.Intn(256))
 	}
 	return word
@@ -633,7 +633,7 @@ func generateRandWords() (WORDS [N][]byte, WORD_FLAGS [N]bool, INPUT_FLAGS []int
 	WORD_FLAGS = [N]bool{} // false - uncompressed word, true - compressed word
 	INPUT_FLAGS = []int{}  // []byte or nil input
 
-	for i := 0; i < N-2; i++ {
+	for i := range N - 2 {
 		WORDS[i] = randWord()
 	}
 	// make sure we have at least 2 emtpy []byte

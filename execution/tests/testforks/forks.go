@@ -32,7 +32,7 @@ import (
 )
 
 // See BPO1 and so on in
-// https://github.com/sila-chain/execution-spec-tests/blob/main/src/sila_test_forks/forks/forks.py
+// https://github.com/ethereum/execution-spec-tests/blob/main/src/sila_test_forks/forks/forks.py
 var blobSchedule = map[string]*params.BlobConfig{
 	"bpo1": {
 		Target:                10,
@@ -78,7 +78,7 @@ func init() {
 	c = configCopy(c)
 	c.DAOForkBlock = nil
 	c.TangerineWhistleBlock = common.NewUint64(5)
-	Forks["HomesteadToSIP150At5"] = c
+	Forks["HomesteadToEIP150At5"] = c
 
 	c = configCopy(c)
 	c.TangerineWhistleBlock = common.NewUint64(0)
@@ -145,7 +145,7 @@ func init() {
 
 	c = configCopy(c)
 	c.TerminalTotalDifficulty = uint256.NewInt(0xC00000)
-	Forks["ArrowGlacierToSilaParisAtDiffC0000"] = c
+	Forks["ArrowGlacierToParisAtDiffC0000"] = c
 
 	c = configCopy(c)
 	c.TerminalTotalDifficulty = nil
@@ -160,7 +160,7 @@ func init() {
 	c = configCopy(c)
 	c.TerminalTotalDifficultyPassed = true
 	c.SilaShanghaiTime = common.NewUint64(15_000)
-	Forks["SilaParisToSilaShanghaiAtTime15k"] = c
+	Forks["SilaParisToShanghaiAtTime15k"] = c
 
 	c = configCopy(c)
 	c.SilaShanghaiTime = common.NewUint64(0)
@@ -168,7 +168,7 @@ func init() {
 
 	c = configCopy(c)
 	c.SilaCancunTime = common.NewUint64(15_000)
-	Forks["SilaShanghaiToSilaCancunAtTime15k"] = c
+	Forks["SilaShanghaiToCancunAtTime15k"] = c
 
 	c = configCopy(c)
 	c.SilaCancunTime = common.NewUint64(0)
@@ -177,7 +177,7 @@ func init() {
 	c = configCopy(c)
 	c.SilaPragueTime = common.NewUint64(15_000)
 	c.DepositContract = common.HexToAddress("0x00000000219ab540356cBB839Cbe05303d7705Fa")
-	Forks["SilaCancunToSilaPragueAtTime15k"] = c
+	Forks["SilaCancunToPragueAtTime15k"] = c
 
 	c = configCopy(c)
 	c.SilaPragueTime = common.NewUint64(0)
@@ -185,7 +185,7 @@ func init() {
 
 	c = configCopy(c)
 	c.SilaOsakaTime = common.NewUint64(15_000)
-	Forks["SilaPragueToSilaOsakaAtTime15k"] = c
+	Forks["SilaPragueToOsakaAtTime15k"] = c
 
 	c = configCopy(c)
 	c.SilaOsakaTime = common.NewUint64(0)
@@ -213,7 +213,7 @@ func init() {
 	// were generated with BPO2's blob schedule (target=14, max=21, fraction=11684671).
 	cAms := configCopy(c)
 	cAms.SilaAmsterdamTime = common.NewUint64(15_000)
-	Forks["BPO2ToSilaAmsterdamAtTime15k"] = cAms
+	Forks["BPO2ToAmsterdamAtTime15k"] = cAms
 
 	cAms = configCopy(cAms)
 	cAms.SilaAmsterdamTime = common.NewUint64(0)

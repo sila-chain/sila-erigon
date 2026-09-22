@@ -20,6 +20,7 @@
 package vm
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/binary"
 	"errors"
@@ -32,7 +33,7 @@ import (
 	"github.com/consensys/gnark-crypto/ecc/bls12-381/fp"
 	"github.com/consensys/gnark-crypto/ecc/bls12-381/fr"
 	"github.com/consensys/gnark-crypto/ecc/bn254"
-	savmone "github.com/erigontech/savmone_precompiles"
+	evmone "github.com/erigontech/evmone_precompiles"
 	"github.com/holiman/uint256"
 
 	"github.com/sila-chain/sila-erigon/common"
@@ -70,16 +71,16 @@ func ActivePrecompiledContracts(chainRules *chain.Rules) PrecompiledContracts {
 
 func Precompiles(chainRules *chain.Rules) PrecompiledContracts {
 	switch {
-	case chainRules.IsSilaOsaka:
-		return PrecompiledContractsSilaOsaka
+	case chainRules.IsOsaka:
+		return PrecompiledContractsOsaka
 	case chainRules.IsBhilai:
 		return PrecompiledContractsBhilai
-	case chainRules.IsSilaPrague:
-		return PrecompiledContractsSilaPrague
+	case chainRules.IsPrague:
+		return PrecompiledContractsPrague
 	case chainRules.IsNapoli:
 		return PrecompiledContractsNapoli
-	case chainRules.IsSilaCancun:
-		return PrecompiledContractsSilaCancun
+	case chainRules.IsCancun:
+		return PrecompiledContractsCancun
 	case chainRules.IsBerlin:
 		return PrecompiledContractsBerlin
 	case chainRules.IsIstanbul:
@@ -141,7 +142,7 @@ var PrecompiledContractsBerlin = PrecompiledContracts{
 	accounts.InternAddress(common.BytesToAddress([]byte{9})): &blake2F{},
 }
 
-var PrecompiledContractsSilaCancun = PrecompiledContracts{
+var PrecompiledContractsCancun = PrecompiledContracts{
 	accounts.InternAddress(common.BytesToAddress([]byte{0x01})): &ecrecover{},
 	accounts.InternAddress(common.BytesToAddress([]byte{0x02})): &sha256hash{},
 	accounts.InternAddress(common.BytesToAddress([]byte{0x03})): &ripemd160hash{},
@@ -187,7 +188,7 @@ var PrecompiledContractsBhilai = PrecompiledContracts{
 	accounts.InternAddress(common.BytesToAddress([]byte{0x01, 0x00})): &p256Verify{},
 }
 
-var PrecompiledContractsSilaPrague = PrecompiledContracts{
+var PrecompiledContractsPrague = PrecompiledContracts{
 	accounts.InternAddress(common.BytesToAddress([]byte{0x01})): &ecrecover{},
 	accounts.InternAddress(common.BytesToAddress([]byte{0x02})): &sha256hash{},
 	accounts.InternAddress(common.BytesToAddress([]byte{0x03})): &ripemd160hash{},
@@ -207,7 +208,7 @@ var PrecompiledContractsSilaPrague = PrecompiledContracts{
 	accounts.InternAddress(common.BytesToAddress([]byte{0x11})): &bls12381MapFp2ToG2{},
 }
 
-var PrecompiledContractsSilaOsaka = PrecompiledContracts{
+var PrecompiledContractsOsaka = PrecompiledContracts{
 	accounts.InternAddress(common.BytesToAddress([]byte{0x01})):       &ecrecover{},
 	accounts.InternAddress(common.BytesToAddress([]byte{0x02})):       &sha256hash{},
 	accounts.InternAddress(common.BytesToAddress([]byte{0x03})):       &ripemd160hash{},
@@ -229,11 +230,11 @@ var PrecompiledContractsSilaOsaka = PrecompiledContracts{
 }
 
 var (
-	PrecompiledAddressesSilaOsaka     []accounts.Address
-	PrecompiledAddressesSilaPrague    []accounts.Address
+	PrecompiledAddressesOsaka     []accounts.Address
+	PrecompiledAddressesPrague    []accounts.Address
 	PrecompiledAddressesNapoli    []accounts.Address
 	PrecompiledAddressesBhilai    []accounts.Address
-	PrecompiledAddressesSilaCancun    []accounts.Address
+	PrecompiledAddressesCancun    []accounts.Address
 	PrecompiledAddressesBerlin    []accounts.Address
 	PrecompiledAddressesIstanbul  []accounts.Address
 	PrecompiledAddressesByzantium []accounts.Address
@@ -253,8 +254,8 @@ func init() {
 	for k := range PrecompiledContractsBerlin {
 		PrecompiledAddressesBerlin = append(PrecompiledAddressesBerlin, k)
 	}
-	for k := range PrecompiledContractsSilaCancun {
-		PrecompiledAddressesSilaCancun = append(PrecompiledAddressesSilaCancun, k)
+	for k := range PrecompiledContractsCancun {
+		PrecompiledAddressesCancun = append(PrecompiledAddressesCancun, k)
 	}
 	for k := range PrecompiledContractsNapoli {
 		PrecompiledAddressesNapoli = append(PrecompiledAddressesNapoli, k)
@@ -262,27 +263,27 @@ func init() {
 	for k := range PrecompiledContractsBhilai {
 		PrecompiledAddressesBhilai = append(PrecompiledAddressesBhilai, k)
 	}
-	for k := range PrecompiledContractsSilaPrague {
-		PrecompiledAddressesSilaPrague = append(PrecompiledAddressesSilaPrague, k)
+	for k := range PrecompiledContractsPrague {
+		PrecompiledAddressesPrague = append(PrecompiledAddressesPrague, k)
 	}
-	for k := range PrecompiledContractsSilaOsaka {
-		PrecompiledAddressesSilaOsaka = append(PrecompiledAddressesSilaOsaka, k)
+	for k := range PrecompiledContractsOsaka {
+		PrecompiledAddressesOsaka = append(PrecompiledAddressesOsaka, k)
 	}
 }
 
 // ActivePrecompiles returns the precompiles enabled with the current configuration.
 func ActivePrecompiles(rules *chain.Rules) []accounts.Address {
 	switch {
-	case rules.IsSilaOsaka:
-		return PrecompiledAddressesSilaOsaka
+	case rules.IsOsaka:
+		return PrecompiledAddressesOsaka
 	case rules.IsBhilai:
 		return PrecompiledAddressesBhilai
-	case rules.IsSilaPrague:
-		return PrecompiledAddressesSilaPrague
+	case rules.IsPrague:
+		return PrecompiledAddressesPrague
 	case rules.IsNapoli:
 		return PrecompiledAddressesNapoli
-	case rules.IsSilaCancun:
-		return PrecompiledAddressesSilaCancun
+	case rules.IsCancun:
+		return PrecompiledAddressesCancun
 	case rules.IsBerlin:
 		return PrecompiledAddressesBerlin
 	case rules.IsIstanbul:
@@ -334,7 +335,7 @@ func (c *ecrecover) Run(input []byte) ([]byte, error) {
 	v := input[63] - 27
 
 	// tighter sig s values input homestead only apply to txn sigs
-	if bitutil.TestBytes(input[32:63]) || !crypto.TransactionSignatureIsValid(v, r, s, true /* allowPreSip2s */) {
+	if bitutil.TestBytes(input[32:63]) || !crypto.TransactionSignatureIsValid(v, r, s, true /* allowPreEip2s */) {
 		return nil, nil
 	}
 	// We must make sure not to modify the 'input', so placing the 'v' along with
@@ -409,7 +410,7 @@ func (c *dataCopy) RequiredGas(input []byte) uint64 {
 	return ToWordSize(uint64(len(input)))*params.IdentityPerWordGas + params.IdentityBaseGas
 }
 func (c *dataCopy) Run(in []byte) ([]byte, error) {
-	return common.Copy(in), nil
+	return bytes.Clone(in), nil
 }
 
 func (c *dataCopy) Name() string {
@@ -422,7 +423,7 @@ type bigModExp struct {
 	osaka   bool // SIP-7823 & 7883
 }
 
-// modExpMultComplexitySip2565 implements modExp multiplication complexity formula, as defined in SIP-2565
+// modExpMultComplexityEip2565 implements modExp multiplication complexity formula, as defined in SIP-2565
 //
 // def mult_complexity(x):
 //
@@ -430,12 +431,12 @@ type bigModExp struct {
 //	return words**2
 //
 // where is x is max(base_length, modulus_length)
-func modExpMultComplexitySip2565(x uint32) uint64 {
+func modExpMultComplexityEip2565(x uint32) uint64 {
 	numWords := (uint64(x) + 7) / 8
 	return numWords * numWords
 }
 
-// modExpMultComplexitySip7883 implements modExp multiplication complexity formula, as defined in SIP-7883
+// modExpMultComplexityEip7883 implements modExp multiplication complexity formula, as defined in SIP-7883
 //
 // def mult_complexity(x):
 //
@@ -445,14 +446,14 @@ func modExpMultComplexitySip2565(x uint32) uint64 {
 // return multiplication_complexity
 //
 // where is x is max(base_length, modulus_length)
-func modExpMultComplexitySip7883(x uint32) uint64 {
+func modExpMultComplexityEip7883(x uint32) uint64 {
 	if x > 32 {
-		return modExpMultComplexitySip2565(x) * 2
+		return modExpMultComplexityEip2565(x) * 2
 	}
 	return 16
 }
 
-// modExpMultComplexitySip198 implements modExp multiplication complexity formula, as defined in SIP-198
+// modExpMultComplexityEip198 implements modExp multiplication complexity formula, as defined in SIP-198
 //
 // def mult_complexity(x):
 //
@@ -461,7 +462,7 @@ func modExpMultComplexitySip7883(x uint32) uint64 {
 //	else: return x ** 2 // 16 + 480 * x - 199680
 //
 // where is x is max(base_length, modulus_length)
-func modExpMultComplexitySip198(x uint32) uint64 {
+func modExpMultComplexityEip198(x uint32) uint64 {
 	xx := uint64(x) * uint64(x)
 	switch {
 	case x <= 64:
@@ -488,17 +489,17 @@ func (c *bigModExp) RequiredGas(input []byte) uint64 {
 		minGas = 500
 		adjExpFactor = 16
 		finalDivisor = 1
-		calcMultComplexity = modExpMultComplexitySip7883
+		calcMultComplexity = modExpMultComplexityEip7883
 	case c.sip2565:
 		minGas = 200
 		adjExpFactor = 8
 		finalDivisor = 3
-		calcMultComplexity = modExpMultComplexitySip2565
+		calcMultComplexity = modExpMultComplexityEip2565
 	default:
 		minGas = 0
 		adjExpFactor = 8
 		finalDivisor = 20
-		calcMultComplexity = modExpMultComplexitySip198
+		calcMultComplexity = modExpMultComplexityEip198
 	}
 
 	header := getData(input, 0, 3*32)
@@ -625,14 +626,14 @@ func (c *bigModExp) Run(input []byte) ([]byte, error) {
 		result[modLen-1] = 1
 	case modLen > 32 && len(exp) > 0 && !bitutil.TestBytes(exp[:len(exp)-1]):
 		// For small exponents (≤255) with large moduli (>256 bits), use Go's math/big
-		// directly. savmone uses Montgomery multiplication whose O(n²) setup (converting
+		// directly. evmone uses Montgomery multiplication whose O(n²) setup (converting
 		// to Montgomery form) doesn't pay off when the exponent only needs a few squarings.
 		baseBig := new(big.Int).SetBytes(base)
 		expBig := new(big.Int).SetBytes(exp)
 		modBig := new(big.Int).SetBytes(mod)
 		baseBig.Exp(baseBig, expBig, modBig).FillBytes(result)
 	default:
-		savmone.ModExp(result, base, exp, mod)
+		evmone.ModExp(result, base, exp, mod)
 	}
 	return result, nil
 }
@@ -862,11 +863,11 @@ func (c *blake2F) Run(input []byte) ([]byte, error) {
 		m [16]uint64
 		t [2]uint64
 	)
-	for i := 0; i < 8; i++ {
+	for i := range 8 {
 		offset := 4 + i*8
 		h[i] = binary.LittleEndian.Uint64(input[offset : offset+8])
 	}
-	for i := 0; i < 16; i++ {
+	for i := range 16 {
 		offset := 68 + i*8
 		m[i] = binary.LittleEndian.Uint64(input[offset : offset+8])
 	}
@@ -877,7 +878,7 @@ func (c *blake2F) Run(input []byte) ([]byte, error) {
 	blake2b.F(&h, m, t, final, rounds)
 
 	output := make([]byte, 64)
-	for i := 0; i < 8; i++ {
+	for i := range 8 {
 		offset := i * 8
 		binary.LittleEndian.PutUint64(output[offset:offset+8], h[i])
 	}
@@ -966,7 +967,7 @@ func (c *bls12381G1MultiExp) Run(input []byte) ([]byte, error) {
 	scalars := make([]fr.Element, k)
 
 	// Decode point scalar pairs
-	for i := 0; i < k; i++ {
+	for i := range k {
 		off := 160 * i
 		t0, t1, t2 := off, off+128, off+160
 		// Decode G1 point
@@ -1070,7 +1071,7 @@ func (c *bls12381G2MultiExp) Run(input []byte) ([]byte, error) {
 	scalars := make([]fr.Element, k)
 
 	// Decode point scalar pairs
-	for i := 0; i < k; i++ {
+	for i := range k {
 		off := 288 * i
 		t0, t1, t2 := off, off+256, off+288
 		// Decode G2 point
@@ -1126,7 +1127,7 @@ func (c *bls12381Pairing) Run(input []byte) ([]byte, error) {
 	q := make([]bls12381.G2Affine, k)
 
 	// Decode pairs
-	for i := 0; i < k; i++ {
+	for i := range k {
 		off := 384 * i
 		t0, t1, t2 := off, off+128, off+384
 
@@ -1225,7 +1226,7 @@ func decodeBLS12381FieldElement(in []byte) (fp.Element, error) {
 		return fp.Element{}, errors.New("invalid field element length")
 	}
 	// check top bytes
-	for i := 0; i < 16; i++ {
+	for i := range 16 {
 		if in[i] != byte(0x00) {
 			return fp.Element{}, errBLS12381InvalidFieldElementTopBytes
 		}
@@ -1352,7 +1353,7 @@ type p256Verify struct {
 // RequiredGas returns the gas required to execute the precompiled contract
 func (c *p256Verify) RequiredGas(input []byte) uint64 {
 	if c.sip7951 {
-		return params.P256VerifyGasSIP7951
+		return params.P256VerifyGasEIP7951
 	}
 	return params.P256VerifyGas
 }

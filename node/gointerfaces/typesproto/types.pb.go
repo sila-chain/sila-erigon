@@ -397,7 +397,7 @@ func (x *VersionReply) GetPatch() uint32 {
 
 // ------------------------------------------------------------------------
 // Engine API types
-// See https://github.com/sila-chain/execution-apis/blob/main/src/engine
+// See https://github.com/ethereum/execution-apis/blob/main/src/engine
 type ExecutionPayload struct {
 	state               protoimpl.MessageState    `protogen:"open.v1"`
 	Version             uint32                    `protobuf:"varint,1,opt,name=version,proto3" json:"version,omitempty"` // v1 - no withdrawals, v2 - with withdrawals, v3 - with blob gas

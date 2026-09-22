@@ -34,14 +34,14 @@
       "title": "Exec",
       "type": "row",
       "datasource": {
-        "name": "Promsileus",
-        "type": "promsileus"
+        "name": "Prometheus",
+        "type": "prometheus"
       }
     },
     {
       "datasource": {
-        "name": "Promsileus",
-        "type": "promsileus"
+        "name": "Prometheus",
+        "type": "prometheus"
       },
       "fieldConfig": {
         "defaults": {
@@ -119,8 +119,8 @@
       "targets": [
         {
           "datasource": {
-            "name": "Promsileus",
-            "type": "promsileus"
+            "name": "Prometheus",
+            "type": "prometheus"
           },
           "disableTextWrap": false,
           "editorMode": "builder",
@@ -139,8 +139,8 @@
     },
     {
       "datasource": {
-        "name": "Promsileus",
-        "type": "promsileus"
+        "name": "Prometheus",
+        "type": "prometheus"
       },
       "fieldConfig": {
         "defaults": {
@@ -219,8 +219,8 @@
       "targets": [
         {
           "datasource": {
-            "name": "Promsileus",
-            "type": "promsileus"
+            "name": "Prometheus",
+            "type": "prometheus"
           },
           "disableTextWrap": false,
           "editorMode": "builder",
@@ -236,8 +236,8 @@
         },
         {
           "datasource": {
-            "name": "Promsileus",
-            "type": "promsileus"
+            "name": "Prometheus",
+            "type": "prometheus"
           },
           "disableTextWrap": false,
           "editorMode": "builder",
@@ -253,8 +253,8 @@
         },
         {
           "datasource": {
-            "name": "Promsileus",
-            "type": "promsileus"
+            "name": "Prometheus",
+            "type": "prometheus"
           },
           "disableTextWrap": false,
           "editorMode": "builder",
@@ -270,8 +270,8 @@
         },
         {
           "datasource": {
-            "name": "Promsileus",
-            "type": "promsileus"
+            "name": "Prometheus",
+            "type": "prometheus"
           },
           "disableTextWrap": false,
           "editorMode": "builder",
@@ -287,8 +287,8 @@
         },
         {
           "datasource": {
-            "name": "Promsileus",
-            "type": "promsileus"
+            "name": "Prometheus",
+            "type": "prometheus"
           },
           "disableTextWrap": false,
           "editorMode": "builder",
@@ -304,8 +304,8 @@
         },
         {
           "datasource": {
-            "name": "Promsileus",
-            "type": "promsileus"
+            "name": "Prometheus",
+            "type": "prometheus"
           },
           "disableTextWrap": false,
           "editorMode": "builder",
@@ -325,8 +325,8 @@
     },
     {
       "datasource": {
-        "name": "Promsileus",
-        "type": "promsileus"
+        "name": "Prometheus",
+        "type": "prometheus"
       },
       "fieldConfig": {
         "defaults": {
@@ -404,8 +404,8 @@
       "targets": [
         {
           "datasource": {
-            "name": "Promsileus",
-            "type": "promsileus"
+            "name": "Prometheus",
+            "type": "prometheus"
           },
           "disableTextWrap": false,
           "editorMode": "builder",
@@ -424,8 +424,8 @@
     },
     {
       "datasource": {
-        "name": "Promsileus",
-        "type": "promsileus"
+        "name": "Prometheus",
+        "type": "prometheus"
       },
       "fieldConfig": {
         "defaults": {
@@ -504,8 +504,8 @@
       "targets": [
         {
           "datasource": {
-            "name": "Promsileus",
-            "type": "promsileus"
+            "name": "Prometheus",
+            "type": "prometheus"
           },
           "disableTextWrap": false,
           "editorMode": "builder",
@@ -535,14 +535,14 @@
       "title": "domain durations",
       "type": "row",
       "datasource": {
-        "name": "Promsileus",
-        "type": "promsileus"
+        "name": "Prometheus",
+        "type": "prometheus"
       }
     },
     {
       "datasource": {
-        "name": "Promsileus",
-        "type": "promsileus"
+        "name": "Prometheus",
+        "type": "prometheus"
       },
       "fieldConfig": {
         "defaults": {
@@ -621,8 +621,8 @@
       "targets": [
         {
           "datasource": {
-            "name": "Promsileus",
-            "type": "promsileus"
+            "name": "Prometheus",
+            "type": "prometheus"
           },
           "disableTextWrap": false,
           "editorMode": "code",
@@ -641,8 +641,8 @@
     },
     {
       "datasource": {
-        "name": "Promsileus",
-        "type": "promsileus"
+        "name": "Prometheus",
+        "type": "prometheus"
       },
       "fieldConfig": {
         "defaults": {
@@ -720,8 +720,8 @@
       "targets": [
         {
           "datasource": {
-            "name": "Promsileus",
-            "type": "promsileus"
+            "name": "Prometheus",
+            "type": "prometheus"
           },
           "disableTextWrap": false,
           "editorMode": "builder",
@@ -740,8 +740,8 @@
     },
     {
       "datasource": {
-        "name": "Promsileus",
-        "type": "promsileus"
+        "name": "Prometheus",
+        "type": "prometheus"
       },
       "fieldConfig": {
         "defaults": {
@@ -819,8 +819,8 @@
       "targets": [
         {
           "datasource": {
-            "name": "Promsileus",
-            "type": "promsileus"
+            "name": "Prometheus",
+            "type": "prometheus"
           },
           "disableTextWrap": false,
           "editorMode": "code",
@@ -839,8 +839,8 @@
     },
     {
       "datasource": {
-        "name": "Promsileus",
-        "type": "promsileus"
+        "name": "Prometheus",
+        "type": "prometheus"
       },
       "fieldConfig": {
         "defaults": {
@@ -918,8 +918,8 @@
       "targets": [
         {
           "datasource": {
-            "name": "Promsileus",
-            "type": "promsileus"
+            "name": "Prometheus",
+            "type": "prometheus"
           },
           "disableTextWrap": false,
           "editorMode": "builder",
@@ -934,8 +934,8 @@
         },
         {
           "datasource": {
-            "name": "Promsileus",
-            "type": "promsileus"
+            "name": "Prometheus",
+            "type": "prometheus"
           },
           "disableTextWrap": false,
           "editorMode": "builder",
@@ -951,8 +951,8 @@
         },
         {
           "datasource": {
-            "name": "Promsileus",
-            "type": "promsileus"
+            "name": "Prometheus",
+            "type": "prometheus"
           },
           "disableTextWrap": false,
           "editorMode": "builder",

@@ -33,10 +33,10 @@ type SlotData struct {
 	Version clparams.StateVersion
 	// Lengths
 	ValidatorLength uint64
-	Sil1DataLength  uint64
+	Eth1DataLength  uint64
 	// Phase0
-	Sil1Data         *cltypes.Sil1Data
-	Sil1DepositIndex uint64
+	Eth1Data         *cltypes.Eth1Data
+	Eth1DepositIndex uint64
 	Fork             *cltypes.Fork
 	// Capella
 	NextWithdrawalIndex          uint64
@@ -65,11 +65,11 @@ func SlotDataFromBeaconState(s *state.CachingBeaconState) *SlotData {
 	copy(justificationCopy[:], jj[:])
 	return &SlotData{
 		ValidatorLength: uint64(s.ValidatorLength()),
-		Sil1DataLength:  uint64(s.Sil1DataVotes().Len()),
+		Eth1DataLength:  uint64(s.Eth1DataVotes().Len()),
 
 		Version:                      s.Version(),
-		Sil1Data:                     s.Sil1Data(),
-		Sil1DepositIndex:             s.Sil1DepositIndex(),
+		Eth1Data:                     s.Eth1Data(),
+		Eth1DepositIndex:             s.Eth1DepositIndex(),
 		NextWithdrawalIndex:          s.NextWithdrawalIndex(),
 		NextWithdrawalValidatorIndex: s.NextWithdrawalValidatorIndex(),
 		// Electra
@@ -109,7 +109,7 @@ func (m *SlotData) WriteTo(w io.Writer) error {
 
 // Deserialize deserializes the state from a byte slice with zstd compression.
 func (m *SlotData) ReadFrom(r io.Reader, cfg *clparams.BeaconChainConfig) error {
-	m.Sil1Data = &cltypes.Sil1Data{}
+	m.Eth1Data = &cltypes.Eth1Data{}
 	m.Fork = &cltypes.Fork{}
 	var err error
 
@@ -139,7 +139,7 @@ func (m *SlotData) ReadFrom(r io.Reader, cfg *clparams.BeaconChainConfig) error 
 }
 
 func (m *SlotData) getSchema() []any {
-	schema := []any{m.Sil1Data, m.Fork, &m.Sil1DepositIndex, &m.ValidatorLength, &m.Sil1DataLength, &m.AttestationsRewards, &m.SyncAggregateRewards, &m.ProposerSlashings, &m.AttesterSlashings}
+	schema := []any{m.Eth1Data, m.Fork, &m.Eth1DepositIndex, &m.ValidatorLength, &m.Eth1DataLength, &m.AttestationsRewards, &m.SyncAggregateRewards, &m.ProposerSlashings, &m.AttesterSlashings}
 	if m.Version >= clparams.CapellaVersion {
 		schema = append(schema, &m.NextWithdrawalIndex, &m.NextWithdrawalValidatorIndex)
 	}

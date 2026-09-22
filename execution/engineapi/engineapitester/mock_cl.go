@@ -33,8 +33,8 @@ import (
 	"github.com/sila-chain/sila-erigon/common/log/v3"
 	"github.com/sila-chain/sila-erigon/execution/chain"
 	"github.com/sila-chain/sila-erigon/execution/engineapi"
-	"github.com/sila-chain/sila-erigon/execution/engineapi/engine_helpers"
-	enginetypes "github.com/sila-chain/sila-erigon/execution/engineapi/engine_types"
+	"github.com/sila-chain/sila-erigon/execution/engineapi/silaEngine_helpers"
+	enginetypes "github.com/sila-chain/sila-erigon/execution/engineapi/silaEngine_types"
 	"github.com/sila-chain/sila-erigon/execution/protocol/rules/merge"
 	"github.com/sila-chain/sila-erigon/execution/types"
 )
@@ -169,9 +169,9 @@ func (cl *MockCl) StartBuilding(ctx context.Context, opts ...BlockBuildingOption
 }
 
 // GetBuiltPayload fetches the payload being built under the given id using the fork-appropriate
-// engine_getPayload version. It is the second half of BuildNewPayload.
+// silaEngine_getPayload version. It is the second half of BuildNewPayload.
 func (cl *MockCl) GetBuiltPayload(ctx context.Context, payloadId hexutil.Bytes) (*enginetypes.GetPayloadResponse, error) {
-	return RetryEngine(ctx, []enginetypes.EngineStatus{enginetypes.SyncingStatus}, []error{&engine_helpers.UnknownPayloadErr},
+	return RetryEngine(ctx, []enginetypes.EngineStatus{enginetypes.SyncingStatus}, []error{&silaEngine_helpers.UnknownPayloadErr},
 		func() (*enginetypes.GetPayloadResponse, enginetypes.EngineStatus, error) {
 			var r *enginetypes.GetPayloadResponse
 			var err error

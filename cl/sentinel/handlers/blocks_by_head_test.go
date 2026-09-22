@@ -44,7 +44,7 @@ import (
 
 func TestBlocksByHeadCountCap(t *testing.T) {
 	_, beaconCfg := clparams.GetConfigsByNetwork(1)
-	count := beaconCfg.MaxRequestBlocksSilaDeneb + 5
+	count := beaconCfg.MaxRequestBlocksDeneb + 5
 	blocks, roots := makeBlocksByHeadChain(t, 100, count)
 
 	store, stream := setupBlocksByHeadTest(t, blocks, nil)
@@ -52,10 +52,10 @@ func TestBlocksByHeadCountCap(t *testing.T) {
 
 	writeBlocksByHeadRequest(t, stream, roots[len(roots)-1], count)
 
-	got := readBlocksByHeadResponses(t, stream, int(beaconCfg.MaxRequestBlocksSilaDeneb))
-	require.Len(t, got, int(beaconCfg.MaxRequestBlocksSilaDeneb))
+	got := readBlocksByHeadResponses(t, stream, int(beaconCfg.MaxRequestBlocksDeneb))
+	require.Len(t, got, int(beaconCfg.MaxRequestBlocksDeneb))
 	require.Equal(t, blocks[len(blocks)-1].Block.Slot, got[0].Block.Slot)
-	require.Equal(t, blocks[len(blocks)-int(beaconCfg.MaxRequestBlocksSilaDeneb)].Block.Slot, got[len(got)-1].Block.Slot)
+	require.Equal(t, blocks[len(blocks)-int(beaconCfg.MaxRequestBlocksDeneb)].Block.Slot, got[len(got)-1].Block.Slot)
 	expectNoBlocksByHeadResponse(t, stream)
 }
 
@@ -140,7 +140,7 @@ func setupBlocksByHeadTest(
 		forkChoice = mock_services.NewForkChoiceStorageMock(t)
 	}
 
-	silClock := getSilClock(t)
+	silClock := getEthClock(t)
 	_, beaconCfg := clparams.GetConfigsByNetwork(1)
 	c := NewConsensusHandlers(
 		ctx,
@@ -169,7 +169,7 @@ func makeBlocksByHeadChain(t *testing.T, startSlot, count uint64) ([]*cltypes.Si
 	parentRoot := common.Hash{0x99}
 	blocks := make([]*cltypes.SignedBeaconBlock, 0, count)
 	roots := make([]common.Hash, 0, count)
-	for i := uint64(0); i < count; i++ {
+	for i := range count {
 		block := cltypes.NewSignedBeaconBlock(&clparams.SilaMainnetBeaconConfig, clparams.Phase0Version)
 		block.Block.Slot = startSlot + i
 		block.Block.StateRoot = common.Hash{byte(i + 1)}
@@ -193,16 +193,16 @@ func writeBlocksByHeadRequest(t *testing.T, stream network.Stream, root common.H
 	}
 	var reqBuf bytes.Buffer
 	require.NoError(t, ssz_snappy.EncodeAndWrite(&reqBuf, req))
-	_, err := stream.Write(common.Copy(reqBuf.Bytes()))
+	_, err := stream.Write(bytes.Clone(reqBuf.Bytes()))
 	require.NoError(t, err)
 }
 
 func readBlocksByHeadResponses(t *testing.T, stream network.Stream, count int) []*cltypes.SignedBeaconBlock {
 	t.Helper()
 
-	silClock := getSilClock(t)
+	silClock := getEthClock(t)
 	blocks := make([]*cltypes.SignedBeaconBlock, 0, count)
-	for i := 0; i < count; i++ {
+	for range count {
 		prefix := make([]byte, 1)
 		require.NoError(t, stream.SetReadDeadline(time.Now().Add(5*time.Second)))
 		_, err := io.ReadFull(stream, prefix)

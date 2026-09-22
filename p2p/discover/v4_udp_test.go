@@ -223,7 +223,7 @@ func TestUDPv4_responseTimeouts(t *testing.T) {
 		nilErr     = make(chan error, nReqs) // for requests that get a reply
 		timeoutErr = make(chan error, nReqs) // for requests that time out
 	)
-	for i := 0; i < nReqs; i++ {
+	for i := range nReqs {
 		// Create a matcher for a random request in udp.loop. Requests
 		// with ptype <= 128 will not get a reply and should time out.
 		// For all other requests, a reply is scheduled to arrive
@@ -255,7 +255,7 @@ func TestUDPv4_responseTimeouts(t *testing.T) {
 		recvDeadline        = time.After(20 * time.Second)
 		nTimeoutsRecv, nNil = 0, 0
 	)
-	for i := 0; i < nReqs; i++ {
+	for i := range nReqs {
 		select {
 		case err := <-timeoutErr:
 			if err != errTimeout {
@@ -311,7 +311,7 @@ func TestUDPv4_findnode(t *testing.T) {
 	nodes := &nodesByDistance{target: testTarget.ID()}
 	live := make(map[enode.ID]bool)
 	numCandidates := 2 * bucketSize
-	for i := 0; i < numCandidates; i++ {
+	for i := range numCandidates {
 		key := newkey()
 		ip := net.IP{10, 13, 0, byte(i)}
 		n := enode.NewV4(&key.PublicKey, ip, 0, 2000)
@@ -364,7 +364,7 @@ func TestUDPv4_findnodeLivenessCheck(t *testing.T) {
 
 	// Add nodes that have NOT been validated live.
 	numCandidates := bucketSize
-	for i := 0; i < numCandidates; i++ {
+	for i := range numCandidates {
 		key := newkey()
 		ip := net.IP{10, 13, 0, byte(i)}
 		n := enode.NewV4(&key.PublicKey, ip, 0, 2000)
@@ -472,6 +472,67 @@ func TestUDPv4_pingMatchIP(t *testing.T) {
 			Expiration: futureExp,
 		})
 	})
+}
+
+// endpointStatements exceeds enode's iptrackMinStatements, so a batch this size
+// moves the endpoint predictor once the statements are accepted.
+const endpointStatements = 20
+
+func TestUDPv4_unbondedPingDoesNotUpdateEndpoint(t *testing.T) {
+	test := newUDPTest(t)
+	defer test.close()
+
+	fallback := netip.MustParseAddrPort("192.0.2.1:30303")
+	test.udp.localNode.SetFallbackIP(net.IP(fallback.Addr().AsSlice()))
+	test.udp.localNode.SetFallbackUDP(int(fallback.Port()))
+	before := test.udp.localNode.Node()
+
+	claimed := netip.MustParseAddrPort("198.51.100.1:40404")
+	for i := range endpointStatements {
+		sender := netip.AddrPortFrom(netip.AddrFrom4([4]byte{10, 0, 2, byte(i + 1)}), 30303)
+		test.packetInFrom(nil, newkey(), sender, &v4wire.Ping{
+			From:       testRemote,
+			To:         v4wire.NewEndpoint(claimed, 0),
+			Version:    4,
+			Expiration: futureExp,
+		})
+	}
+
+	after := test.udp.localNode.Node()
+	if got := netip.AddrPortFrom(after.IPAddr(), uint16(after.UDP())); got != fallback {
+		t.Fatalf("local endpoint changed to %v, want %v", got, fallback)
+	}
+	if after.Seq() != before.Seq() {
+		t.Fatalf("local ENR sequence changed to %d, want %d", after.Seq(), before.Seq())
+	}
+}
+
+func TestUDPv4_bondedPingUpdatesEndpoint(t *testing.T) {
+	// Long PingInterval so table revalidation never fires an unsolicited PING,
+	// whose logging could otherwise race the test's completion.
+	test := newUDPTestWithConfig(t, Config{PingInterval: time.Hour})
+	defer test.close()
+
+	test.udp.localNode.SetFallbackIP(net.IP{192, 0, 2, 1})
+	test.udp.localNode.SetFallbackUDP(30303)
+
+	claimed := netip.MustParseAddrPort("198.51.100.1:40404")
+	for i := range endpointStatements {
+		key := newkey()
+		sender := netip.AddrPortFrom(netip.AddrFrom4([4]byte{10, 0, 2, byte(i + 1)}), 30303)
+		test.udp.db.UpdateLastPongReceived(v4wire.EncodePubkey(&key.PublicKey).ID(), sender.Addr(), time.Now())
+		test.packetInFrom(nil, key, sender, &v4wire.Ping{
+			From:       testRemote,
+			To:         v4wire.NewEndpoint(claimed, 0),
+			Version:    4,
+			Expiration: futureExp,
+		})
+	}
+
+	after := test.udp.localNode.Node()
+	if got := netip.AddrPortFrom(after.IPAddr(), uint16(after.UDP())); got != claimed {
+		t.Fatalf("local endpoint = %v, want %v", got, claimed)
+	}
 }
 
 func TestUDPv4_successfulPing(t *testing.T) {

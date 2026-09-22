@@ -21,7 +21,7 @@ import (
 	"context"
 	_ "embed"
 	"math"
-	"sort"
+	"slices"
 	"testing"
 
 	"github.com/spf13/afero"
@@ -83,7 +83,7 @@ func buildExAnteStore(tb testing.TB) *ForkChoiceStore {
 	em := beaconevents.NewEventEmitter()
 	gs, err := initial_state.GetGenesisState(1)
 	require.NoError(tb, err)
-	clk := sil_clock.NewSilaClock(gs.GenesisTime(), gs.GenesisValidatorsRoot(), cfg)
+	clk := sil_clock.NewEthereumClock(gs.GenesisTime(), gs.GenesisValidatorsRoot(), cfg)
 	bs := blob_storage.NewBlobStore(memdb.NewTestDB(tb, dbcfg.ChainDB), afero.NewMemMapFs(), math.MaxUint64, cfg, clk)
 	store, err := NewForkChoiceStore(clk, anchor, nil, pool.NewOperationsPool(cfg),
 		fork_graph.NewForkGraphDisk(anchor, nil, afero.NewMemMapFs(), beacon_router_configuration.RouterConfiguration{}),
@@ -255,7 +255,7 @@ func TestGloasWeightTreeDeltaMatchesFullScan(t *testing.T) {
 		roots = append(roots, r)
 	}
 	require.GreaterOrEqual(t, len(roots), 2)
-	sort.Slice(roots, func(i, j int) bool { return bytes.Compare(roots[i][:], roots[j][:]) < 0 })
+	slices.SortFunc(roots, func(a, b common.Hash) int { return bytes.Compare(a[:], b[:]) })
 
 	for n, vi := range voters {
 		target := roots[n%len(roots)]

@@ -17,8 +17,8 @@
 package forkchoice
 
 import (
+	"cmp"
 	"slices"
-	"sort"
 	"sync"
 	"sync/atomic"
 
@@ -38,7 +38,7 @@ import (
 	"github.com/sila-chain/sila-erigon/cl/phase1/forkchoice/optimistic"
 	"github.com/sila-chain/sila-erigon/cl/phase1/forkchoice/public_keys_registry"
 	"github.com/sila-chain/sila-erigon/cl/pool"
-	"github.com/sila-chain/sila-erigon/cl/transition/impl/sil2"
+	"github.com/sila-chain/sila-erigon/cl/transition/impl/eth2"
 	"github.com/sila-chain/sila-erigon/cl/utils/sil_clock"
 	"github.com/sila-chain/sila-erigon/cl/validator/validator_params"
 	"github.com/sila-chain/sila-erigon/common"
@@ -130,7 +130,7 @@ type ForkChoiceStore struct {
 	latestMessages    *latestMessagesStore
 	syncedDataManager *synced_data.SyncedDataManager
 	// We keep track of them so that we can forkchoice with EL.
-	sil2Roots *lru.Cache[common.Hash, common.Hash] // SIL2 root -> SIL1 hash
+	eth2Roots *lru.Cache[common.Hash, common.Hash] // ETH2 root -> ETH1 hash
 	// preverifid sizes and other data collection
 	preverifiedSizes    *lru.Cache[common.Hash, preverifiedAppendListsSizes]
 	finalityCheckpoints *lru.Cache[common.Hash, finalityCheckpoints]
@@ -244,7 +244,7 @@ func NewForkChoiceStore(
 		return nil, err
 	}
 
-	sil2Roots, err := lru.New[common.Hash, common.Hash](checkpointsPerCache)
+	eth2Roots, err := lru.New[common.Hash, common.Hash](checkpointsPerCache)
 	if err != nil {
 		return nil, err
 	}
@@ -338,14 +338,14 @@ func NewForkChoiceStore(
 	r := solid.NewHashVector(int(anchorState.BeaconConfig().EpochsPerHistoricalVector))
 	anchorState.RandaoMixes().CopyTo(r)
 	randaoMixesLists.Add(anchorRoot, r)
-	// Seed the sil2Root→sil1Hash mapping for the anchor block so that
+	// Seed the eth2Root→eth1Hash mapping for the anchor block so that
 	// fork choice can resolve the EL genesis hash at startup.
 	anchorExecHeader := anchorState.LatestExecutionPayloadHeader()
 	if anchorExecHeader != nil && anchorExecHeader.BlockHash != (common.Hash{}) {
-		sil2Roots.Add(anchorRoot, anchorExecHeader.BlockHash)
+		eth2Roots.Add(anchorRoot, anchorExecHeader.BlockHash)
 		// Also map the zero hash → EL genesis for the finalized checkpoint
 		// which starts as zero at genesis.
-		sil2Roots.Add(common.Hash{}, anchorExecHeader.BlockHash)
+		eth2Roots.Add(common.Hash{}, anchorExecHeader.BlockHash)
 	}
 
 	headSet := make(map[common.Hash]struct{})
@@ -354,7 +354,7 @@ func NewForkChoiceStore(
 		forkGraph:                      forkGraph,
 		equivocatingIndicies:           make([]byte, anchorState.ValidatorLength(), anchorState.ValidatorLength()*2),
 		latestMessages:                 newLatestMessagesStore(anchorState.ValidatorLength()),
-		sil2Roots:                      sil2Roots,
+		eth2Roots:                      eth2Roots,
 		engine:                         engine,
 		operationsPool:                 operationsPool,
 		beaconCfg:                      anchorState.BeaconConfig(),
@@ -579,25 +579,25 @@ func (f *ForkChoiceStore) Engine() execution_client.ExecutionEngine {
 }
 
 // FinalizedCheckpoint returns justified checkpoint
-func (f *ForkChoiceStore) GetSil1Hash(sil2Root common.Hash) common.Hash {
+func (f *ForkChoiceStore) GetEth1Hash(eth2Root common.Hash) common.Hash {
 	f.mu.RLock()
 	defer f.mu.RUnlock()
-	ret, _ := f.sil2Roots.Get(sil2Root)
+	ret, _ := f.eth2Roots.Get(eth2Root)
 	return ret
 }
 
 // GetFinalizedExecutionHash returns the EL block hash for a finalized/justified checkpoint.
 // For Gloas+ blocks, uses parent_block_hash from the bid instead of the payload header hash.
-func (f *ForkChoiceStore) GetFinalizedExecutionHash(sil2Root common.Hash) common.Hash {
+func (f *ForkChoiceStore) GetFinalizedExecutionHash(eth2Root common.Hash) common.Hash {
 	f.mu.RLock()
 	defer f.mu.RUnlock()
-	block, ok := f.forkGraph.GetBlock(sil2Root)
+	block, ok := f.forkGraph.GetBlock(eth2Root)
 	if ok && block != nil && block.Block.Body.Version >= clparams.GloasVersion {
 		if bid := block.Block.Body.GetSignedExecutionPayloadBid(); bid != nil && bid.Message != nil {
 			return bid.Message.ParentBlockHash
 		}
 	}
-	ret, _ := f.sil2Roots.Get(sil2Root)
+	ret, _ := f.eth2Roots.Get(eth2Root)
 	return ret
 }
 
@@ -653,7 +653,7 @@ func (f *ForkChoiceStore) GetSyncCommittees(period uint64) (*solid.SyncCommittee
 	return f.forkGraph.GetSyncCommittees(period)
 }
 
-func (f *ForkChoiceStore) BlockRewards(root common.Hash) (*sil2.BlockRewardsCollector, bool) {
+func (f *ForkChoiceStore) BlockRewards(root common.Hash) (*eth2.BlockRewardsCollector, bool) {
 	return f.forkGraph.GetBlockRewards(root)
 }
 
@@ -721,7 +721,7 @@ func (f *ForkChoiceStore) ForkNodes() []ForkNode {
 		if !has {
 			continue
 		}
-		blockHash, _ := f.sil2Roots.Get(blockRoot)
+		blockHash, _ := f.eth2Roots.Get(blockRoot)
 
 		forkNodes = append(forkNodes, ForkNode{
 			Weight:         weight,
@@ -734,8 +734,8 @@ func (f *ForkChoiceStore) ForkNodes() []ForkNode {
 			ExecutionBlock: blockHash,
 		})
 	}
-	sort.Slice(forkNodes, func(i, j int) bool {
-		return forkNodes[i].Slot < forkNodes[j].Slot
+	slices.SortFunc(forkNodes, func(a, b ForkNode) int {
+		return cmp.Compare(a.Slot, b.Slot)
 	})
 	return forkNodes
 }

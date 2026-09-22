@@ -32,7 +32,7 @@ import (
 	"github.com/sila-chain/sila-erigon/db/kv/membatchwithdb"
 	"github.com/sila-chain/sila-erigon/db/rawdb"
 	"github.com/sila-chain/sila-erigon/db/state/execctx"
-	"github.com/sila-chain/sila-erigon/execution/engineapi/engine_types"
+	"github.com/sila-chain/sila-erigon/execution/engineapi/silaEngine_types"
 	"github.com/sila-chain/sila-erigon/execution/protocol/rules"
 	"github.com/sila-chain/sila-erigon/execution/stagedsync/stages"
 	"github.com/sila-chain/sila-erigon/execution/types"
@@ -158,15 +158,17 @@ type HasDiff interface {
 	Diff() (*membatchwithdb.MemoryDiff, error)
 }
 
-// ValidatePayload returns whether a payload is valid or invalid, or if cannot be determined, it will be accepted.
-// if the payload extends the canonical chain, then we stack it in extendingFork without any unwind.
-// if the payload is a fork then we unwind to the point where the fork meets the canonical chain, and there we check whether it is valid.
-// if for any reason none of the actions above can be performed due to lack of information, we accept the payload and avoid validation.
-func (fv *ForkValidator) ValidatePayload(ctx context.Context, sd *execctx.SharedDomains, tx kv.TemporalRwTx, header *types.Header, body *types.RawBody, logger log.Logger) (status engine_types.EngineStatus, latestValidHash common.Hash, validationError error, criticalError error) {
+// ValidatePayload checks a payload against canonical state. It validates a
+// fork after staging an unwind to the common canonical ancestor and accepts a
+// payload when required chain data is unavailable. Before a fork unwind it
+// invokes ensureReadAheadSuspended, which must idempotently acquire a
+// caller-owned suspension lasting until validation stops reading staged state;
+// an acquisition error aborts validation before the unwind.
+func (fv *ForkValidator) ValidatePayload(ctx context.Context, sd *execctx.SharedDomains, tx kv.TemporalRwTx, header *types.Header, body *types.RawBody, ensureReadAheadSuspended func() error, logger log.Logger) (status silaEngine_types.EngineStatus, latestValidHash common.Hash, validationError error, criticalError error) {
 	fv.lock.Lock()
 	defer fv.lock.Unlock()
 	if fv.executor == nil {
-		status = engine_types.AcceptedStatus
+		status = silaEngine_types.AcceptedStatus
 		return
 	}
 	hash := header.Hash()
@@ -174,14 +176,14 @@ func (fv *ForkValidator) ValidatePayload(ctx context.Context, sd *execctx.Shared
 
 	// If the block is stored within the side fork it means it was already validated.
 	if _, ok := fv.validHashes.Get(hash); ok {
-		status = engine_types.ValidStatus
+		status = silaEngine_types.ValidStatus
 		latestValidHash = hash
 		return
 	}
 
 	// if the block is not in range of maxReorgDepth from head then we do not validate it.
 	if math.AbsoluteDifference(fv.currentHeight, header.Number.Uint64()) > fv.maxReorgDepth {
-		status = engine_types.AcceptedStatus
+		status = silaEngine_types.AcceptedStatus
 		return
 	}
 	var foundCanonical bool
@@ -190,7 +192,7 @@ func (fv *ForkValidator) ValidatePayload(ctx context.Context, sd *execctx.Shared
 		return
 	}
 	if foundCanonical {
-		status = engine_types.ValidStatus
+		status = silaEngine_types.ValidStatus
 		latestValidHash = header.Hash()
 		return
 	}
@@ -217,7 +219,7 @@ func (fv *ForkValidator) ValidatePayload(ctx context.Context, sd *execctx.Shared
 		}
 		if header == nil {
 			// We miss some components so we did not check validity.
-			status = engine_types.AcceptedStatus
+			status = silaEngine_types.AcceptedStatus
 			return
 		}
 		body, criticalError = fv.blockReader.BodyWithTransactions(fv.ctx, tx, currentHash, unwindPoint)
@@ -244,6 +246,11 @@ func (fv *ForkValidator) ValidatePayload(ctx context.Context, sd *execctx.Shared
 	if unwindPoint == fv.currentHeight {
 		unwindPoint = 0
 	}
+	if unwindPoint != 0 {
+		if criticalError = ensureReadAheadSuspended(); criticalError != nil {
+			return
+		}
+	}
 	if fv.sharedDom != nil {
 		fv.sharedDom.Close()
 	}
@@ -259,7 +266,7 @@ func (fv *ForkValidator) ValidatePayload(ctx context.Context, sd *execctx.Shared
 		fv.validateAndStorePayload(fv.ctx, fv.sharedDom, tx, header, body, unwindPoint, headersChain, bodiesChain)
 
 	if fv.sharedDom != nil &&
-		(criticalError != nil || status == engine_types.InvalidStatus) {
+		(criticalError != nil || status == silaEngine_types.InvalidStatus) {
 		fv.sharedDom.Close()
 		fv.sharedDom = nil
 	}
@@ -288,7 +295,7 @@ func (fv *ForkValidator) ClearWithUnwind() {
 
 // validateAndStorePayload validate and store a payload fork chain if such chain results valid.
 func (fv *ForkValidator) validateAndStorePayload(ctx context.Context, sd *execctx.SharedDomains, tx kv.TemporalRwTx, header *types.Header, body *types.RawBody, unwindPoint uint64, headersChain []*types.Header, bodiesChain []*types.RawBody,
-) (status engine_types.EngineStatus, latestValidHash common.Hash, validationError error, criticalError error) {
+) (status silaEngine_types.EngineStatus, latestValidHash common.Hash, validationError error, criticalError error) {
 	start := time.Now()
 	headersChain = append(headersChain, header)
 	bodiesChain = append(bodiesChain, body)
@@ -323,7 +330,7 @@ func (fv *ForkValidator) validateAndStorePayload(ctx context.Context, sd *execct
 			criticalError = fmt.Errorf("canonical hash not found: %d", latestValidNumber)
 			return
 		}
-		status = engine_types.InvalidStatus
+		status = silaEngine_types.InvalidStatus
 		fv.extendingForkHeadHash = common.Hash{}
 		fv.extendingForkNumber = 0
 		return
@@ -335,7 +342,7 @@ func (fv *ForkValidator) validateAndStorePayload(ctx context.Context, sd *execct
 		return //nolint:nilnesserr
 	}
 
-	status = engine_types.ValidStatus
+	status = silaEngine_types.ValidStatus
 	return
 }
 

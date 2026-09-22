@@ -23,9 +23,9 @@ func TestChainTomlGitHubURL(t *testing.T) {
 		branch, chain string
 		want          string
 	}{
-		{"release/3.4", "sila-mainnet", "https://raw.githubusercontent.com/sila-chain/sila-erigon-snapshot/release/3.4/sila-mainnet.toml"},
-		{"main", "chiado", "https://raw.githubusercontent.com/sila-chain/sila-erigon-snapshot/main/chiado.toml"},
-		{"release/3.4", "gnosis", "https://raw.githubusercontent.com/sila-chain/sila-erigon-snapshot/release/3.4/gnosis.toml"},
+		{"release/3.4", "sila-mainnet", "https://raw.githubusercontent.com/erigontech/erigon-snapshot/release/3.4/sila-mainnet.toml"},
+		{"main", "chiado", "https://raw.githubusercontent.com/erigontech/erigon-snapshot/main/chiado.toml"},
+		{"release/3.4", "gnosis", "https://raw.githubusercontent.com/erigontech/erigon-snapshot/release/3.4/gnosis.toml"},
 	}
 	for _, tt := range tests {
 		if got := ChainTomlGitHubURL(tt.branch, tt.chain); got != tt.want {

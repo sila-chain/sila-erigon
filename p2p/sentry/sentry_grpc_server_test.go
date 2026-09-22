@@ -186,7 +186,7 @@ func createDummyStatusData(networkID uint64, bestHash common.Hash, totalDifficul
 	}
 }
 
-func TestHandShake69_SIL69ToSIL69(t *testing.T) {
+func TestHandShake69_ETH69ToETH69(t *testing.T) {
 	t.Parallel()
 	assert := assert.New(t)
 	require := require.New(t)
@@ -206,8 +206,8 @@ func TestHandShake69_SIL69ToSIL69(t *testing.T) {
 	)
 
 	// Simulate Sentry 2 sending its status to Sentry 1
-	sentry2SilStatus := &sil.StatusPacket69{
-		ProtocolVersion: direct.SIL69,
+	sentry2EthStatus := &sil.StatusPacket69{
+		ProtocolVersion: direct.ETH69,
 		NetworkID:       sentry2Status.NetworkId,
 		Genesis:         gointerfaces.ConvertH256ToHash(sentry2Status.ForkData.Genesis),
 		ForkID:          forkid.NewIDFromForks(sentry2Status.ForkData.HeightForks, sentry2Status.ForkData.TimeForks, gointerfaces.ConvertH256ToHash(sentry2Status.ForkData.Genesis), sentry2Status.MaxBlockHeight, sentry2Status.MaxBlockTime),
@@ -215,15 +215,15 @@ func TestHandShake69_SIL69ToSIL69(t *testing.T) {
 		LatestBlock:     sentry2Status.MaxBlockHeight,
 		LatestBlockHash: gointerfaces.ConvertH256ToHash(sentry2Status.BestHash),
 	}
-	sentry2StatusBytes, err := rlp.EncodeToBytes(sentry2SilStatus)
+	sentry2StatusBytes, err := rlp.EncodeToBytes(sentry2EthStatus)
 	require.NoError(err)
 	err = sentry2RW.WriteMsg(p2p.Msg{Code: sil.StatusMsg, Size: uint32(len(sentry2StatusBytes)), Payload: bytes.NewReader(sentry2StatusBytes)})
 	require.NoError(err)
 	sentry1RW.WriteToReadBuffer(sentry2RW.ReadAllWritten())
 
 	// Simulate Sentry 1 sending its status to Sentry 2
-	sentry1SilStatus := &sil.StatusPacket69{
-		ProtocolVersion: direct.SIL69,
+	sentry1EthStatus := &sil.StatusPacket69{
+		ProtocolVersion: direct.ETH69,
 		NetworkID:       sentry1Status.NetworkId,
 		Genesis:         gointerfaces.ConvertH256ToHash(sentry1Status.ForkData.Genesis),
 		ForkID:          forkid.NewIDFromForks(sentry1Status.ForkData.HeightForks, sentry1Status.ForkData.TimeForks, gointerfaces.ConvertH256ToHash(sentry1Status.ForkData.Genesis), sentry1Status.MaxBlockHeight, sentry1Status.MaxBlockTime),
@@ -231,30 +231,26 @@ func TestHandShake69_SIL69ToSIL69(t *testing.T) {
 		LatestBlock:     sentry1Status.MaxBlockHeight,
 		LatestBlockHash: gointerfaces.ConvertH256ToHash(sentry1Status.BestHash),
 	}
-	sentry1StatusBytes, err := rlp.EncodeToBytes(sentry1SilStatus)
+	sentry1StatusBytes, err := rlp.EncodeToBytes(sentry1EthStatus)
 	require.NoError(err)
 	err = sentry1RW.WriteMsg(p2p.Msg{Code: sil.StatusMsg, Size: uint32(len(sentry1StatusBytes)), Payload: bytes.NewReader(sentry1StatusBytes)})
 	require.NoError(err)
 	sentry2RW.WriteToReadBuffer(sentry1RW.ReadAllWritten())
 
-	// Run SIL69 handshake for Sentry 1 in a goroutine
+	// Run ETH69 handshake for Sentry 1 in a goroutine
 	var reply69_1 *sil.StatusPacket69
 	var peerErr1 *p2p.PeerError
 	wg := sync.WaitGroup{}
-	wg.Add(1)
-	go func() {
-		defer wg.Done()
-		reply69_1, peerErr1 = handShake[sil.StatusPacket69](ctx, sentry1Status, sentry1RW, direct.SIL69, direct.SIL69, encodeStatusPacket69, compatStatusPacket69, handshakeTimeout)
-	}()
+	wg.Go(func() {
+		reply69_1, peerErr1 = handShake[sil.StatusPacket69](ctx, sentry1Status, sentry1RW, direct.ETH69, direct.ETH69, encodeStatusPacket69, compatStatusPacket69, handshakeTimeout)
+	})
 
-	// Run SIL69 handshake for Sentry 2 in a goroutine
+	// Run ETH69 handshake for Sentry 2 in a goroutine
 	var reply69_2 *sil.StatusPacket69
 	var peerErr2 *p2p.PeerError
-	wg.Add(1)
-	go func() {
-		defer wg.Done()
-		reply69_2, peerErr2 = handShake[sil.StatusPacket69](ctx, sentry2Status, sentry2RW, direct.SIL69, direct.SIL69, encodeStatusPacket69, compatStatusPacket69, handshakeTimeout)
-	}()
+	wg.Go(func() {
+		reply69_2, peerErr2 = handShake[sil.StatusPacket69](ctx, sentry2Status, sentry2RW, direct.ETH69, direct.ETH69, encodeStatusPacket69, compatStatusPacket69, handshakeTimeout)
+	})
 
 	wg.Wait()
 
@@ -276,43 +272,43 @@ func TestHandShake69_SIL69ToSIL69(t *testing.T) {
 	assert.NotEmpty(sentBytes2)
 }
 
-func TestHandShake69_SIL69ToSIL68(t *testing.T) {
+func TestHandShake69_ETH69ToETH68(t *testing.T) {
 	t.Parallel()
 	assert := assert.New(t)
 	require := require.New(t)
 
 	ctx := t.Context()
 
-	// Sentry 1 (SIL69 initiator)
+	// Sentry 1 (ETH69 initiator)
 	sentry1RW := NewMockMsgReadWriter()
 	sentry1Status := createDummyStatusData(
 		1, common.HexToHash("0x111"), big.NewInt(100), common.HexToHash("0xabc"), 1, 100,
 	)
 
-	// Sentry 2 (SIL68 responder)
+	// Sentry 2 (ETH68 responder)
 	sentry2RW := NewMockMsgReadWriter()
 	sentry2Status := createDummyStatusData(
 		1, common.HexToHash("0x222"), big.NewInt(90), common.HexToHash("0xabc"), 0, 90,
 	)
 
-	// Simulate Sentry 2 (SIL68) sending its status to Sentry 1 (SIL69)
-	sentry2SilStatus := &sil.StatusPacket{
-		ProtocolVersion: direct.SIL68,
+	// Simulate Sentry 2 (ETH68) sending its status to Sentry 1 (ETH69)
+	sentry2EthStatus := &sil.StatusPacket{
+		ProtocolVersion: direct.ETH68,
 		NetworkID:       sentry2Status.NetworkId,
 		TD:              gointerfaces.ConvertH256ToUint256Int(sentry2Status.TotalDifficulty).ToBig(),
 		Head:            gointerfaces.ConvertH256ToHash(sentry2Status.BestHash),
 		Genesis:         gointerfaces.ConvertH256ToHash(sentry2Status.ForkData.Genesis),
 		ForkID:          forkid.NewIDFromForks(sentry2Status.ForkData.HeightForks, sentry2Status.ForkData.TimeForks, gointerfaces.ConvertH256ToHash(sentry2Status.ForkData.Genesis), sentry2Status.MaxBlockHeight, sentry2Status.MaxBlockTime),
 	}
-	sentry2StatusBytes, err := rlp.EncodeToBytes(sentry2SilStatus)
+	sentry2StatusBytes, err := rlp.EncodeToBytes(sentry2EthStatus)
 	require.NoError(err)
 	err = sentry2RW.WriteMsg(p2p.Msg{Code: sil.StatusMsg, Size: uint32(len(sentry2StatusBytes)), Payload: bytes.NewReader(sentry2StatusBytes)})
 	require.NoError(err)
 	sentry1RW.WriteToReadBuffer(sentry2RW.ReadAllWritten())
 
-	// Simulate Sentry 1 (SIL69) sending its status to Sentry 2 (SIL68)
-	sentry1SilStatus := &sil.StatusPacket69{
-		ProtocolVersion: direct.SIL69,
+	// Simulate Sentry 1 (ETH69) sending its status to Sentry 2 (ETH68)
+	sentry1EthStatus := &sil.StatusPacket69{
+		ProtocolVersion: direct.ETH69,
 		NetworkID:       sentry1Status.NetworkId,
 		Genesis:         gointerfaces.ConvertH256ToHash(sentry1Status.ForkData.Genesis),
 		ForkID:          forkid.NewIDFromForks(sentry1Status.ForkData.HeightForks, sentry1Status.ForkData.TimeForks, gointerfaces.ConvertH256ToHash(sentry1Status.ForkData.Genesis), sentry1Status.MaxBlockHeight, sentry1Status.MaxBlockTime),
@@ -320,31 +316,28 @@ func TestHandShake69_SIL69ToSIL68(t *testing.T) {
 		LatestBlock:     sentry1Status.MaxBlockHeight,
 		LatestBlockHash: gointerfaces.ConvertH256ToHash(sentry1Status.BestHash),
 	}
-	sentry1StatusBytes, err := rlp.EncodeToBytes(sentry1SilStatus)
+	sentry1StatusBytes, err := rlp.EncodeToBytes(sentry1EthStatus)
 	require.NoError(err)
 	err = sentry1RW.WriteMsg(p2p.Msg{Code: sil.StatusMsg, Size: uint32(len(sentry1StatusBytes)), Payload: bytes.NewReader(sentry1StatusBytes)})
 	require.NoError(err)
 	sentry2RW.WriteToReadBuffer(sentry1RW.ReadAllWritten())
 
-	// Run SIL69/SIL68 handshakes on both sides
+	// Run ETH69/ETH68 handshakes on both sides
 	wg := sync.WaitGroup{}
-	wg.Add(2)
 	var peerErr1 *p2p.PeerError
 	var peerErr2 *p2p.PeerError
 
-	go func() {
-		defer wg.Done()
-		_, peerErr1 = handShake[sil.StatusPacket69](ctx, sentry1Status, sentry1RW, direct.SIL69, direct.SIL68, encodeStatusPacket69, compatStatusPacket69, handshakeTimeout)
-	}()
+	wg.Go(func() {
+		_, peerErr1 = handShake[sil.StatusPacket69](ctx, sentry1Status, sentry1RW, direct.ETH69, direct.ETH68, encodeStatusPacket69, compatStatusPacket69, handshakeTimeout)
+	})
 
-	go func() {
-		defer wg.Done()
-		_, peerErr2 = handShake[sil.StatusPacket](ctx, sentry2Status, sentry2RW, direct.SIL68, direct.SIL68, encodeStatusPacket, compatStatusPacket, handshakeTimeout)
-	}()
+	wg.Go(func() {
+		_, peerErr2 = handShake[sil.StatusPacket](ctx, sentry2Status, sentry2RW, direct.ETH68, direct.ETH68, encodeStatusPacket, compatStatusPacket, handshakeTimeout)
+	})
 
 	wg.Wait()
 
-	// fails because it expects SIL69 status but receives SIL68
+	// fails because it expects ETH69 status but receives ETH68
 	assert.NotNil(peerErr1)
 	assert.NotNil(peerErr2)
 }
@@ -409,7 +402,7 @@ func (rw *RLPReadWriter) ReadAllWritten() []byte {
 	return b
 }
 
-func TestHandShake69_SIL69ToSIL69_WithRLP(t *testing.T) {
+func TestHandShake69_ETH69ToETH69_WithRLP(t *testing.T) {
 	t.Parallel()
 	assert := assert.New(t)
 
@@ -429,21 +422,18 @@ func TestHandShake69_SIL69ToSIL69_WithRLP(t *testing.T) {
 
 	// Simulate the connection: Sentry1 writes to Sentry2's read channel, and vice versa
 	var wg sync.WaitGroup
-	wg.Add(2)
 
 	var reply1 *sil.StatusPacket69
 	var peerErr1 *p2p.PeerError
-	go func() {
-		defer wg.Done()
-		reply1, peerErr1 = handShake[sil.StatusPacket69](ctx, sentry1Status, sentry1RW, direct.SIL69, direct.SIL69, encodeStatusPacket69, compatStatusPacket69, handshakeTimeout)
-	}()
+	wg.Go(func() {
+		reply1, peerErr1 = handShake[sil.StatusPacket69](ctx, sentry1Status, sentry1RW, direct.ETH69, direct.ETH69, encodeStatusPacket69, compatStatusPacket69, handshakeTimeout)
+	})
 
 	var reply2 *sil.StatusPacket69
 	var peerErr2 *p2p.PeerError
-	go func() {
-		defer wg.Done()
-		reply2, peerErr2 = handShake[sil.StatusPacket69](ctx, sentry2Status, sentry2RW, direct.SIL69, direct.SIL69, encodeStatusPacket69, compatStatusPacket69, handshakeTimeout)
-	}()
+	wg.Go(func() {
+		reply2, peerErr2 = handShake[sil.StatusPacket69](ctx, sentry2Status, sentry2RW, direct.ETH69, direct.ETH69, encodeStatusPacket69, compatStatusPacket69, handshakeTimeout)
+	})
 
 	// Exchange messages between the two RLPReadWriters
 	// This simulates the underlying network communication
@@ -480,38 +470,35 @@ func TestHandShake69_SIL69ToSIL69_WithRLP(t *testing.T) {
 	assert.NotEmpty(sentBytes2)
 }
 
-func TestHandShake_SIL69ToSIL68_WithRLP(t *testing.T) {
+func TestHandShake_ETH69ToETH68_WithRLP(t *testing.T) {
 	t.Parallel()
 	assert := assert.New(t)
 
 	ctx := t.Context()
 
-	// Sentry 1 (SIL69 initiator)
+	// Sentry 1 (ETH69 initiator)
 	sentry1RW := NewRLPReadWriter()
 	sentry1Status := createDummyStatusData(
 		1, common.HexToHash("0x111"), big.NewInt(100), common.HexToHash("0xabc"), 1, 100,
 	)
 
-	// Sentry 2 (SIL68 responder)
+	// Sentry 2 (ETH68 responder)
 	sentry2RW := NewRLPReadWriter()
 	sentry2Status := createDummyStatusData(
 		1, common.HexToHash("0x222"), big.NewInt(90), common.HexToHash("0xabc"), 0, 90,
 	)
 
 	var wg sync.WaitGroup
-	wg.Add(2)
 	var peerErr1 *p2p.PeerError
 	var peerErr2 *p2p.PeerError
 
-	go func() {
-		defer wg.Done()
-		_, peerErr1 = handShake[sil.StatusPacket69](ctx, sentry1Status, sentry1RW, direct.SIL69, direct.SIL68, encodeStatusPacket69, compatStatusPacket69, handshakeTimeout)
-	}()
+	wg.Go(func() {
+		_, peerErr1 = handShake[sil.StatusPacket69](ctx, sentry1Status, sentry1RW, direct.ETH69, direct.ETH68, encodeStatusPacket69, compatStatusPacket69, handshakeTimeout)
+	})
 
-	go func() {
-		defer wg.Done()
-		_, peerErr2 = handShake[sil.StatusPacket](ctx, sentry2Status, sentry2RW, direct.SIL68, direct.SIL68, encodeStatusPacket, compatStatusPacket, handshakeTimeout)
-	}()
+	wg.Go(func() {
+		_, peerErr2 = handShake[sil.StatusPacket](ctx, sentry2Status, sentry2RW, direct.ETH68, direct.ETH68, encodeStatusPacket, compatStatusPacket, handshakeTimeout)
+	})
 
 	// Exchange messages between the two RLPReadWriters
 	go func() {
@@ -583,7 +570,7 @@ func TestForkIDSplit68(t *testing.T) {
 	if testing.Short() {
 		t.Skip("slow test")
 	}
-	testForkIDSplit(t, direct.SIL68)
+	testForkIDSplit(t, direct.ETH68)
 }
 
 func testForkIDSplit(t *testing.T, protocol uint) {
@@ -629,7 +616,7 @@ func testForkIDSplit(t *testing.T, protocol uint) {
 	startHandshake(ctx, s1.GetStatus(), p2pNoFork, protocol, errc)
 	startHandshake(ctx, s2.GetStatus(), p2pProFork, protocol, errc)
 
-	for i := 0; i < 2; i++ {
+	for range 2 {
 		select {
 		case err := <-errc:
 			if err != nil {
@@ -647,7 +634,7 @@ func testForkIDSplit(t *testing.T, protocol uint) {
 	startHandshake(ctx, s1.GetStatus(), p2pNoFork, protocol, errc)
 	startHandshake(ctx, s2.GetStatus(), p2pProFork, protocol, errc)
 
-	for i := 0; i < 2; i++ {
+	for range 2 {
 		select {
 		case err := <-errc:
 			if err != nil {
@@ -667,7 +654,7 @@ func testForkIDSplit(t *testing.T, protocol uint) {
 	startHandshake(ctx, s2.GetStatus(), p2pProFork, protocol, errc)
 
 	var successes int
-	for i := 0; i < 2; i++ {
+	for range 2 {
 		select {
 		case err := <-errc:
 			if err == nil {
@@ -711,10 +698,10 @@ func TestSentryServerImpl_SetStatusInitPanic(t *testing.T) {
 	}
 }
 
-// newTestPeerInfoWithSil creates a PeerInfo backed by a *p2p.Peer that has
-// the sil protocol in its running map (so WaitForSil won't fail) and marks
+// newTestPeerInfoWithEth creates a PeerInfo backed by a *p2p.Peer that has
+// the sil protocol in its running map (so WaitForEth won't fail) and marks
 // the sil handshake as already completed.
-func newTestPeerInfoWithSil(t *testing.T) (*PeerInfo, [64]byte) {
+func newTestPeerInfoWithEth(t *testing.T) (*PeerInfo, [64]byte) {
 	t.Helper()
 	var pubkey [64]byte
 	pubkey[0] = 0x01
@@ -722,10 +709,10 @@ func newTestPeerInfoWithSil(t *testing.T) (*PeerInfo, [64]byte) {
 	copy(id[:], pubkey[:])
 
 	caps := []p2p.Cap{
-		{Name: sil.ProtocolName, Version: direct.SIL68},
+		{Name: sil.ProtocolName, Version: direct.ETH68},
 	}
 	protocols := []p2p.Protocol{
-		{Name: sil.ProtocolName, Version: direct.SIL68, Length: sil.ProtocolLengths[direct.SIL68]},
+		{Name: sil.ProtocolName, Version: direct.ETH68, Length: sil.ProtocolLengths[direct.ETH68]},
 	}
 	peer := p2p.NewPeerWithProtocols(id, pubkey, "test-peer", caps, protocols, false)
 
@@ -735,9 +722,9 @@ func newTestPeerInfoWithSil(t *testing.T) (*PeerInfo, [64]byte) {
 	pi := NewPeerInfo(peer)
 	// Stop the per-peer worker goroutine started by NewPeerInfo.
 	t.Cleanup(pi.Close)
-	pi.SetSilRw(rw)
-	// Mark sil handshake as done so WaitForSil returns immediately.
-	pi.SetSilProtocol(direct.SIL68)
+	pi.SetEthRw(rw)
+	// Mark sil handshake as done so WaitForEth returns immediately.
+	pi.SetEthProtocol(direct.ETH68)
 
 	return pi, pubkey
 }
@@ -750,7 +737,7 @@ func newTestPeerInfoWithSil(t *testing.T) (*PeerInfo, [64]byte) {
 func TestRunWitPeer_MalformedNewWitnessMsg(t *testing.T) {
 	t.Parallel()
 
-	peerInfo, peerID := newTestPeerInfoWithSil(t)
+	peerInfo, peerID := newTestPeerInfoWithEth(t)
 
 	rw := NewRLPReadWriter()
 	t.Cleanup(rw.Close)
@@ -788,7 +775,7 @@ func TestRunWitPeer_MalformedNewWitnessMsg(t *testing.T) {
 func TestRunWitPeer_MalformedNewWitnessHashesMsg(t *testing.T) {
 	t.Parallel()
 
-	peerInfo, peerID := newTestPeerInfoWithSil(t)
+	peerInfo, peerID := newTestPeerInfoWithEth(t)
 
 	rw := NewRLPReadWriter()
 	t.Cleanup(rw.Close)
@@ -843,7 +830,7 @@ func freshNewBlockHashesMsg(t *testing.T, entries int) p2p.Msg {
 func TestRunPeer_OversizedNewBlockHashesKicksPeer(t *testing.T) {
 	t.Parallel()
 
-	peerInfo, peerID := newTestPeerInfoWithSil(t)
+	peerInfo, peerID := newTestPeerInfoWithEth(t)
 	rw := NewRLPReadWriter()
 	t.Cleanup(rw.Close)
 	logger := log.Root()
@@ -859,7 +846,7 @@ func TestRunPeer_OversizedNewBlockHashesKicksPeer(t *testing.T) {
 		Payload: io.NopCloser(bytes.NewReader(oversize)),
 	}
 
-	peerCap := p2p.Cap{Name: sil.ProtocolName, Version: direct.SIL68}
+	peerCap := p2p.Cap{Name: sil.ProtocolName, Version: direct.ETH68}
 	errCh := make(chan *p2p.PeerError, 1)
 	go func() {
 		errCh <- runPeer(t.Context(), peerID, peerCap, rw, peerInfo, send, hasSubscribers, logger)
@@ -886,7 +873,7 @@ func TestRunPeer_OversizedNewBlockHashesKicksPeer(t *testing.T) {
 func TestRunPeer_TooManyNewBlockHashesEntriesKicksPeer(t *testing.T) {
 	t.Parallel()
 
-	peerInfo, peerID := newTestPeerInfoWithSil(t)
+	peerInfo, peerID := newTestPeerInfoWithEth(t)
 	rw := NewRLPReadWriter()
 	t.Cleanup(rw.Close)
 	logger := log.Root()
@@ -899,7 +886,7 @@ func TestRunPeer_TooManyNewBlockHashesEntriesKicksPeer(t *testing.T) {
 	require.LessOrEqual(t, int(msg.Size), maxNewBlockHashesBytes, "packet must pass the byte cap to exercise the entry cap")
 	rw.readCh <- msg
 
-	peerCap := p2p.Cap{Name: sil.ProtocolName, Version: direct.SIL68}
+	peerCap := p2p.Cap{Name: sil.ProtocolName, Version: direct.ETH68}
 	errCh := make(chan *p2p.PeerError, 1)
 	go func() {
 		errCh <- runPeer(t.Context(), peerID, peerCap, rw, peerInfo, send, hasSubscribers, logger)
@@ -925,7 +912,7 @@ func TestRunPeer_TooManyNewBlockHashesEntriesKicksPeer(t *testing.T) {
 func TestRunPeer_NewBlockHashesFloodKicksPeer(t *testing.T) {
 	t.Parallel()
 
-	peerInfo, peerID := newTestPeerInfoWithSil(t)
+	peerInfo, peerID := newTestPeerInfoWithEth(t)
 	rw := NewRLPReadWriter()
 	t.Cleanup(rw.Close)
 	logger := log.Root()
@@ -933,7 +920,7 @@ func TestRunPeer_NewBlockHashesFloodKicksPeer(t *testing.T) {
 	send := func(msgId sentryproto.MessageId, peerID [64]byte, b []byte) {}
 	hasSubscribers := func(msgId sentryproto.MessageId) bool { return true }
 
-	peerCap := p2p.Cap{Name: sil.ProtocolName, Version: direct.SIL68}
+	peerCap := p2p.Cap{Name: sil.ProtocolName, Version: direct.ETH68}
 	errCh := make(chan *p2p.PeerError, 1)
 	go func() {
 		errCh <- runPeer(t.Context(), peerID, peerCap, rw, peerInfo, send, hasSubscribers, logger)
@@ -944,7 +931,7 @@ func TestRunPeer_NewBlockHashesFloodKicksPeer(t *testing.T) {
 		assert.Equal(t, p2p.PeerErrorInvalidMessage, peerErr.Code)
 	}
 
-	for i := 0; i < newBlockHashesBurst+10; i++ {
+	for range newBlockHashesBurst + 10 {
 		select {
 		case rw.readCh <- freshNewBlockHashesMsg(t, 1):
 		case peerErr := <-errCh:
@@ -968,7 +955,7 @@ func TestRunPeer_NewBlockHashesFloodKicksPeer(t *testing.T) {
 func TestRunPeer_NormalNewBlockHashesForwarded(t *testing.T) {
 	t.Parallel()
 
-	peerInfo, peerID := newTestPeerInfoWithSil(t)
+	peerInfo, peerID := newTestPeerInfoWithEth(t)
 	rw := NewRLPReadWriter()
 	t.Cleanup(rw.Close)
 	logger := log.Root()
@@ -978,17 +965,17 @@ func TestRunPeer_NormalNewBlockHashesForwarded(t *testing.T) {
 	send := func(msgId sentryproto.MessageId, peerID [64]byte, b []byte) { sent <- struct{}{} }
 	hasSubscribers := func(msgId sentryproto.MessageId) bool { return true }
 
-	peerCap := p2p.Cap{Name: sil.ProtocolName, Version: direct.SIL68}
+	peerCap := p2p.Cap{Name: sil.ProtocolName, Version: direct.ETH68}
 	errCh := make(chan *p2p.PeerError, 1)
 	go func() {
 		errCh <- runPeer(t.Context(), peerID, peerCap, rw, peerInfo, send, hasSubscribers, logger)
 	}()
 
-	for i := 0; i < want; i++ {
+	for range want {
 		rw.readCh <- freshNewBlockHashesMsg(t, 1)
 	}
 
-	for i := 0; i < want; i++ {
+	for range want {
 		select {
 		case <-sent:
 		case peerErr := <-errCh:
@@ -1071,8 +1058,8 @@ func TestGrpcServer_PeersFiltersByProtocol(t *testing.T) {
 	srv := minimalP2PServer(t)
 	ss := &GrpcServer{
 		statusReady: make(chan struct{}),
-		silVersion:  direct.SIL68,
-		Protocols:   []p2p.Protocol{{Name: sil.ProtocolName, Version: direct.SIL68}},
+		silVersion:  direct.ETH68,
+		Protocols:   []p2p.Protocol{{Name: sil.ProtocolName, Version: direct.ETH68}},
 	}
 	ss.peers.Store(NewPeerStore())
 	require.NoError(t, ss.SetP2PServer(srv))
@@ -1080,13 +1067,13 @@ func TestGrpcServer_PeersFiltersByProtocol(t *testing.T) {
 	store := ss.peers.Load()
 
 	// Owned-by-this-sentry: protocol matches.
-	owned, _ := newTestPeerInfoWithSil(t)
+	owned, _ := newTestPeerInfoWithEth(t)
 	var ownedKey [64]byte
 	ownedKey[0] = 0x42
 	store.peers[ownedKey] = owned
 
 	// Ghost: no protocol set anywhere yet (RLPx-only / in-flight handshake).
-	ghost, _ := newTestPeerInfoWithSil(t)
+	ghost, _ := newTestPeerInfoWithEth(t)
 	ghost.protocol = 0
 	ghost.witProtocol = 0
 	var ghostKey [64]byte
@@ -1095,8 +1082,8 @@ func TestGrpcServer_PeersFiltersByProtocol(t *testing.T) {
 
 	// Owned-by-another-sentry: sil Run for a different version populated
 	// this PeerInfo (shared PeerStore in shared-Server mode).
-	otherVersion, _ := newTestPeerInfoWithSil(t)
-	otherVersion.protocol = direct.SIL69
+	otherVersion, _ := newTestPeerInfoWithEth(t)
+	otherVersion.protocol = direct.ETH69
 	var otherKey [64]byte
 	otherKey[0] = 0x44
 	store.peers[otherKey] = otherVersion
@@ -1106,13 +1093,13 @@ func TestGrpcServer_PeersFiltersByProtocol(t *testing.T) {
 	require.Len(t, reply.Peers, 1, "only the entry matching this sentry's sil version should be reported")
 }
 
-// TestGrpcServer_SharedPeerStore_VisibleToSilAndWit covers the central
+// TestGrpcServer_SharedPeerStore_VisibleToEthAndWit covers the central
 // invariant of SetSharedPeerStore: two GrpcServers backing one p2p.Server,
 // after the swap, see the same PeerInfo when one of them calls
-// getOrCreatePeer. That's what unblocks wit/0's WaitForSil in shared-
+// getOrCreatePeer. That's what unblocks wit/0's WaitForEth in shared-
 // Server mode — sil/* runs on a different sentry but populates the same
 // PeerInfo's protocol field.
-func TestGrpcServer_SharedPeerStore_VisibleToSilAndWit(t *testing.T) {
+func TestGrpcServer_SharedPeerStore_VisibleToEthAndWit(t *testing.T) {
 	shared := NewPeerStore()
 	silSentry := &GrpcServer{statusReady: make(chan struct{})}
 	silSentry.peers.Store(NewPeerStore())
@@ -1121,7 +1108,7 @@ func TestGrpcServer_SharedPeerStore_VisibleToSilAndWit(t *testing.T) {
 	silSentry.SetSharedPeerStore(shared)
 	witSentry.SetSharedPeerStore(shared)
 
-	pi, peerID := newTestPeerInfoWithSil(t)
+	pi, peerID := newTestPeerInfoWithEth(t)
 	store := silSentry.peers.Load()
 	store.mu.Lock()
 	store.peers[peerID] = pi
@@ -1146,8 +1133,8 @@ func TestGrpcServer_ProtocolForMessageID_ResolvesByMessageId(t *testing.T) {
 		Protocols: []p2p.Protocol{
 			{
 				Name:      sil.ProtocolName,
-				Version:   direct.SIL69,
-				FromProto: sil.FromProto[direct.SIL69],
+				Version:   direct.ETH69,
+				FromProto: sil.FromProto[direct.ETH69],
 			},
 			{
 				Name:      wit.ProtocolName,
@@ -1159,7 +1146,7 @@ func TestGrpcServer_ProtocolForMessageID_ResolvesByMessageId(t *testing.T) {
 
 	name, version := ss.protocolForMessageID(sentryproto.MessageId_NEW_BLOCK_HASHES_66)
 	require.Equal(t, sil.ProtocolName, name)
-	require.Equal(t, uint(direct.SIL69), version)
+	require.Equal(t, uint(direct.ETH69), version)
 
 	// wit.NewWitnessHashesMsg shares the same numeric code (0x01) as
 	// sil.NewBlockHashesMsg. The MessageId-based lookup must still
@@ -1357,26 +1344,26 @@ func (m *mockPeerEventsStream) RecvMsg(any) error                { return nil }
 func TestGrpcServer_FindBestPeersWithPermit_FiltersVersion(t *testing.T) {
 	ss := &GrpcServer{
 		statusReady: make(chan struct{}),
-		silVersion:  direct.SIL68,
+		silVersion:  direct.ETH68,
 	}
 	ss.peers.Store(NewPeerStore())
 	store := ss.peers.Load()
 
-	// SIL68 peer — should be selected.
-	pi68, _ := newTestPeerInfoWithSil(t)
+	// ETH68 peer — should be selected.
+	pi68, _ := newTestPeerInfoWithEth(t)
 	var key68 [64]byte
 	key68[0] = 0x11
 	store.peers[key68] = pi68
 
-	// SIL69 peer — must be ignored by this SIL68 sentry.
-	pi69, _ := newTestPeerInfoWithSil(t)
-	pi69.protocol = direct.SIL69
+	// ETH69 peer — must be ignored by this ETH68 sentry.
+	pi69, _ := newTestPeerInfoWithEth(t)
+	pi69.protocol = direct.ETH69
 	var key69 [64]byte
 	key69[0] = 0x22
 	store.peers[key69] = pi69
 
 	// in-flight (protocol==0) — must also be ignored.
-	pi0, _ := newTestPeerInfoWithSil(t)
+	pi0, _ := newTestPeerInfoWithEth(t)
 	pi0.protocol = 0
 	var key0 [64]byte
 	key0[0] = 0x33
@@ -1392,17 +1379,17 @@ func TestGrpcServer_FindBestPeersWithPermit_FiltersVersion(t *testing.T) {
 func TestGrpcServer_FindPeerByMinBlock_FiltersVersion(t *testing.T) {
 	ss := &GrpcServer{
 		statusReady: make(chan struct{}),
-		silVersion:  direct.SIL68,
+		silVersion:  direct.ETH68,
 	}
 	ss.peers.Store(NewPeerStore())
 	store := ss.peers.Load()
 
-	// SIL69 peer with a known min block — if the filter is absent, the
-	// SIL68 sentry would select this peer for GetBlockHeaders and encode
-	// the request with SIL68 codes, causing a protocol error on the
+	// ETH69 peer with a known min block — if the filter is absent, the
+	// ETH68 sentry would select this peer for GetBlockHeaders and encode
+	// the request with ETH68 codes, causing a protocol error on the
 	// remote side.
-	pi69, _ := newTestPeerInfoWithSil(t)
-	pi69.protocol = direct.SIL69
+	pi69, _ := newTestPeerInfoWithEth(t)
+	pi69.protocol = direct.ETH69
 	pi69.minBlock = 0 // minBlock 0 satisfies any findPeerByMinBlock(0) call
 	var key69 [64]byte
 	key69[0] = 0x11
@@ -1416,33 +1403,32 @@ func TestGrpcServer_FindPeerByMinBlock_FiltersVersion(t *testing.T) {
 // replay pass inside PeerEvents only emits Connect events for peers
 // whose negotiated sil version matches this sentry's silVersion.
 func TestGrpcServer_PeerEvents_ReplayFiltersByVersion(t *testing.T) {
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+	ctx := t.Context()
 
 	ss := &GrpcServer{
 		ctx:          ctx,
 		statusReady:  make(chan struct{}),
-		silVersion:   direct.SIL68,
+		silVersion:   direct.ETH68,
 		peersStreams: NewPeersStreams(),
 	}
 	ss.peers.Store(NewPeerStore())
 	store := ss.peers.Load()
 
-	// SIL68 peer — should appear in the replay.
-	pi68, _ := newTestPeerInfoWithSil(t)
+	// ETH68 peer — should appear in the replay.
+	pi68, _ := newTestPeerInfoWithEth(t)
 	var key68 [64]byte
 	key68[0] = 0x10
 	store.peers[key68] = pi68
 
-	// SIL69 peer — must NOT appear (different version).
-	pi69, _ := newTestPeerInfoWithSil(t)
-	pi69.protocol = direct.SIL69
+	// ETH69 peer — must NOT appear (different version).
+	pi69, _ := newTestPeerInfoWithEth(t)
+	pi69.protocol = direct.ETH69
 	var key69 [64]byte
 	key69[0] = 0x20
 	store.peers[key69] = pi69
 
 	// in-flight (protocol==0) — must NOT appear.
-	pi0, _ := newTestPeerInfoWithSil(t)
+	pi0, _ := newTestPeerInfoWithEth(t)
 	pi0.protocol = 0
 	var key0 [64]byte
 	key0[0] = 0x30
@@ -1461,7 +1447,7 @@ func TestGrpcServer_PeerEvents_ReplayFiltersByVersion(t *testing.T) {
 
 	stream.mu.Lock()
 	defer stream.mu.Unlock()
-	require.Len(t, stream.events, 1, "PeerEvents replay must only emit Connect for the SIL68 peer")
+	require.Len(t, stream.events, 1, "PeerEvents replay must only emit Connect for the ETH68 peer")
 	require.Equal(t, sentryproto.PeerEvent_Connect, stream.events[0].EventId)
 }
 
@@ -1496,7 +1482,7 @@ func (w *countingMsgReadWriter) count() int {
 // version the peer negotiated — not once per sentry.
 func TestGrpcServer_SendMessageById_SharedStore_NoDuplicateWrites(t *testing.T) {
 	shared := NewPeerStore()
-	versions := []uint{direct.SIL69, direct.SIL70, direct.SIL71}
+	versions := []uint{direct.ETH69, direct.ETH70, direct.ETH71}
 	servers := make([]*GrpcServer, 0, len(versions))
 	for _, v := range versions {
 		ss := &GrpcServer{
@@ -1514,10 +1500,10 @@ func TestGrpcServer_SendMessageById_SharedStore_NoDuplicateWrites(t *testing.T) 
 		servers = append(servers, ss)
 	}
 
-	pi, peerID := newTestPeerInfoWithSil(t)
+	pi, peerID := newTestPeerInfoWithEth(t)
 	rw := &countingMsgReadWriter{}
-	pi.SetSilRw(rw)
-	pi.SetSilProtocol(direct.SIL70)
+	pi.SetEthRw(rw)
+	pi.SetEthProtocol(direct.ETH70)
 	store := servers[0].peers.Load()
 	store.mu.Lock()
 	store.peers[peerID] = pi

@@ -18,7 +18,7 @@ var (
 	transferAddress = common.HexToAddress("0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE")
 )
 
-// LogTracer is a simple tracing utility that records all the logs and siler transfers. Transfers are recorded as if they
+// LogTracer is a simple tracing utility that records all the logs and sila transfers. Transfers are recorded as if they
 // were logs. Transfer events include:
 // - tx value
 // - call value

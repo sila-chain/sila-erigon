@@ -31,9 +31,9 @@ import (
 	"github.com/sila-chain/sila-erigon/common/log/v3"
 )
 
-// buildSilConfig creates an silconfig.Config by running the full flag parsing
-// pipeline (BuildSilConfig) with the given CLI args.
-func buildSilConfig(t *testing.T, args []string) *silconfig.Config {
+// buildEthConfig creates an silconfig.Config by running the full flag parsing
+// pipeline (BuildEthConfig) with the given CLI args.
+func buildEthConfig(t *testing.T, args []string) *silconfig.Config {
 	t.Helper()
 
 	var result *silconfig.Config
@@ -44,7 +44,7 @@ func buildSilConfig(t *testing.T, args []string) *silconfig.Config {
 		nodeCfg := &nodecfg.Config{}
 		nodeCfg.Dirs.DataDir = t.TempDir()
 		silCfg := silconfig.Defaults
-		erigoncli.BuildSilConfig(nodeCtx, ctx, nodeCfg, &silCfg, logger)
+		erigoncli.BuildEthConfig(nodeCtx, ctx, nodeCfg, &silCfg, logger)
 		result = &silCfg
 		return nil
 	}
@@ -110,7 +110,7 @@ func snapshotConfig(cfg *silconfig.Config) configSnapshot {
 // TestConfigDefaults verifies that the default config (no flags) produces
 // expected values. This catches regressions during flag consolidation.
 func TestConfigDefaults(t *testing.T) {
-	cfg := buildSilConfig(t, nil)
+	cfg := buildEthConfig(t, nil)
 	snap := snapshotConfig(cfg)
 
 	// Core defaults
@@ -183,7 +183,7 @@ func TestConfigWithFlags(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			cfg := buildSilConfig(t, tt.args)
+			cfg := buildEthConfig(t, tt.args)
 			snap := snapshotConfig(cfg)
 			tt.check(t, snap)
 		})
@@ -212,7 +212,7 @@ func TestPersistReceiptsDefaultByMode(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			cfg := buildSilConfig(t, tt.args)
+			cfg := buildEthConfig(t, tt.args)
 			require.Equal(t, tt.want, cfg.Sync.PersistReceiptsCacheV2)
 		})
 	}
@@ -223,7 +223,7 @@ func TestPersistReceiptsDefaultByMode(t *testing.T) {
 // during the consolidation refactor — if this test fails, the diff shows
 // exactly which fields changed.
 func TestConfigSnapshotStability(t *testing.T) {
-	cfg := buildSilConfig(t, nil)
+	cfg := buildEthConfig(t, nil)
 	snap := snapshotConfig(cfg)
 
 	// Marshal to JSON for readable diffs

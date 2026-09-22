@@ -80,11 +80,11 @@ func TestGrpcServerAddDiscardReasonIndexAlignment(t *testing.T) {
 
 	mockPool := &addMockTxPool{
 		knownByCall: []bool{true, false}, // first tx treated as already-known, second goes to AddLocalTxns
-		addReasons:  []txpoolcfg.DiscardReason{txpoolcfg.Success},
+		addReasons:  []txpoolcfg.DiscardReason{txpoolcfg.TipAboveFeeCap},
 	}
 
 	s := NewGrpcServer(ctx, mockPool, memdb.NewTestPoolDB(t), nil, chainID, log.New())
-	validRlp := hexutil.MustDecodeHex(TxnParseSilaMainnetTests[0].PayloadStr)
+	validRlp := hexutil.MustDecodeHex(TxnParseMainnetTests[0].PayloadStr)
 
 	reply, err := s.Add(ctx, &txpoolproto.AddRequest{RlpTxs: [][]byte{validRlp, validRlp}})
 	if err != nil {
@@ -102,7 +102,7 @@ func TestGrpcServerAddDiscardReasonIndexAlignment(t *testing.T) {
 	if reply.Imported[0] != txpoolproto.ImportResult_ALREADY_EXISTS || reply.Errors[0] != txpoolcfg.AlreadyKnown.String() {
 		t.Fatalf("unexpected first tx result: imported=%v error=%q", reply.Imported[0], reply.Errors[0])
 	}
-	if reply.Imported[1] != txpoolproto.ImportResult_SUCCESS || reply.Errors[1] != txpoolcfg.Success.String() {
+	if reply.Imported[1] != txpoolproto.ImportResult_INVALID || reply.Errors[1] != "max priority fee per gas higher than max fee per gas" {
 		t.Fatalf("unexpected second tx result: imported=%v error=%q", reply.Imported[1], reply.Errors[1])
 	}
 }
@@ -146,7 +146,7 @@ func TestQueryAllWithoutPanicUnknown(t *testing.T) {
 	}
 	var addr common.Address
 	addr[0] = 0xAB
-	acc := accounts3.Account{Nonce: 0, Balance: *uint256.NewInt(10 * common.Siler)}
+	acc := accounts3.Account{Nonce: 0, Balance: *uint256.NewInt(10 * common.Sila)}
 	accBlob := accounts3.SerialiseV3(&acc)
 	change.ChangeBatch[0].Changes = append(change.ChangeBatch[0].Changes, &remoteproto.AccountChange{
 		Action:  remoteproto.Action_UPSERT,
@@ -198,9 +198,7 @@ func TestQueryAllWithoutPanicUnknown(t *testing.T) {
 	var allTasks sync.WaitGroup
 
 	// Reader task: repeatedly call GrpcServer.All() and catch the panic("unknown")
-	allTasks.Add(1)
-	go func() {
-		defer allTasks.Done()
+	allTasks.Go(func() {
 		for !panicObserved.Load() {
 			func() {
 				defer func() {
@@ -225,12 +223,10 @@ func TestQueryAllWithoutPanicUnknown(t *testing.T) {
 				time.Sleep(50 * time.Microsecond)
 			}
 		}
-	}()
+	})
 
 	// Mutator task: alternate between replacement and mined-removal cycles
-	allTasks.Add(1)
-	go func() {
-		defer allTasks.Done()
+	allTasks.Go(func() {
 		for !panicObserved.Load() {
 			// Replacement path: add B to replace A (or vice versa)
 			var r TxnSlots
@@ -260,13 +256,11 @@ func TestQueryAllWithoutPanicUnknown(t *testing.T) {
 				time.Sleep(50 * time.Microsecond)
 			}
 		}
-	}()
+	})
 
 	// BaseFee churn task: alternates base fee above/below thresholds to force demotions/promotions across sub-pools
 	// while sender mapping remains.
-	allTasks.Add(1)
-	go func() {
-		defer allTasks.Done()
+	allTasks.Go(func() {
 		flip := false
 		for !panicObserved.Load() {
 			var bf uint64
@@ -291,7 +285,7 @@ func TestQueryAllWithoutPanicUnknown(t *testing.T) {
 				time.Sleep(75 * time.Microsecond)
 			}
 		}
-	}()
+	})
 
 	// Wait for all tasks to finish
 	allTasks.Wait()

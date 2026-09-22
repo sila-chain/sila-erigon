@@ -54,7 +54,6 @@ import (
 	"github.com/sila-chain/sila-erigon/db/snaptype"
 	dbstate "github.com/sila-chain/sila-erigon/db/state"
 	"github.com/sila-chain/sila-erigon/execution/builder"
-	"github.com/sila-chain/sila-erigon/execution/cache"
 	"github.com/sila-chain/sila-erigon/execution/chain"
 	"github.com/sila-chain/sila-erigon/execution/exec"
 	"github.com/sila-chain/sila-erigon/execution/execmodule"
@@ -123,8 +122,8 @@ type ExecModuleTester struct {
 	Address         common.Address
 	ForkValidator   *execmodule.ForkValidator
 	ExecModule      *execmodule.ExecModule
+	BlockBuilder    *builder.Builder
 	StateCache      *execmodule.Cache
-	domainCache     *cache.StateCache
 	retirementStart chan bool
 	retirementDone  chan struct{}
 	retirementWg    sync.WaitGroup
@@ -163,8 +162,8 @@ func (emt *ExecModuleTester) Close() {
 	if emt.DB != nil {
 		emt.DB.Close()
 	}
-	if emt.domainCache != nil {
-		emt.domainCache.Close()
+	if emt.ExecModule != nil {
+		emt.ExecModule.Close()
 	}
 	if emt.tb == nil && emt.Dirs.DataDir != "" {
 		dir.RemoveAll(emt.Dirs.DataDir)
@@ -203,7 +202,7 @@ func (emt *ExecModuleTester) SetPeerBlockRange(context.Context, *sentryproto.Set
 }
 
 func (emt *ExecModuleTester) HandShake(ctx context.Context, in *emptypb.Empty) (*sentryproto.HandShakeReply, error) {
-	return &sentryproto.HandShakeReply{Protocol: sentryproto.Protocol_SIL69}, nil
+	return &sentryproto.HandShakeReply{Protocol: sentryproto.Protocol_ETH69}, nil
 }
 func (emt *ExecModuleTester) SendMessageByMinBlock(_ context.Context, r *sentryproto.SendMessageByMinBlockRequest) (*sentryproto.SentPeers, error) {
 	emt.sentMessagesMu.Lock()
@@ -399,7 +398,7 @@ func applyOptions(opts []Option) options {
 		pruneMode:       &defaultPruneMode,
 		chainConfig:     chain.TestChainBerlinConfig,
 		experimentalBAL: false,
-		sentryProtocol:  direct.SIL68,
+		sentryProtocol:  direct.ETH68,
 	}
 	for _, o := range opts {
 		o(&opt)
@@ -410,7 +409,7 @@ func applyOptions(opts []Option) options {
 		opt.genesis = &types.Genesis{
 			Config: opt.chainConfig,
 			Alloc: types.GenesisAlloc{
-				address: {Balance: big.NewInt(1 * common.Siler)},
+				address: {Balance: big.NewInt(1 * common.Sila)},
 			},
 		}
 	}
@@ -429,7 +428,7 @@ func applyOptions(opts []Option) options {
 }
 
 // New creates an ExecModuleTester. When called with no options, it uses
-// sensible defaults (TestChainBerlinConfig, 1 Siler alloc, silash.NewFaker, etc.).
+// sensible defaults (TestChainBerlinConfig, 1 Sila alloc, silash.NewFaker, etc.).
 // Use With* options to customise.
 func New(tb testing.TB, opts ...Option) *ExecModuleTester {
 	opt := applyOptions(opts)
@@ -553,8 +552,8 @@ func New(tb testing.TB, opts ...Option) *ExecModuleTester {
 	// Deploy SilaPrague system contracts (SIP-7002, SIP-7251) when SilaPrague is active.
 	// These are required for the Merge engine's FinalizeAndAssemble to process
 	// withdrawal and consolidation requests.
-	if gspec.Config.IsSilaPrague(0) {
-		if err := blockgen.InitSilaPraguePreDeploys(mock.DB, gspec.Config, mock.Log); err != nil {
+	if gspec.Config.IsPrague(0) {
+		if err := blockgen.InitPraguePreDeploys(mock.DB, gspec.Config, mock.Log); err != nil {
 			if tb != nil {
 				tb.Fatal(err)
 			} else {
@@ -568,7 +567,7 @@ func New(tb testing.TB, opts ...Option) *ExecModuleTester {
 	// required for the Merge engine's FinalizeAndAssemble to process builder
 	// deposit and exit requests.
 	if gspec.Config.SilaAmsterdamTime != nil {
-		if err := blockgen.InitSilaAmsterdamPreDeploys(mock.DB, gspec.Config, mock.Log); err != nil {
+		if err := blockgen.InitAmsterdamPreDeploys(mock.DB, gspec.Config, mock.Log); err != nil {
 			if tb != nil {
 				tb.Fatal(err)
 			} else {
@@ -592,7 +591,7 @@ func New(tb testing.TB, opts ...Option) *ExecModuleTester {
 			ctx,
 			poolCfg,
 			mock.DB,
-			kvcache.NewSimple(),
+			kvcache.NewLatestBatchCache(),
 			sentries,
 			stateChangesClient,
 			func() {}, /* builderNotifyNewTxns */
@@ -656,7 +655,6 @@ func New(tb testing.TB, opts ...Option) *ExecModuleTester {
 
 	readAheader := exec.NewBlockReadAheader()
 	blkBuilder := builder.NewBuilder(
-		mock.Ctx,
 		mock.DB,
 		&cfg.Builder,
 		mock.ChainConfig,
@@ -688,6 +686,8 @@ func New(tb testing.TB, opts ...Option) *ExecModuleTester {
 		nil, /*sdProvider*/
 		logger,
 	)
+
+	mock.BlockBuilder = blkBuilder
 
 	blockRetire := freezeblocks.NewBlockRetire(mock.Ctx, 1, dirs, mock.BlockReader, blockWriter, mock.DB, nil, nil, mock.ChainConfig, &cfg, mock.Notifications.Events, nil, logger)
 	mock.blockRetire = blockRetire
@@ -754,10 +754,6 @@ func New(tb testing.TB, opts ...Option) *ExecModuleTester {
 		Accumulator:    mock.Notifications.Accumulator,
 		RecentReceipts: mock.Notifications.RecentReceipts,
 	}
-	// Per-instance domain cache, held on the tester so Close releases its
-	// envelope reservation. Uses the production default — the caches jump-grow on
-	// demand, so a small-working-set fixture stays small.
-	mock.domainCache = cache.NewDefaultStateCache()
 	mock.ExecModule = execmodule.NewExecModule(
 		ctx,
 		mock.BlockReader,
@@ -769,7 +765,7 @@ func New(tb testing.TB, opts ...Option) *ExecModuleTester {
 		hook,
 		accum,
 		mock.StateCache,
-		mock.domainCache,
+		0, // stateCacheBudget: production default; the caches jump-grow on demand
 		logger,
 		engine,
 		cfg.Sync,
@@ -831,7 +827,7 @@ func (emt *ExecModuleTester) EnableLogs() {
 func (emt *ExecModuleTester) Cfg() silconfig.Config { return emt.cfg }
 
 func (emt *ExecModuleTester) insertPoSBlocks(chain *blockgen.ChainPack) error {
-	wr := chainreader.NewChainReaderSil1(emt.ChainConfig, emt.ExecModule, time.Hour)
+	wr := chainreader.NewChainReaderEth1(emt.ChainConfig, emt.ExecModule, time.Hour)
 
 	streamCtx, cancel := context.WithCancel(emt.Ctx)
 	defer cancel()

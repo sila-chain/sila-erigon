@@ -35,7 +35,7 @@ import (
 	"github.com/sila-chain/sila-erigon/execution/tracing"
 	"github.com/sila-chain/sila-erigon/execution/types/accounts"
 	"github.com/sila-chain/sila-erigon/execution/vm"
-	"github.com/sila-chain/sila-erigon/execution/vm/savmtypes"
+	"github.com/sila-chain/sila-erigon/execution/vm/evmtypes"
 )
 
 type dummyContractRef struct {
@@ -58,17 +58,18 @@ func (d *dummyContractRef) Balance() *big.Int          { return new(big.Int) }
 func TestStoreCapture(t *testing.T) {
 	//c := vm.NewJumpDestCache(128)
 	ibs := state.New(state.NewNoopReader())
+	defer ibs.Release(false)
 	ibs.AddRefund(1337)
 
 	var (
 		logger   = NewStructLogger(nil)
-		savm      = vm.NewSAVM(savmtypes.BlockContext{}, savmtypes.TxContext{}, ibs, chain.AllProtocolChanges, vm.Config{Tracer: logger.Hooks()})
+		evm      = vm.NewEVM(evmtypes.BlockContext{}, evmtypes.TxContext{}, ibs, chain.AllProtocolChanges, vm.Config{Tracer: logger.Hooks()})
 		contract = *vm.NewContract(accounts.ZeroAddress, accounts.ZeroAddress, accounts.ZeroAddress, uint256.Int{})
 	)
 	contract.Code = []byte{byte(vm.PUSH1), 0x1, byte(vm.PUSH1), 0x0, byte(vm.SSTORE)}
 	var index common.Hash
-	logger.OnTxStart(savm.GetVMContext(), nil, accounts.ZeroAddress)
-	_, _, _, err := savm.Run(contract, mdgas.MdGas{Regular: 200_000, State: params.StateGasPerStorageSet}, []byte{}, false)
+	logger.OnTxStart(evm.GetVMContext(), nil, accounts.ZeroAddress)
+	_, _, _, err := evm.Run(contract, mdgas.MdGas{Regular: 200_000, State: params.StateGasPerStorageSet}, []byte{}, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -103,7 +104,7 @@ func TestJSONLoggerOnSystemCallStartSetsEnv(t *testing.T) {
 //	c := vm.NewJumpDestCache()
 //	var (
 //		logger   = NewStructLogger(nil)
-//		env      = vm.NewSAVM(savmtypes.BlockContext{}, savmtypes.TxContext{}, &dummyStatedb{}, chain.AllProtocolChanges, vm.Config{Tracer: logger.Hooks()})
+//		env      = vm.NewEVM(evmtypes.BlockContext{}, evmtypes.TxContext{}, &dummyStatedb{}, chain.AllProtocolChanges, vm.Config{Tracer: logger.Hooks()})
 //		mem      = vm.NewMemory()
 //		stack    = vm.New()
 //		contract = vm.NewContract(&dummyContractRef{}, accounts.ZeroAddress, new(uint256.Int), 0, c)

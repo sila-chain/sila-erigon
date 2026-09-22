@@ -21,7 +21,6 @@ import (
 	"errors"
 	"fmt"
 	"math"
-	"strconv"
 	"strings"
 	"time"
 
@@ -177,7 +176,7 @@ func buildBlackListForPruning(
 				blackList[name] = struct{}{}
 			}
 		case applyChainHistoryExpiry:
-			if cc.IsPreMerge(res.From) {
+			if cc.IsPreMerge(res.To - 1) {
 				blackList[name] = struct{}{}
 			}
 		}
@@ -278,19 +277,12 @@ func getMaxStepRangeInSnapshots(preverified snapcfg.Preverified) (uint64, error)
 		if !strings.HasPrefix(p.Name, "domain") {
 			continue
 		}
-		name := strings.TrimPrefix(p.Name, "domain/")
-		versionString := strings.Split(name, "-")[0]
-		name = strings.TrimPrefix(name, versionString)
-
-		rangeString := strings.Split(name, ".")[1]
-		rangeNums := strings.Split(rangeString, "-")
-		// convert the range to uint64
-		to, err := strconv.ParseUint(rangeNums[1], 10, 64)
-		if err != nil {
-			return 0, err
+		info, _, ok := snaptype.ParseFileName("", p.Name)
+		if !ok {
+			return 0, fmt.Errorf("invalid domain snapshot filename: %s", p.Name)
 		}
-		if to > maxTo {
-			maxTo = to
+		if info.To > maxTo {
+			maxTo = info.To
 		}
 	}
 	return maxTo, nil
@@ -382,7 +374,7 @@ func isReceiptsSegmentPruned(ctx context.Context, tx kv.RwTx, txNumsReader rawdb
 		return false
 	}
 	minStep := minTxNum / stepSize
-	return s.From < minStep
+	return s.To <= minStep // files storing data [from, to)
 }
 
 // unblackListFilesBySubstring - removes files from the blacklist that match any of the provided substrings.
@@ -401,7 +393,7 @@ func unblackListFilesBySubstring(blackList map[string]struct{}, strs ...string) 
 func SyncSnapshots(
 	ctx context.Context,
 	logPrefix, task string,
-	headsrchain, blobs, caplinState bool,
+	headerchain, blobs, caplinState bool,
 	prune prune.Mode,
 	caplin CaplinMode,
 	tx kv.RwTx,
@@ -418,13 +410,13 @@ func SyncSnapshots(
 	// Skip getMinimumBlocksToDownload if we can because it's slow.
 	if snapCfg.Local {
 		// This belongs higher up the call chain.
-		if !headsrchain {
+		if !headerchain {
 			log.Info(fmt.Sprintf("[%s] Skipping SyncSnapshots, local preverified. Use snapshots reset to resync", logPrefix))
 		}
 	} else {
 		toBlock := syncCfg.SnapshotDownloadToBlock // exclusive [0, toBlock)
 		toStep := kv.Step(math.MaxUint64)          // exclusive [0, toStep)
-		if !headsrchain && toBlock > 0 {
+		if !headerchain && toBlock > 0 {
 			toTxNum, err := blockReader.TxnumReader().Min(ctx, tx, syncCfg.SnapshotDownloadToBlock)
 			if err != nil {
 				return err
@@ -444,6 +436,9 @@ func SyncSnapshots(
 			if err != nil {
 				return fmt.Errorf("error opening segments after to block filter deletion: %w", err)
 			}
+			// RetireFilesAbove + OpenSegments changed the on-disk file set; refresh the
+			// tx's pinned view so getMinimumBlocksToDownload below reads the new set.
+			tx.(kv.CanReopenUnderlyingFilesTx).ForceReopenUnderlyingFilesTx()
 		}
 
 		txNumsReader := blockReader.TxnumReader()
@@ -465,7 +460,7 @@ func SyncSnapshots(
 		blockPrune, historyPrune := computeBlocksToPrune(blockReader, prune)
 		blackListForPruning := make(map[string]struct{})
 		wantToPrune := downloadFilteringApplies(prune, cc)
-		if !headsrchain && wantToPrune {
+		if !headerchain && wantToPrune {
 			maxStateStep, err := getMaxStepRangeInSnapshots(preverifiedBlockSnapshots)
 			if err != nil {
 				return err
@@ -525,7 +520,7 @@ func SyncSnapshots(
 			if !caplinState && strings.Contains(p.Name, "caplin/") {
 				continue
 			}
-			if headsrchain &&
+			if headerchain &&
 				!(strings.Contains(p.Name, "headers") || strings.Contains(p.Name, "bodies") || p.Name == "salt-blocks.txt" || p.Name == "erigondb.toml") {
 				continue
 			}
@@ -555,7 +550,7 @@ func SyncSnapshots(
 				continue
 			}
 
-			if filterToBlock(p.Name, toBlock, toStep, headsrchain) {
+			if filterToBlock(p.Name, toBlock, toStep, headerchain) {
 				continue
 			}
 
@@ -592,7 +587,7 @@ func SyncSnapshots(
 	return nil
 }
 
-func filterToBlock(name string, toBlock uint64, toStep kv.Step, headsrchain bool) bool {
+func filterToBlock(name string, toBlock uint64, toStep kv.Step, headerchain bool) bool {
 	if toBlock == 0 {
 		return false // toBlock filtering is not enabled
 	}
@@ -609,7 +604,7 @@ func filterToBlock(name string, toBlock uint64, toStep kv.Step, headsrchain bool
 	if stateFile {
 		return kv.Step(fileInfo.To) > toStep
 	}
-	if headsrchain {
+	if headerchain {
 		// if we are downloading the header chain, we want to download the seg file which contains our toBlock
 		// so that we can correctly calculate its maxTxNum from the body segment files (we will later on delete this file)
 		return fileInfo.From > toBlock

@@ -4,7 +4,7 @@
 
 Support only remote-miners.
 
-* To enable, add `--mine --miner.silerbase=...` or `--mine --miner.sigfile=...` flags.
+* To enable, add `--mine --miner.etherbase=...` or `--mine --miner.sigfile=...` flags.
 * Other supported options: `--miner.extradata`, `--miner.notify`, `--miner.gaslimit`, `--miner.gasprice`
   , `--miner.gastarget`
 * RPCDaemon supports methods: sil_coinbase , sil_hashrate, sil_mining, sil_getWork, sil_submitWork, sil_submitHashrate
@@ -19,9 +19,9 @@ Support only remote-miners.
 ## Testing
 
 Integration tool - supports mining of existing blocks. It moves Erigon to block X, does mine block X+1, then compare
-mined block with real block X+1 in db. To enable - just add `--mine --miner.silerbase=<silerbase>` flag
+mined block with real block X+1 in db. To enable - just add `--mine --miner.etherbase=<etherbase>` flag
 to `integration state_stages` command:
 
 ```
-./build/bin/integration state_stages --datadir=<datadir> --unwind=1 --unwind.every=2 --integrity.fast=false --integrity.slow=false --mine --miner.silerbase=<silerbase>
+./build/bin/integration state_stages --datadir=<datadir> --unwind=1 --unwind.every=2 --integrity.fast=false --integrity.slow=false --mine --miner.etherbase=<etherbase>
 ```

@@ -103,9 +103,9 @@ func TestGetChainNameFromChainData_CurrentSchema(t *testing.T) {
 	require.Equal(t, "sila-mainnet", result.Value)
 }
 
-// TestGetChainNameFromChainData_NonSilaMainnet verifies that chain detection is not hardcoded to
+// TestGetChainNameFromChainData_NonMainnet verifies that chain detection is not hardcoded to
 // sila-mainnet — it must correctly read whatever chain name is stored in the database.
-func TestGetChainNameFromChainData_NonSilaMainnet(t *testing.T) {
+func TestGetChainNameFromChainData_NonMainnet(t *testing.T) {
 	ctx := context.Background()
 	logger := log.New()
 	chainDataDir := filepath.Join(t.TempDir(), "chaindata")

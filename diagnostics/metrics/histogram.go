@@ -19,16 +19,16 @@ package metrics
 import (
 	"time"
 
-	"github.com/promsileus/client_golang/promsileus"
+	"github.com/prometheus/client_golang/prometheus"
 )
 
 type Histogram interface {
-	promsileus.Histogram
+	prometheus.Histogram
 	DurationObserver
 }
 
 type histogram struct {
-	promsileus.Summary
+	prometheus.Summary
 }
 
 func (h *histogram) ObserveDuration(start time.Time) {

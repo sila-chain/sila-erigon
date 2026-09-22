@@ -10,18 +10,18 @@
 
 ```bash
 # Create directories with correct ownership 
-mkdir -p ~/.local/share/erigon-promsileus 
+mkdir -p ~/.local/share/erigon-prometheus 
 mkdir -p ~/.local/share/erigon-grafana # Set permissions 
-sudo chown -R 1000:1000 ~/.local/share/erigon-promsileus 
+sudo chown -R 1000:1000 ~/.local/share/erigon-prometheus 
 sudo chown -R 472:0 ~/.local/share/erigon-grafana 
-sudo chmod -R 755 ~/.local/share/erigon-promsileus 
+sudo chmod -R 755 ~/.local/share/erigon-prometheus 
 sudo chmod -R 755 ~/.local/share/erigon-grafana
 ```
 
-4. start promsileus and grafana
+4. start prometheus and grafana
 
 ```bash
-ERIGON_GRAFANA_DASHBOARD=/home/erigon/repo/erigon/cmd/scripts/exec_bench/dashboard ERIGON_PROMSILEUS_CONFIG=/home/erigon/repo/erigon/cmd/scripts/exec_bench/promsileus-docker.yml docker compose up -d promsileus grafana
+ERIGON_GRAFANA_DASHBOARD=/home/erigon/repo/erigon/cmd/scripts/exec_bench/dashboard ERIGON_PROMETHEUS_CONFIG=/home/erigon/repo/erigon/cmd/scripts/exec_bench/prometheus-docker.yml docker compose up -d prometheus grafana
 
 ## check logs:
 docker compose logs -f
@@ -45,7 +45,7 @@ ssh -f -N -L 3000:localhost:3000 username@server
 - then save the json in ./cmd/scripts/exec_bench/dashboard/exec-bench.json
 - then run:
 ```bash
-jq '.panels[].datasource = {"name": "Promsileus", "type": "promsileus"} |
-    .panels[].targets[]?.datasource = {"name": "Promsileus", "type": "promsileus"}' \
+jq '.panels[].datasource = {"name": "Prometheus", "type": "prometheus"} |
+    .panels[].targets[]?.datasource = {"name": "Prometheus", "type": "prometheus"}' \
     cmd/scripts/exec_bench/dashboard/exec-bench.json > output.json && mv output.json cmd/scripts/exec_bench/dashboard/exec-bench.json
 ```

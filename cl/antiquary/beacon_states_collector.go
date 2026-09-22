@@ -29,7 +29,7 @@ import (
 	"github.com/sila-chain/sila-erigon/cl/persistence/base_encoding"
 	state_accessors "github.com/sila-chain/sila-erigon/cl/persistence/state"
 	"github.com/sila-chain/sila-erigon/cl/phase1/core/state"
-	"github.com/sila-chain/sila-erigon/cl/transition/impl/sil2"
+	"github.com/sila-chain/sila-erigon/cl/transition/impl/eth2"
 	"github.com/sila-chain/sila-erigon/common"
 	"github.com/sila-chain/sila-erigon/common/log/v3"
 	"github.com/sila-chain/sila-erigon/db/etl"
@@ -54,7 +54,7 @@ type beaconStatesCollector struct {
 	inactivityScoresCollector        *etl.Collector
 	nextSyncCommitteeCollector       *etl.Collector
 	currentSyncCommitteeCollector    *etl.Collector
-	sil1DataVotesCollector           *etl.Collector
+	eth1DataVotesCollector           *etl.Collector
 	stateEventsCollector             *etl.Collector
 	activeValidatorIndiciesCollector *etl.Collector
 	balancesDumpsCollector           *etl.Collector
@@ -86,8 +86,9 @@ type beaconStatesCollector struct {
 	builderPendingWithdrawalsWriter  *base_encoding.SSZQueueEncoder[*cltypes.BuilderPendingWithdrawal]
 	payloadExpectedWithdrawalsWriter *base_encoding.SSZQueueEncoder[*cltypes.Withdrawal]
 
-	buf        *bytes.Buffer
-	compressor *zstd.Encoder
+	buf           *bytes.Buffer
+	compressor    *zstd.Encoder
+	effBalScratch []byte
 
 	beaconCfg *clparams.BeaconChainConfig
 	logger    log.Logger
@@ -114,7 +115,7 @@ func newBeaconStatesCollector(beaconCfg *clparams.BeaconChainConfig, tmpdir stri
 		inactivityScoresCollector:        etl.NewCollectorWithAllocator(kv.InactivityScores, tmpdir, etl.SmallSortableBuffers, logger).LogLvl(log.LvlTrace),
 		nextSyncCommitteeCollector:       etl.NewCollectorWithAllocator(kv.NextSyncCommittee, tmpdir, etl.SmallSortableBuffers, logger).LogLvl(log.LvlTrace),
 		currentSyncCommitteeCollector:    etl.NewCollectorWithAllocator(kv.CurrentSyncCommittee, tmpdir, etl.SmallSortableBuffers, logger).LogLvl(log.LvlTrace),
-		sil1DataVotesCollector:           etl.NewCollectorWithAllocator(kv.Sil1DataVotes, tmpdir, etl.SmallSortableBuffers, logger).LogLvl(log.LvlTrace),
+		eth1DataVotesCollector:           etl.NewCollectorWithAllocator(kv.Eth1DataVotes, tmpdir, etl.SmallSortableBuffers, logger).LogLvl(log.LvlTrace),
 		stateEventsCollector:             etl.NewCollectorWithAllocator(kv.StateEvents, tmpdir, etl.SmallSortableBuffers, logger).LogLvl(log.LvlTrace),
 		activeValidatorIndiciesCollector: etl.NewCollectorWithAllocator(kv.ActiveValidatorIndicies, tmpdir, etl.SmallSortableBuffers, logger).LogLvl(log.LvlTrace),
 		balancesDumpsCollector:           etl.NewCollectorWithAllocator(kv.BalancesDump, tmpdir, etl.SmallSortableBuffers, logger).LogLvl(log.LvlTrace),
@@ -252,7 +253,7 @@ func (i *beaconStatesCollector) storeEpochData(st *state.CachingBeaconState) err
 	return i.epochDataCollector.Collect(base_encoding.Encode64ToBytes4(roundedSlot), i.buf.Bytes())
 }
 
-func (i *beaconStatesCollector) storeSlotData(st *state.CachingBeaconState, rewardsCollector *sil2.BlockRewardsCollector) error {
+func (i *beaconStatesCollector) storeSlotData(st *state.CachingBeaconState, rewardsCollector *eth2.BlockRewardsCollector) error {
 	i.buf.Reset()
 	slotData := state_accessors.SlotDataFromBeaconState(st)
 	if rewardsCollector != nil {
@@ -271,12 +272,9 @@ func (i *beaconStatesCollector) collectEffectiveBalancesDump(slot uint64, uncomp
 	i.buf.Reset()
 	i.compressor.Reset(i.buf)
 
-	validatorSetSize := 121
-	for j := 0; j < len(uncompressed)/validatorSetSize; j++ {
-		// 80:88
-		if _, err := i.compressor.Write(uncompressed[j*validatorSetSize+80 : j*validatorSetSize+88]); err != nil {
-			return err
-		}
+	i.effBalScratch = base_encoding.AppendEffectiveBalances(i.effBalScratch[:0], uncompressed)
+	if _, err := i.compressor.Write(i.effBalScratch); err != nil {
+		return err
 	}
 
 	if err := i.compressor.Close(); err != nil {
@@ -500,12 +498,12 @@ func (i *beaconStatesCollector) collectNextSyncCommittee(slot uint64, committee 
 	return i.nextSyncCommitteeCollector.Collect(base_encoding.Encode64ToBytes4(roundedSlot), committee.Bytes())
 }
 
-func (i *beaconStatesCollector) collectSil1DataVote(slot uint64, sil1Data *cltypes.Sil1Data) error {
-	vote, err := sil1Data.EncodeSSZ(nil)
+func (i *beaconStatesCollector) collectEth1DataVote(slot uint64, eth1Data *cltypes.Eth1Data) error {
+	vote, err := eth1Data.EncodeSSZ(nil)
 	if err != nil {
 		return err
 	}
-	return i.sil1DataVotesCollector.Collect(base_encoding.Encode64ToBytes4(slot), vote)
+	return i.eth1DataVotesCollector.Collect(base_encoding.Encode64ToBytes4(slot), vote)
 }
 
 func (i *beaconStatesCollector) collectSlashings(slot uint64, rawSlashings []byte) error {
@@ -518,12 +516,12 @@ func (i *beaconStatesCollector) collectStateEvents(slot uint64, events *state_ac
 	return i.stateEventsCollector.Collect(base_encoding.Encode64ToBytes4(slot), events.CopyBytes())
 }
 
-func (i *beaconStatesCollector) collectBalancesDiffs(ctx context.Context, slot uint64, old, new []byte) error {
-	return antiquateBytesListDiff(ctx, base_encoding.Encode64ToBytes4(slot), old, new, i.buf, i.balancesCollector, base_encoding.ComputeCompressedSerializedUint64ListDiff)
+func (i *beaconStatesCollector) collectBalancesDiffs(ctx context.Context, slot uint64, oldVal, newVal []byte) error {
+	return antiquateBytesListDiff(ctx, base_encoding.Encode64ToBytes4(slot), oldVal, newVal, i.buf, i.balancesCollector, base_encoding.ComputeCompressedSerializedUint64ListDiff)
 }
 
-func (i *beaconStatesCollector) collectEffectiveBalancesDiffs(ctx context.Context, slot uint64, oldValidatorSetSSZ, newValidatorSetSSZ []byte) error {
-	return antiquateBytesListDiff(ctx, base_encoding.Encode64ToBytes4(slot), oldValidatorSetSSZ, newValidatorSetSSZ, i.buf, i.effectiveBalanceCollector, base_encoding.ComputeCompressedSerializedEffectiveBalancesDiff)
+func (i *beaconStatesCollector) collectEffectiveBalancesDiffs(ctx context.Context, slot uint64, oldEffectiveBalances, newEffectiveBalances []byte) error {
+	return antiquateBytesListDiff(ctx, base_encoding.Encode64ToBytes4(slot), oldEffectiveBalances, newEffectiveBalances, i.buf, i.effectiveBalanceCollector, base_encoding.ComputeCompressedSerializedUint64ListDiff)
 }
 
 func (i *beaconStatesCollector) collectInactivityScores(slot uint64, inactivityScores []byte) error {
@@ -573,7 +571,7 @@ func (i *beaconStatesCollector) flush(ctx context.Context, tx kv.RwTx) error {
 	if err := i.currentSyncCommitteeCollector.Load(tx, kv.CurrentSyncCommittee, loadfunc, etl.TransformArgs{Quit: ctx.Done()}); err != nil {
 		return err
 	}
-	if err := i.sil1DataVotesCollector.Load(tx, kv.Sil1DataVotes, loadfunc, etl.TransformArgs{Quit: ctx.Done()}); err != nil {
+	if err := i.eth1DataVotesCollector.Load(tx, kv.Eth1DataVotes, loadfunc, etl.TransformArgs{Quit: ctx.Done()}); err != nil {
 		return err
 	}
 	if err := i.stateEventsCollector.Load(tx, kv.StateEvents, loadfunc, etl.TransformArgs{Quit: ctx.Done()}); err != nil {
@@ -648,7 +646,7 @@ func (i *beaconStatesCollector) close() {
 	i.inactivityScoresCollector.Close()
 	i.nextSyncCommitteeCollector.Close()
 	i.currentSyncCommitteeCollector.Close()
-	i.sil1DataVotesCollector.Close()
+	i.eth1DataVotesCollector.Close()
 	i.stateEventsCollector.Close()
 	i.activeValidatorIndiciesCollector.Close()
 	i.balancesDumpsCollector.Close()
@@ -717,11 +715,11 @@ func antiquateListSSZ[T solid.EncodableHashableSSZ](ctx context.Context, slot ui
 	return collector.Collect(base_encoding.Encode64ToBytes4(roundedSlot), buffer.Bytes())
 }
 
-func antiquateBytesListDiff(ctx context.Context, key []byte, old, new []byte, buffer *bytes.Buffer, collector *etl.Collector, diffFn func(w io.Writer, old, new []byte) error) error {
+func antiquateBytesListDiff(ctx context.Context, key []byte, oldVal, newVal []byte, buffer *bytes.Buffer, collector *etl.Collector, diffFn func(w io.Writer, oldVal, newVal []byte) error) error {
 	buffer.Reset()
 
 	// create a diff
-	if err := diffFn(buffer, old, new); err != nil {
+	if err := diffFn(buffer, oldVal, newVal); err != nil {
 		return err
 	}
 

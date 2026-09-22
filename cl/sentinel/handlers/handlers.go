@@ -124,8 +124,8 @@ func NewConsensusHandlers(
 		hm[communication.BeaconBlocksByRangeProtocolV2] = c.beaconBlocksByRangeHandler
 		hm[communication.BeaconBlocksByRootProtocolV2] = c.beaconBlocksByRootHandler
 		// blobs
-		hm[communication.BlobSidecarByRangeProtocolV1] = c.blobsSidecarsByRangeHandlerSilaDeneb
-		hm[communication.BlobSidecarByRootProtocolV1] = c.blobsSidecarsByIdsHandlerSilaDeneb
+		hm[communication.BlobSidecarByRangeProtocolV1] = c.blobsSidecarsByRangeHandlerDeneb
+		hm[communication.BlobSidecarByRootProtocolV1] = c.blobsSidecarsByIdsHandlerDeneb
 		// data column sidecars
 		hm[communication.DataColumnSidecarsByRangeProtocolV1] = c.dataColumnSidecarsByRangeHandler
 		hm[communication.DataColumnSidecarsByRootProtocolV1] = c.dataColumnSidecarsByRootHandler

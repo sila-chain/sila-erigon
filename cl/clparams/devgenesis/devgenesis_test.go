@@ -35,8 +35,8 @@ func TestBuildGenesisState_Minimal(t *testing.T) {
 	// Genesis validators root should be non-zero.
 	require.NotEqual(t, common.Hash{}, state.GenesisValidatorsRoot())
 
-	// Sil1Data should reference our EL hash.
-	require.Equal(t, elHash, state.Sil1Data().BlockHash)
+	// Eth1Data should reference our EL hash.
+	require.Equal(t, elHash, state.Eth1Data().BlockHash)
 
 	// State root should be computable.
 	root, err := state.HashSSZ()

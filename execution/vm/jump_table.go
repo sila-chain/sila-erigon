@@ -27,10 +27,10 @@ import (
 )
 
 type (
-	executionFunc    func(pc uint64, savm *SAVM, callContext *CallContext) (uint64, []byte, error)
-	gasFunc          func(savm *SAVM, callContext *CallContext, availableGas mdgas.MdGas, memorySize uint64) (mdgas.MdGas, error)
-	statelessGasFunc func(savm *SAVM, callContext *CallContext, availableGas mdgas.MdGas, memorySize uint64, withCallGasCalc bool) (mdgas.MdGas, bool, error)
-	statefulGasFunc  func(savm *SAVM, callContext *CallContext, gas mdgas.MdGas, availableGas mdgas.MdGas, transfersValue bool) (mdgas.MdGas, error)
+	executionFunc    func(pc uint64, evm *EVM, callContext *CallContext) (uint64, []byte, error)
+	gasFunc          func(evm *EVM, callContext *CallContext, availableGas mdgas.MdGas, memorySize uint64) (mdgas.MdGas, error)
+	statelessGasFunc func(evm *EVM, callContext *CallContext, availableGas mdgas.MdGas, memorySize uint64, withCallGasCalc bool) (mdgas.MdGas, bool, error)
+	statefulGasFunc  func(evm *EVM, callContext *CallContext, gas mdgas.MdGas, availableGas mdgas.MdGas, transfersValue bool) (mdgas.MdGas, error)
 	// memorySizeFunc returns the required size, and whether the operation overflowed a uint64
 	memorySizeFunc func(*CallContext) (size uint64, overflow bool)
 	stringer       func(pc uint64, callContext *CallContext) string
@@ -64,16 +64,16 @@ var (
 	istanbulInstructionSet         = newIstanbulInstructionSet()
 	berlinInstructionSet           = newBerlinInstructionSet()
 	londonInstructionSet           = newLondonInstructionSet()
-	shanghaiInstructionSet         = newSilaShanghaiInstructionSet()
+	shanghaiInstructionSet         = newShanghaiInstructionSet()
 	napoliInstructionSet           = newNapoliInstructionSet()
 	bhilaiInstructionSet           = newBhilaiInstructionSet()
-	cancunInstructionSet           = newSilaCancunInstructionSet()
-	pragueInstructionSet           = newSilaPragueInstructionSet()
-	osakaInstructionSet            = newSilaOsakaInstructionSet()
-	amsterdamInstructionSet        = newSilaAmsterdamInstructionSet()
+	cancunInstructionSet           = newCancunInstructionSet()
+	pragueInstructionSet           = newPragueInstructionSet()
+	osakaInstructionSet            = newOsakaInstructionSet()
+	amsterdamInstructionSet        = newAmsterdamInstructionSet()
 )
 
-// JumpTable contains the SAVM opcodes supported at a given fork.
+// JumpTable contains the EVM opcodes supported at a given fork.
 type JumpTable [256]*operation
 
 func validateAndFillMaxStack(jt *JumpTable) {
@@ -94,8 +94,8 @@ func validateAndFillMaxStack(jt *JumpTable) {
 	}
 }
 
-func newSilaAmsterdamInstructionSet() JumpTable {
-	instructionSet := newSilaOsakaInstructionSet()
+func newAmsterdamInstructionSet() JumpTable {
+	instructionSet := newOsakaInstructionSet()
 	enable8024(&instructionSet) // SIP-8024 (DUPN, SWAPN, EXCHANGE)
 	enable7843(&instructionSet) // SIP-7843 (SLOTNUM)
 	enable8037(&instructionSet) // SIP-8037 (State Creation Gas Cost Increase)
@@ -104,27 +104,27 @@ func newSilaAmsterdamInstructionSet() JumpTable {
 	return instructionSet
 }
 
-func newSilaOsakaInstructionSet() JumpTable {
-	instructionSet := newSilaPragueInstructionSet()
+func newOsakaInstructionSet() JumpTable {
+	instructionSet := newPragueInstructionSet()
 	enable7939(&instructionSet) // SIP-7939 (CLZ opcode)
 	validateAndFillMaxStack(&instructionSet)
 	return instructionSet
 }
 
-// newSilaPragueInstructionSet returns the frontier, homestead, byzantium,
+// newPragueInstructionSet returns the frontier, homestead, byzantium,
 // constantinople, istanbul, petersburg, berlin, london, paris, shanghai,
 // cancun, and prague instructions.
-func newSilaPragueInstructionSet() JumpTable {
-	instructionSet := newSilaCancunInstructionSet()
+func newPragueInstructionSet() JumpTable {
+	instructionSet := newCancunInstructionSet()
 	enable7702(&instructionSet) // SIP-7702: set code tx
 	validateAndFillMaxStack(&instructionSet)
 	return instructionSet
 }
 
-// newSilaCancunInstructionSet returns the frontier, homestead, byzantium,
+// newCancunInstructionSet returns the frontier, homestead, byzantium,
 // constantinople, istanbul, petersburg, berlin, london, paris, shanghai,
 // and cancun instructions.
-func newSilaCancunInstructionSet() JumpTable {
+func newCancunInstructionSet() JumpTable {
 	instructionSet := newNapoliInstructionSet()
 	enable4844(&instructionSet) // BLOBHASH opcode
 	enable7516(&instructionSet) // BLOBBASEFEE opcode
@@ -140,7 +140,7 @@ func newBhilaiInstructionSet() JumpTable {
 }
 
 func newNapoliInstructionSet() JumpTable {
-	instructionSet := newSilaShanghaiInstructionSet()
+	instructionSet := newShanghaiInstructionSet()
 	enable1153(&instructionSet) // Transient storage opcodes
 	enable5656(&instructionSet) // MCOPY opcode
 	enable6780(&instructionSet) // SELFDESTRUCT only in same transaction
@@ -148,9 +148,9 @@ func newNapoliInstructionSet() JumpTable {
 	return instructionSet
 }
 
-// newSilaShanghaiInstructionSet returns the frontier, homestead, byzantium,
+// newShanghaiInstructionSet returns the frontier, homestead, byzantium,
 // constantinople, istanbul, petersburg, berlin, london, paris, and shanghai instructions.
-func newSilaShanghaiInstructionSet() JumpTable {
+func newShanghaiInstructionSet() JumpTable {
 	instructionSet := newLondonInstructionSet()
 	enable3855(&instructionSet) // PUSH0 instruction https://sips.sila.org/SIPS/sip-3855
 	enable3860(&instructionSet) // Limit and meter initcode https://sips.sila.org/SIPS/sip-3860
@@ -237,7 +237,7 @@ func newByzantiumInstructionSet() JumpTable {
 	instructionSet := newSpuriousDragonInstructionSet()
 	instructionSet[STATICCALL] = &operation{
 		execute:     opStaticCall,
-		constantGas: params.CallGasSIP150,
+		constantGas: params.CallGasEIP150,
 		dynamicGas:  gasStaticCall,
 		numPop:      6,
 		numPush:     1,
@@ -273,7 +273,7 @@ func newByzantiumInstructionSet() JumpTable {
 // SIP 158 a.k.a Spurious Dragon
 func newSpuriousDragonInstructionSet() JumpTable {
 	instructionSet := newTangerineWhistleInstructionSet()
-	instructionSet[EXP].dynamicGas = gasExpSIP160
+	instructionSet[EXP].dynamicGas = gasExpEIP160
 	validateAndFillMaxStack(&instructionSet)
 	return instructionSet
 
@@ -282,13 +282,13 @@ func newSpuriousDragonInstructionSet() JumpTable {
 // SIP 150 a.k.a Tangerine Whistle
 func newTangerineWhistleInstructionSet() JumpTable {
 	instructionSet := newHomesteadInstructionSet()
-	instructionSet[BALANCE].constantGas = params.BalanceGasSIP150
-	instructionSet[EXTCODESIZE].constantGas = params.ExtcodeSizeGasSIP150
-	instructionSet[SLOAD].constantGas = params.SloadGasSIP150
-	instructionSet[EXTCODECOPY].constantGas = params.ExtcodeCopyBaseSIP150
-	instructionSet[CALL].constantGas = params.CallGasSIP150
-	instructionSet[CALLCODE].constantGas = params.CallGasSIP150
-	instructionSet[DELEGATECALL].constantGas = params.CallGasSIP150
+	instructionSet[BALANCE].constantGas = params.BalanceGasEIP150
+	instructionSet[EXTCODESIZE].constantGas = params.ExtcodeSizeGasEIP150
+	instructionSet[SLOAD].constantGas = params.SloadGasEIP150
+	instructionSet[EXTCODECOPY].constantGas = params.ExtcodeCopyBaseEIP150
+	instructionSet[CALL].constantGas = params.CallGasEIP150
+	instructionSet[CALLCODE].constantGas = params.CallGasEIP150
+	instructionSet[DELEGATECALL].constantGas = params.CallGasEIP150
 	validateAndFillMaxStack(&instructionSet)
 	return instructionSet
 }

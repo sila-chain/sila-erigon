@@ -32,9 +32,9 @@ var (
 const (
 	Major                    = 3             // Major version component of the current release
 	Minor                    = 6             // Minor version component of the current release
-	Micro                    = 0             // Patch version component of the current release
-	Modifier                 = "dev"         // Modifier component of the current release
-	DefaultSnapshotGitBranch = "release/3.6" // Branch of sila-chain/sila-erigon-snapshot to use in OtterSync.
+	Micro                    = 1             // Patch version component of the current release
+	Modifier                 = ""            // Modifier component of the current release
+	DefaultSnapshotGitBranch = "release/3.6" // Branch of erigontech/erigon-snapshot to use in OtterSync.
 	VersionKeyCreated        = "ErigonVersionCreated"
 	VersionKeyFinished       = "ErigonVersionFinished"
 	ClientName               = "erigon"

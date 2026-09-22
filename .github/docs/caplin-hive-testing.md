@@ -193,20 +193,20 @@ additional_services:
 assertoor_params:
   run_stability_check: true
   run_block_proposal_check: true
-  image: silpandaops/assertoor:v0.1.2
+  image: ethpandaops/assertoor:v0.1.2
   tests:
-    - https://raw.githubusercontent.com/silpandaops/assertoor-test/master/assertoor-tests/synchronized-check.yaml
-    - https://raw.githubusercontent.com/silpandaops/assertoor-test/master/assertoor-tests/block-proposal-check.yaml
-    - https://raw.githubusercontent.com/silpandaops/assertoor-test/master/assertoor-tests/all-opcodes-test.yaml
-    - https://raw.githubusercontent.com/silpandaops/assertoor-test/master/assertoor-tests/blob-transactions-test.yaml
-    - https://raw.githubusercontent.com/silpandaops/assertoor-test/master/assertoor-tests/eoa-transactions-test.yaml
-    - https://raw.githubusercontent.com/silpandaops/assertoor-test/master/assertoor-tests/stability-check.yaml
+    - https://raw.githubusercontent.com/ethpandaops/assertoor-test/master/assertoor-tests/synchronized-check.yaml
+    - https://raw.githubusercontent.com/ethpandaops/assertoor-test/master/assertoor-tests/block-proposal-check.yaml
+    - https://raw.githubusercontent.com/ethpandaops/assertoor-test/master/assertoor-tests/all-opcodes-test.yaml
+    - https://raw.githubusercontent.com/ethpandaops/assertoor-test/master/assertoor-tests/blob-transactions-test.yaml
+    - https://raw.githubusercontent.com/ethpandaops/assertoor-test/master/assertoor-tests/eoa-transactions-test.yaml
+    - https://raw.githubusercontent.com/ethpandaops/assertoor-test/master/assertoor-tests/stability-check.yaml
 ```
 
 ### sila-package Branch Requirement
 
 The caplin launcher (`src/cl/caplin/caplin_launcher.star`) only exists on the
-`main` branch of `silpandaops/sila-package`. The tagged branch `5.0.1`
+`main` branch of `ethpandaops/sila-package`. The tagged branch `5.0.1`
 (used by existing CI suites) does NOT have caplin support.
 
 For CI, the caplin suite must use `sila_package_branch: "main"`.
@@ -219,7 +219,7 @@ Consider pinning to a specific commit once caplin support is stable upstream.
 docker build --build-arg BINARIES="erigon caplin" -t test/erigon:current -f Dockerfile .
 
 # Run kurtosis
-kurtosis run github.com/silpandaops/sila-package \
+kurtosis run github.com/ethpandaops/sila-package \
   --args-file caplin-assertoor.io \
   --enclave caplin-test
 

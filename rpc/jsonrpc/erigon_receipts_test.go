@@ -21,6 +21,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"math/big"
+	"slices"
 	"testing"
 
 	"github.com/holiman/uint256"
@@ -46,7 +47,7 @@ func TestGetLogs(t *testing.T) {
 	assert, require := assert.New(t), require.New(t)
 	m, _, _ := rpcdaemontest.CreateTestExecModule(t)
 	{
-		silApi := newSilApiForTest(newBaseApiForTest(m), m.DB, nil, nil)
+		silApi := newEthApiForTest(newBaseApiForTest(m), m.DB, nil, nil)
 
 		logs, err := silApi.GetLogs(context.Background(), filters.FilterCriteria{FromBlock: big.NewInt(0), ToBlock: big.NewInt(10)})
 		require.NoError(err)
@@ -83,10 +84,10 @@ func TestErigonGetLatestLogs(t *testing.T) {
 	expectedLogs, _ := api.GetLogs(m.Ctx, filters.FilterCriteria{FromBlock: big.NewInt(0), ToBlock: big.NewInt(rpc.LatestBlockNumber.Int64())})
 
 	expectedErigonLogs := make(types.ErigonLogs, 0)
-	for i := len(expectedLogs) - 1; i >= 0; i-- {
+	for _, expectedLog := range slices.Backward(expectedLogs) {
 		expectedErigonLogs = append(expectedErigonLogs, &types.ErigonLog{
-			Log:       expectedLogs[i].Log,
-			Timestamp: expectedLogs[i].Timestamp,
+			Log:       expectedLog.Log,
+			Timestamp: expectedLog.Timestamp,
 		})
 	}
 	actual, err := api.GetLatestLogs(m.Ctx, filters.FilterCriteria{FromBlock: big.NewInt(0), ToBlock: big.NewInt(rpc.LatestBlockNumber.Int64())}, filters.LogFilterOptions{
@@ -123,10 +124,10 @@ func TestErigonGetLatestLogsIgnoreTopics(t *testing.T) {
 	expectedLogs, _ := api.GetLogs(m.Ctx, filters.FilterCriteria{FromBlock: big.NewInt(0), ToBlock: big.NewInt(rpc.LatestBlockNumber.Int64())})
 
 	expectedErigonLogs := make([]*types.ErigonLog, 0)
-	for i := len(expectedLogs) - 1; i >= 0; i-- {
+	for _, expectedLog := range slices.Backward(expectedLogs) {
 		expectedErigonLogs = append(expectedErigonLogs, &types.ErigonLog{
-			Log:       expectedLogs[i].Log,
-			Timestamp: expectedLogs[i].Timestamp,
+			Log:       expectedLog.Log,
+			Timestamp: expectedLog.Timestamp,
 		})
 	}
 
@@ -172,11 +173,11 @@ func TestGetBlockReceiptsByBlockHash(t *testing.T) {
 	generator := func(i int, block *blockgen.BlockGen) {
 		switch i {
 		case 0:
-			// In block 1, the test bank sends account #1 some siler.
+			// In block 1, the test bank sends account #1 some sila.
 			tx, _ := types.SignTx(types.NewTransaction(block.TxNonce(testAddr), acc1Addr, uint256.NewInt(10000), params.TxGas, nil, nil), *signer, testKey)
 			block.AddTx(tx)
 		case 1:
-			// In block 2, the test bank sends some more siler to account #1.
+			// In block 2, the test bank sends some more sila to account #1.
 			// acc1Addr passes it on to account #2.
 			tx1, _ := types.SignTx(types.NewTransaction(block.TxNonce(testAddr), acc1Addr, uint256.NewInt(1000), params.TxGas, nil, nil), *signer, testKey)
 			tx2, _ := types.SignTx(types.NewTransaction(block.TxNonce(acc1Addr), acc2Addr, uint256.NewInt(1000), params.TxGas, nil, nil), *signer, acc1Key)
@@ -229,7 +230,7 @@ func TestGetBlockReceiptsByBlockHash(t *testing.T) {
 // requested block range exceeds rangeLimit.
 func TestGetLogs_RangeLimitExceeded(t *testing.T) {
 	m, _, _ := rpcdaemontest.CreateTestExecModule(t)
-	silApi := newSilApiForTest(newBaseApiWithLimits(m, 5, 0, 0), m.DB, nil, nil)
+	silApi := newEthApiForTest(newBaseApiWithLimits(m, 5, 0, 0), m.DB, nil, nil)
 	_, err := silApi.GetLogs(context.Background(), filters.FilterCriteria{
 		FromBlock: big.NewInt(0),
 		ToBlock:   big.NewInt(10),
@@ -246,7 +247,7 @@ func TestGetLogs_RangeLimitExceeded(t *testing.T) {
 // range is within rangeLimit.
 func TestGetLogs_RangeLimitOk(t *testing.T) {
 	m, _, _ := rpcdaemontest.CreateTestExecModule(t)
-	silApi := newSilApiForTest(newBaseApiWithLimits(m, 11, 0, 0), m.DB, nil, nil)
+	silApi := newEthApiForTest(newBaseApiWithLimits(m, 11, 0, 0), m.DB, nil, nil)
 	logs, err := silApi.GetLogs(context.Background(), filters.FilterCriteria{
 		FromBlock: big.NewInt(0),
 		ToBlock:   big.NewInt(10),
@@ -259,7 +260,7 @@ func TestGetLogs_RangeLimitOk(t *testing.T) {
 // unlimited (0).
 func TestGetLogs_MaxResultsOk(t *testing.T) {
 	m, _, _ := rpcdaemontest.CreateTestExecModule(t)
-	silApi := newSilApiForTest(newBaseApiWithLimits(m, 0, 0, 0), m.DB, nil, nil)
+	silApi := newEthApiForTest(newBaseApiWithLimits(m, 0, 0, 0), m.DB, nil, nil)
 	logs, err := silApi.GetLogs(context.Background(), filters.FilterCriteria{
 		FromBlock: big.NewInt(0),
 		ToBlock:   big.NewInt(10),
@@ -272,7 +273,7 @@ func TestGetLogs_MaxResultsOk(t *testing.T) {
 // when the matching log count exceeds maxResults.
 func TestGetLogs_MaxResultsExceeded(t *testing.T) {
 	m, _, contractAddr, _ := chainWithDeployedContract(t)
-	silApi := newSilApiForTest(newBaseApiWithLimits(m, 0, 1, 0), m.DB, nil, nil)
+	silApi := newEthApiForTest(newBaseApiWithLimits(m, 0, 1, 0), m.DB, nil, nil)
 	_, err := silApi.GetLogs(context.Background(), filters.FilterCriteria{
 		FromBlock: big.NewInt(0),
 		ToBlock:   big.NewInt(rpc.LatestBlockNumber.Int64()),
@@ -300,7 +301,7 @@ func TestGetLogs_LogQueryLimitExceeded(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			m, _, _ := rpcdaemontest.CreateTestExecModule(t)
-			silApi := newSilApiForTest(newBaseApiWithLimits(m, 0, 0, 2), m.DB, nil, nil)
+			silApi := newEthApiForTest(newBaseApiWithLimits(m, 0, 0, 2), m.DB, nil, nil)
 			tc.crit.FromBlock, tc.crit.ToBlock = big.NewInt(0), big.NewInt(10)
 			_, err := silApi.GetLogs(context.Background(), tc.crit)
 			require.Error(t, err)
@@ -317,7 +318,7 @@ func TestGetLogs_LogQueryLimitExceeded(t *testing.T) {
 // logQueryLimit addresses or topic alternatives are accepted.
 func TestGetLogs_LogQueryLimitAtLimit(t *testing.T) {
 	m, _, _ := rpcdaemontest.CreateTestExecModule(t)
-	silApi := newSilApiForTest(newBaseApiWithLimits(m, 0, 0, 2), m.DB, nil, nil)
+	silApi := newEthApiForTest(newBaseApiWithLimits(m, 0, 0, 2), m.DB, nil, nil)
 	_, err := silApi.GetLogs(context.Background(), filters.FilterCriteria{
 		FromBlock: big.NewInt(0),
 		ToBlock:   big.NewInt(10),
@@ -333,7 +334,7 @@ func TestGetLogs_LogQueryLimitUnlimited(t *testing.T) {
 	for _, limit := range []int{0, -1} {
 		t.Run(fmt.Sprintf("limit=%d", limit), func(t *testing.T) {
 			m, _, _ := rpcdaemontest.CreateTestExecModule(t)
-			silApi := newSilApiForTest(newBaseApiWithLimits(m, 0, 0, limit), m.DB, nil, nil)
+			silApi := newEthApiForTest(newBaseApiWithLimits(m, 0, 0, limit), m.DB, nil, nil)
 			_, err := silApi.GetLogs(context.Background(), filters.FilterCriteria{
 				FromBlock: big.NewInt(0),
 				ToBlock:   big.NewInt(10),

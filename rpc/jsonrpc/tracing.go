@@ -31,7 +31,7 @@ import (
 	"github.com/sila-chain/sila-erigon/execution/types"
 	"github.com/sila-chain/sila-erigon/execution/types/accounts"
 	"github.com/sila-chain/sila-erigon/execution/vm"
-	"github.com/sila-chain/sila-erigon/execution/vm/savmtypes"
+	"github.com/sila-chain/sila-erigon/execution/vm/evmtypes"
 	bortypes "github.com/sila-chain/sila-erigon/polygon/bor/types"
 	polygontracer "github.com/sila-chain/sila-erigon/polygon/tracer"
 	"github.com/sila-chain/sila-erigon/rpc"
@@ -186,7 +186,7 @@ func (api *DebugAPIImpl) traceBlock(ctx context.Context, blockNrOrHash rpc.Block
 				block.Time(),
 				blockCtx,
 				inner,
-				api.savmCallTimeout,
+				api.evmCallTimeout,
 				stateSyncEvents,
 				txnIndex,
 			)
@@ -196,7 +196,7 @@ func (api *DebugAPIImpl) traceBlock(ctx context.Context, blockNrOrHash rpc.Block
 			if asMessageErr != nil {
 				err = fmt.Errorf("convert transaction %s to message: %w", txnHash, asMessageErr)
 			} else {
-				txCtx := savmtypes.TxContext{
+				txCtx := evmtypes.TxContext{
 					TxHash:     txnHash,
 					Origin:     msg.From(),
 					GasPrice:   *msg.GasPrice(),
@@ -204,7 +204,7 @@ func (api *DebugAPIImpl) traceBlock(ctx context.Context, blockNrOrHash rpc.Block
 				}
 
 				var _gasUsed uint64
-				_gasUsed, err = transactions.TraceTx(ctx, engine, txn, msg, blockCtx, txCtx, &block.HeaderNoCopy().Number, block.Hash(), txnIndex, ibs, config, chainConfig, inner, api.savmCallTimeout, precompiles)
+				_gasUsed, err = transactions.TraceTx(ctx, engine, txn, msg, blockCtx, txCtx, &block.HeaderNoCopy().Number, block.Hash(), txnIndex, ibs, config, chainConfig, inner, api.evmCallTimeout, precompiles)
 				gasUsed += _gasUsed
 			}
 		}
@@ -254,7 +254,7 @@ func (api *DebugAPIImpl) TraceTransaction(ctx context.Context, hash common.Hash,
 	if err != nil {
 		return err
 	}
-	// Retrieve the transaction and assemble its SAVM context
+	// Retrieve the transaction and assemble its EVM context
 	blockNum, txNum, isBorStateSyncTxn, ok, err := api.txnLookupWithBorFallback(ctx, tx, hash, chainConfig)
 	if err != nil {
 		return err
@@ -338,7 +338,7 @@ func (api *DebugAPIImpl) TraceTransaction(ctx context.Context, hash common.Hash,
 			block.Time(),
 			blockCtx,
 			stream,
-			api.savmCallTimeout,
+			api.evmCallTimeout,
 			stateSyncEvents,
 			txnIndex,
 		)
@@ -352,7 +352,7 @@ func (api *DebugAPIImpl) TraceTransaction(ctx context.Context, hash common.Hash,
 	txCtx.TxHash = hash
 
 	// Trace the transaction and return
-	_, err = transactions.TraceTx(ctx, engine, block.Transactions()[txnIndex], msg, blockCtx, txCtx, &block.HeaderNoCopy().Number, block.Hash(), txnIndex, ibs, config, chainConfig, stream, api.savmCallTimeout, precompiles)
+	_, err = transactions.TraceTx(ctx, engine, block.Transactions()[txnIndex], msg, blockCtx, txCtx, &block.HeaderNoCopy().Number, block.Hash(), txnIndex, ibs, config, chainConfig, stream, api.evmCallTimeout, precompiles)
 	return err
 }
 
@@ -422,7 +422,7 @@ func (api *DebugAPIImpl) TraceCall(ctx context.Context, args silapi.CallArgs, bl
 
 	var precompiles vm.PrecompiledContracts
 
-	blockCtx := transactions.NewSAVMBlockContext(engine, header, blockNrOrHash.RequireCanonical, dbtx, api._blockReader, chainConfig)
+	blockCtx := transactions.NewEVMBlockContext(engine, header, blockNrOrHash.RequireCanonical, dbtx, api._blockReader, chainConfig)
 	if config != nil {
 		if config.BlockOverrides != nil {
 			err := config.BlockOverrides.Override(&blockCtx)
@@ -441,9 +441,9 @@ func (api *DebugAPIImpl) TraceCall(ctx context.Context, args silapi.CallArgs, bl
 		}
 	}
 
-	txCtx := protocol.NewSAVMTxContext(msg)
+	txCtx := protocol.NewEVMTxContext(msg)
 	// Trace the transaction and return
-	_, err = transactions.TraceTx(ctx, engine, transaction, msg, blockCtx, txCtx, nil, common.Hash{}, 0, ibs, config, chainConfig, stream, api.savmCallTimeout, precompiles)
+	_, err = transactions.TraceTx(ctx, engine, transaction, msg, blockCtx, txCtx, nil, common.Hash{}, 0, ibs, config, chainConfig, stream, api.evmCallTimeout, precompiles)
 	return err
 }
 
@@ -451,9 +451,9 @@ func (api *DebugAPIImpl) TraceCall(ctx context.Context, args silapi.CallArgs, bl
 func (api *DebugAPIImpl) TraceCallMany(ctx context.Context, bundles []Bundle, simulateContext StateContext, config *tracersConfig.TraceConfig, stream jsonstream.Stream) error {
 	var (
 		hash              common.Hash
-		savm               *vm.SAVM
-		blockCtx          savmtypes.BlockContext
-		txCtx             savmtypes.TxContext
+		evm               *vm.EVM
+		blockCtx          evmtypes.BlockContext
+		txCtx             evmtypes.TxContext
 		overrideBlockHash map[uint64]common.Hash
 	)
 
@@ -522,16 +522,16 @@ func (api *DebugAPIImpl) TraceCallMany(ctx context.Context, bundles []Bundle, si
 
 	getHash := transactions.MakeBlockHashProvider(ctx, tx, api._blockReader, overrideBlockHash)
 
-	blockCtx = protocol.NewSAVMBlockContext(header, getHash, api.engine(), accounts.NilAddress /* author */, chainConfig)
+	blockCtx = protocol.NewEVMBlockContext(header, getHash, api.engine(), accounts.NilAddress /* author */, chainConfig)
 	// Apply global block overrides as the baseline for all bundles.
 	// Use OverrideBlockContext (not Override) so that BlockHash overrides are also merged
 	// into overrideBlockHash and honoured by the getHash closure above.
 	if config.BlockOverrides != nil {
 		config.BlockOverrides.OverrideBlockContext(&blockCtx, overrideBlockHash)
 	}
-	// Get a new instance of the SAVM
-	savm = vm.NewSAVM(blockCtx, txCtx, ibs, chainConfig, vm.Config{})
-	rules := savm.ChainRules()
+	// Get a new instance of the EVM
+	evm = vm.NewEVM(blockCtx, txCtx, ibs, chainConfig, vm.Config{})
+	rules := evm.ChainRules()
 
 	var precompiles vm.PrecompiledContracts
 	// after replaying the txns, we want to overload the state
@@ -562,10 +562,10 @@ func (api *DebugAPIImpl) TraceCallMany(ctx context.Context, bundles []Bundle, si
 			if err != nil {
 				return err
 			}
-			txCtx = protocol.NewSAVMTxContext(msg)
-			ibs := savm.IntraBlockState()
+			txCtx = protocol.NewEVMTxContext(msg)
+			ibs := evm.IntraBlockState()
 			ibs.SetTxContext(blockCtx.BlockNumber, txnIndex)
-			_, err = transactions.TraceTx(ctx, api.engine(), transaction, msg, blockCtx, txCtx, nil, common.Hash{}, txnIndex, savm.IntraBlockState(), config, chainConfig, stream, api.savmCallTimeout, precompiles)
+			_, err = transactions.TraceTx(ctx, api.engine(), transaction, msg, blockCtx, txCtx, nil, common.Hash{}, txnIndex, evm.IntraBlockState(), config, chainConfig, stream, api.evmCallTimeout, precompiles)
 			if err != nil {
 				return err
 			}

@@ -24,7 +24,7 @@ import (
 	"testing"
 )
 
-// Tests disassembling the instructions for valid savm code
+// Tests disassembling the instructions for valid evm code
 func TestInstructionIteratorValid(t *testing.T) {
 	t.Parallel()
 	cnt := 0
@@ -43,7 +43,7 @@ func TestInstructionIteratorValid(t *testing.T) {
 	}
 }
 
-// Tests disassembling the instructions for invalid savm code
+// Tests disassembling the instructions for invalid evm code
 func TestInstructionIteratorInvalid(t *testing.T) {
 	t.Parallel()
 	cnt := 0
@@ -59,7 +59,7 @@ func TestInstructionIteratorInvalid(t *testing.T) {
 	}
 }
 
-// Tests disassembling the instructions for empty savm code
+// Tests disassembling the instructions for empty evm code
 func TestInstructionIteratorEmpty(t *testing.T) {
 	t.Parallel()
 	cnt := 0

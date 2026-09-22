@@ -33,23 +33,23 @@ import (
 	"github.com/sila-chain/sila-erigon/common/log/v3"
 )
 
-func (a *ApiHandler) GetSilV1BeaconPoolVoluntaryExits(w http.ResponseWriter, r *http.Request) (*beaconhttp.BeaconResponse, error) {
+func (a *ApiHandler) GetEthV1BeaconPoolVoluntaryExits(w http.ResponseWriter, r *http.Request) (*beaconhttp.BeaconResponse, error) {
 	return newBeaconResponse(a.operationsPool.VoluntaryExitsPool.Raw()), nil
 }
 
-func (a *ApiHandler) GetSilV1BeaconPoolAttesterSlashings(w http.ResponseWriter, r *http.Request) (*beaconhttp.BeaconResponse, error) {
+func (a *ApiHandler) GetEthV1BeaconPoolAttesterSlashings(w http.ResponseWriter, r *http.Request) (*beaconhttp.BeaconResponse, error) {
 	return newBeaconResponse(a.operationsPool.AttesterSlashingsPool.Raw()), nil
 }
 
-func (a *ApiHandler) GetSilV1BeaconPoolProposerSlashings(w http.ResponseWriter, r *http.Request) (*beaconhttp.BeaconResponse, error) {
+func (a *ApiHandler) GetEthV1BeaconPoolProposerSlashings(w http.ResponseWriter, r *http.Request) (*beaconhttp.BeaconResponse, error) {
 	return newBeaconResponse(a.operationsPool.ProposerSlashingsPool.Raw()), nil
 }
 
-func (a *ApiHandler) GetSilV1BeaconPoolBLSExecutionChanges(w http.ResponseWriter, r *http.Request) (*beaconhttp.BeaconResponse, error) {
+func (a *ApiHandler) GetEthV1BeaconPoolBLSExecutionChanges(w http.ResponseWriter, r *http.Request) (*beaconhttp.BeaconResponse, error) {
 	return newBeaconResponse(a.operationsPool.BLSToExecutionChangesPool.Raw()), nil
 }
 
-func (a *ApiHandler) GetSilV1BeaconPoolAttestations(w http.ResponseWriter, r *http.Request) (*beaconhttp.BeaconResponse, error) {
+func (a *ApiHandler) GetEthV1BeaconPoolAttestations(w http.ResponseWriter, r *http.Request) (*beaconhttp.BeaconResponse, error) {
 	slot, err := beaconhttp.Uint64FromQueryParams(r, "slot")
 	if err != nil {
 		return nil, beaconhttp.NewEndpointError(http.StatusBadRequest, err)
@@ -77,7 +77,7 @@ func (a *ApiHandler) GetSilV1BeaconPoolAttestations(w http.ResponseWriter, r *ht
 	return newBeaconResponse(ret), nil
 }
 
-func (a *ApiHandler) GetSilV2BeaconPoolAttestations(w http.ResponseWriter, r *http.Request) (*beaconhttp.BeaconResponse, error) {
+func (a *ApiHandler) GetEthV2BeaconPoolAttestations(w http.ResponseWriter, r *http.Request) (*beaconhttp.BeaconResponse, error) {
 	slot, err := beaconhttp.Uint64FromQueryParams(r, "slot")
 	if err != nil {
 		return nil, beaconhttp.NewEndpointError(http.StatusBadRequest, err)
@@ -107,7 +107,7 @@ func (a *ApiHandler) GetSilV2BeaconPoolAttestations(w http.ResponseWriter, r *ht
 	return newBeaconResponse(ret), nil
 }
 
-func (a *ApiHandler) PostSilV1BeaconPoolAttestations(w http.ResponseWriter, r *http.Request) {
+func (a *ApiHandler) PostEthV1BeaconPoolAttestations(w http.ResponseWriter, r *http.Request) {
 	req := []*solid.Attestation{}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		beaconhttp.NewEndpointError(http.StatusBadRequest, err).WriteTo(w)
@@ -168,7 +168,7 @@ func (a *ApiHandler) PostSilV1BeaconPoolAttestations(w http.ResponseWriter, r *h
 	w.WriteHeader(http.StatusOK)
 }
 
-func (a *ApiHandler) PostSilV2BeaconPoolAttestations(w http.ResponseWriter, r *http.Request) {
+func (a *ApiHandler) PostEthV2BeaconPoolAttestations(w http.ResponseWriter, r *http.Request) {
 	log.Debug("[Beacon REST] posting attestations")
 	v := r.Header.Get("Sil-Consensus-Version")
 	if v == "" {
@@ -182,7 +182,7 @@ func (a *ApiHandler) PostSilV2BeaconPoolAttestations(w http.ResponseWriter, r *h
 	}
 
 	if clVersion < clparams.ElectraVersion {
-		a.PostSilV1BeaconPoolAttestations(w, r)
+		a.PostEthV1BeaconPoolAttestations(w, r)
 		return
 	}
 
@@ -248,7 +248,7 @@ func (a *ApiHandler) PostSilV2BeaconPoolAttestations(w http.ResponseWriter, r *h
 	w.WriteHeader(http.StatusOK)
 }
 
-func (a *ApiHandler) PostSilV1BeaconPoolVoluntaryExits(w http.ResponseWriter, r *http.Request) {
+func (a *ApiHandler) PostEthV1BeaconPoolVoluntaryExits(w http.ResponseWriter, r *http.Request) {
 	req := cltypes.SignedVoluntaryExit{}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		beaconhttp.NewEndpointError(http.StatusBadRequest, err).WriteTo(w)
@@ -276,7 +276,7 @@ func (a *ApiHandler) PostSilV1BeaconPoolVoluntaryExits(w http.ResponseWriter, r 
 	w.WriteHeader(http.StatusOK)
 }
 
-func (a *ApiHandler) PostSilV1BeaconPoolAttesterSlashings(w http.ResponseWriter, r *http.Request) {
+func (a *ApiHandler) PostEthV1BeaconPoolAttesterSlashings(w http.ResponseWriter, r *http.Request) {
 	clVersion := a.beaconChainCfg.GetCurrentStateVersion(a.silClock.GetCurrentEpoch())
 
 	req := cltypes.NewAttesterSlashing(clVersion)
@@ -303,7 +303,7 @@ func (a *ApiHandler) PostSilV1BeaconPoolAttesterSlashings(w http.ResponseWriter,
 	w.WriteHeader(http.StatusOK)
 }
 
-func (a *ApiHandler) PostSilV1BeaconPoolProposerSlashings(w http.ResponseWriter, r *http.Request) {
+func (a *ApiHandler) PostEthV1BeaconPoolProposerSlashings(w http.ResponseWriter, r *http.Request) {
 	req := cltypes.ProposerSlashing{}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		beaconhttp.NewEndpointError(http.StatusBadRequest, err).WriteTo(w)
@@ -339,7 +339,7 @@ type poolingError struct {
 	Failures []poolingFailure `json:"failures,omitempty"`
 }
 
-func (a *ApiHandler) PostSilV1BeaconPoolBlsToExecutionChanges(w http.ResponseWriter, r *http.Request) {
+func (a *ApiHandler) PostEthV1BeaconPoolBlsToExecutionChanges(w http.ResponseWriter, r *http.Request) {
 	req := []*cltypes.SignedBLSToExecutionChange{}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		beaconhttp.NewEndpointError(http.StatusBadRequest, err).WriteTo(w)
@@ -374,7 +374,7 @@ func (a *ApiHandler) PostSilV1BeaconPoolBlsToExecutionChanges(w http.ResponseWri
 	w.WriteHeader(http.StatusOK)
 }
 
-func (a *ApiHandler) PostSilV1ValidatorAggregatesAndProof(w http.ResponseWriter, r *http.Request) {
+func (a *ApiHandler) PostEthV1ValidatorAggregatesAndProof(w http.ResponseWriter, r *http.Request) {
 	req := []*cltypes.SignedAggregateAndProof{}
 
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
@@ -416,9 +416,9 @@ func (a *ApiHandler) PostSilV1ValidatorAggregatesAndProof(w http.ResponseWriter,
 	w.WriteHeader(http.StatusOK)
 }
 
-// PostSilV1BeaconPoolSyncCommittees is a handler for POST /sil/v1/beacon/pool/sync_committees.
+// PostEthV1BeaconPoolSyncCommittees is a handler for POST /sila/v1/beacon/pool/sync_committees.
 // it receives a list of sync committee messages and adds them to the sync committee pool.
-func (a *ApiHandler) PostSilV1BeaconPoolSyncCommittees(w http.ResponseWriter, r *http.Request) {
+func (a *ApiHandler) PostEthV1BeaconPoolSyncCommittees(w http.ResponseWriter, r *http.Request) {
 	msgs := []*cltypes.SyncCommitteeMessage{}
 	if err := json.NewDecoder(r.Body).Decode(&msgs); err != nil {
 		beaconhttp.NewEndpointError(http.StatusBadRequest, err).WriteTo(w)
@@ -473,9 +473,9 @@ func (a *ApiHandler) PostSilV1BeaconPoolSyncCommittees(w http.ResponseWriter, r 
 	w.WriteHeader(http.StatusOK)
 }
 
-// PostSilV1ValidatorContributionsAndProofs is a handler for POST /sil/v1/validator/contributions_and_proofs.
+// PostEthV1ValidatorContributionsAndProofs is a handler for POST /sila/v1/validator/contributions_and_proofs.
 // it receives a list of signed contributions and proofs and adds them to the sync committee pool.
-func (a *ApiHandler) PostSilV1ValidatorContributionsAndProofs(w http.ResponseWriter, r *http.Request) {
+func (a *ApiHandler) PostEthV1ValidatorContributionsAndProofs(w http.ResponseWriter, r *http.Request) {
 	msgs := []*cltypes.SignedContributionAndProof{}
 	if err := json.NewDecoder(r.Body).Decode(&msgs); err != nil {
 		beaconhttp.NewEndpointError(http.StatusBadRequest, err).WriteTo(w)

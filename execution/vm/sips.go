@@ -48,10 +48,10 @@ var activators = map[int]func(*JumpTable){
 	1153: enable1153,
 }
 
-// EnableSIP enables the given SIP on the config.
+// EnableEIP enables the given SIP on the config.
 // This operation writes in-place, and callers need to ensure that the globally
 // defined jump tables are not polluted.
-func EnableSIP(sipNum int, jt *JumpTable) error {
+func EnableEIP(sipNum int, jt *JumpTable) error {
 	enablerFn, ok := activators[sipNum]
 	if !ok {
 		return fmt.Errorf("undefined sip %d", sipNum)
@@ -61,11 +61,11 @@ func EnableSIP(sipNum int, jt *JumpTable) error {
 	return nil
 }
 
-func ValidSip(sipNum int) bool {
+func ValidEip(sipNum int) bool {
 	_, ok := activators[sipNum]
 	return ok
 }
-func ActivateableSips() []string {
+func ActivateableEips() []string {
 	var nums []string //nolint:prealloc
 	for k := range activators {
 		nums = append(nums, strconv.Itoa(k))
@@ -81,9 +81,9 @@ func ActivateableSips() []string {
 // - Define SELFBALANCE, with cost GasFastStep (5)
 func enable1884(jt *JumpTable) {
 	// Gas cost changes
-	jt[SLOAD].constantGas = params.SloadGasSIP1884
-	jt[BALANCE].constantGas = params.BalanceGasSIP1884
-	jt[EXTCODEHASH].constantGas = params.ExtcodeHashGasSIP1884
+	jt[SLOAD].constantGas = params.SloadGasEIP1884
+	jt[BALANCE].constantGas = params.BalanceGasEIP1884
+	jt[EXTCODEHASH].constantGas = params.ExtcodeHashGasEIP1884
 
 	// New opcode
 	jt[SELFBALANCE] = &operation{
@@ -94,9 +94,9 @@ func enable1884(jt *JumpTable) {
 	}
 }
 
-func opSelfBalance(pc uint64, savm *SAVM, callContext *CallContext) (uint64, []byte, error) {
+func opSelfBalance(pc uint64, evm *EVM, callContext *CallContext) (uint64, []byte, error) {
 	if !callContext.Contract.selfBalanceCached {
-		balance, err := savm.IntraBlockState().GetBalance(callContext.Contract.addr)
+		balance, err := evm.IntraBlockState().GetBalance(callContext.Contract.addr)
 		if err != nil {
 			return pc, nil, err
 		}
@@ -120,59 +120,59 @@ func enable1344(jt *JumpTable) {
 }
 
 // opChainID implements CHAINID opcode
-func opChainID(pc uint64, savm *SAVM, callContext *CallContext) (uint64, []byte, error) {
-	chainId := savm.ChainRules().ChainID
+func opChainID(pc uint64, evm *EVM, callContext *CallContext) (uint64, []byte, error) {
+	chainId := evm.ChainRules().ChainID
 	callContext.Stack.push(*chainId)
 	return pc, nil, nil
 }
 
 // enable2200 applies SIP-2200 (Rebalance net-metered SSTORE)
 func enable2200(jt *JumpTable) {
-	jt[SLOAD].constantGas = params.SloadGasSIP2200
-	jt[SSTORE].dynamicGas = gasSStoreSIP2200
+	jt[SLOAD].constantGas = params.SloadGasEIP2200
+	jt[SSTORE].dynamicGas = gasSStoreEIP2200
 }
 
 // enable2929 enables "SIP-2929: Gas cost increases for state access opcodes"
 // https://sips.sila.org/SIPS/sip-2929
 func enable2929(jt *JumpTable) {
-	jt[SSTORE].dynamicGas = gasSStoreSIP2929
+	jt[SSTORE].dynamicGas = gasSStoreEIP2929
 
 	jt[SLOAD].constantGas = 0
-	jt[SLOAD].dynamicGas = gasSLoadSIP2929
+	jt[SLOAD].dynamicGas = gasSLoadEIP2929
 
-	jt[EXTCODECOPY].constantGas = params.WarmStorageReadCostSIP2929
-	jt[EXTCODECOPY].dynamicGas = gasExtCodeCopySIP2929
+	jt[EXTCODECOPY].constantGas = params.WarmStorageReadCostEIP2929
+	jt[EXTCODECOPY].dynamicGas = gasExtCodeCopyEIP2929
 
-	jt[EXTCODESIZE].constantGas = params.WarmStorageReadCostSIP2929
-	jt[EXTCODESIZE].dynamicGas = gasSip2929AccountCheck
+	jt[EXTCODESIZE].constantGas = params.WarmStorageReadCostEIP2929
+	jt[EXTCODESIZE].dynamicGas = gasEip2929AccountCheck
 
-	jt[EXTCODEHASH].constantGas = params.WarmStorageReadCostSIP2929
-	jt[EXTCODEHASH].dynamicGas = gasSip2929AccountCheck
+	jt[EXTCODEHASH].constantGas = params.WarmStorageReadCostEIP2929
+	jt[EXTCODEHASH].dynamicGas = gasEip2929AccountCheck
 
-	jt[BALANCE].constantGas = params.WarmStorageReadCostSIP2929
-	jt[BALANCE].dynamicGas = gasSip2929AccountCheck
+	jt[BALANCE].constantGas = params.WarmStorageReadCostEIP2929
+	jt[BALANCE].dynamicGas = gasEip2929AccountCheck
 
-	jt[CALL].constantGas = params.WarmStorageReadCostSIP2929
-	jt[CALL].dynamicGas = gasCallSIP2929
+	jt[CALL].constantGas = params.WarmStorageReadCostEIP2929
+	jt[CALL].dynamicGas = gasCallEIP2929
 
-	jt[CALLCODE].constantGas = params.WarmStorageReadCostSIP2929
-	jt[CALLCODE].dynamicGas = gasCallCodeSIP2929
+	jt[CALLCODE].constantGas = params.WarmStorageReadCostEIP2929
+	jt[CALLCODE].dynamicGas = gasCallCodeEIP2929
 
-	jt[STATICCALL].constantGas = params.WarmStorageReadCostSIP2929
-	jt[STATICCALL].dynamicGas = gasStaticCallSIP2929
+	jt[STATICCALL].constantGas = params.WarmStorageReadCostEIP2929
+	jt[STATICCALL].dynamicGas = gasStaticCallEIP2929
 
-	jt[DELEGATECALL].constantGas = params.WarmStorageReadCostSIP2929
-	jt[DELEGATECALL].dynamicGas = gasDelegateCallSIP2929
+	jt[DELEGATECALL].constantGas = params.WarmStorageReadCostEIP2929
+	jt[DELEGATECALL].dynamicGas = gasDelegateCallEIP2929
 
 	// This was previously part of the dynamic cost, but we're using it as a constantGas
 	// factor here
-	jt[SELFDESTRUCT].constantGas = params.SelfdestructGasSIP150
-	jt[SELFDESTRUCT].dynamicGas = gasSelfdestructSIP2929
+	jt[SELFDESTRUCT].constantGas = params.SelfdestructGasEIP150
+	jt[SELFDESTRUCT].dynamicGas = gasSelfdestructEIP2929
 }
 
 func enable3529(jt *JumpTable) {
-	jt[SSTORE].dynamicGas = gasSStoreSIP3529
-	jt[SELFDESTRUCT].dynamicGas = gasSelfdestructSIP3529
+	jt[SSTORE].dynamicGas = gasSStoreEIP3529
+	jt[SELFDESTRUCT].dynamicGas = gasSelfdestructEIP3529
 }
 
 // enable3198 applies SIP-3198 (BASEFEE Opcode)
@@ -193,42 +193,42 @@ func enable3198(jt *JumpTable) {
 func enable1153(jt *JumpTable) {
 	jt[TLOAD] = &operation{
 		execute:     opTload,
-		constantGas: params.WarmStorageReadCostSIP2929,
+		constantGas: params.WarmStorageReadCostEIP2929,
 		numPop:      1,
 		numPush:     1,
 	}
 
 	jt[TSTORE] = &operation{
 		execute:     opTstore,
-		constantGas: params.WarmStorageReadCostSIP2929,
+		constantGas: params.WarmStorageReadCostEIP2929,
 		numPop:      2,
 		numPush:     0,
 	}
 }
 
 // opTload implements TLOAD opcode
-func opTload(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, error) {
+func opTload(pc uint64, evm *EVM, scope *CallContext) (uint64, []byte, error) {
 	loc := scope.Stack.peek()
 	key := accounts.InternKey(loc.Bytes32())
-	val := savm.IntraBlockState().GetTransientState(scope.Contract.Address(), key)
+	val := evm.IntraBlockState().GetTransientState(scope.Contract.Address(), key)
 	*loc = val
 	return pc, nil, nil
 }
 
 // opTstore implements TSTORE opcode
-func opTstore(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, error) {
-	if savm.readOnly {
+func opTstore(pc uint64, evm *EVM, scope *CallContext) (uint64, []byte, error) {
+	if evm.readOnly {
 		return pc, nil, ErrWriteProtection
 	}
 	loc := scope.Stack.pop()
 	val := scope.Stack.pop()
-	savm.IntraBlockState().SetTransientState(scope.Contract.Address(), accounts.InternKey(loc.Bytes32()), val)
+	evm.IntraBlockState().SetTransientState(scope.Contract.Address(), accounts.InternKey(loc.Bytes32()), val)
 	return pc, nil, nil
 }
 
 // opBaseFee implements BASEFEE opcode
-func opBaseFee(pc uint64, savm *SAVM, callContext *CallContext) (uint64, []byte, error) {
-	baseFee := savm.Context.BaseFee
+func opBaseFee(pc uint64, evm *EVM, callContext *CallContext) (uint64, []byte, error) {
+	baseFee := evm.Context.BaseFee
 	callContext.Stack.push(baseFee)
 	return pc, nil, nil
 }
@@ -245,7 +245,7 @@ func enable3855(jt *JumpTable) {
 }
 
 // opPush0 implements the PUSH0 opcode
-func opPush0(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, error) {
+func opPush0(pc uint64, evm *EVM, scope *CallContext) (uint64, []byte, error) {
 	scope.Stack.push(uint256.Int{})
 	return pc, nil, nil
 }
@@ -253,8 +253,8 @@ func opPush0(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, error) 
 // SIP-3860: Limit and meter initcode
 // https://sips.sila.org/SIPS/sip-3860
 func enable3860(jt *JumpTable) {
-	jt[CREATE].dynamicGas = gasCreateSip3860
-	jt[CREATE2].dynamicGas = gasCreate2Sip3860
+	jt[CREATE].dynamicGas = gasCreateEip3860
+	jt[CREATE2].dynamicGas = gasCreate2Eip3860
 }
 
 // enable4844 applies mini-danksharding (BLOBHASH opcode)
@@ -269,10 +269,10 @@ func enable4844(jt *JumpTable) {
 }
 
 // opBlobHash implements the BLOBHASH opcode
-func opBlobHash(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, error) {
+func opBlobHash(pc uint64, evm *EVM, scope *CallContext) (uint64, []byte, error) {
 	idx := scope.Stack.peek()
-	if idx.LtUint64(uint64(len(savm.BlobHashes))) {
-		hash := savm.BlobHashes[idx.Uint64()]
+	if idx.LtUint64(uint64(len(evm.BlobHashes))) {
+		hash := evm.BlobHashes[idx.Uint64()]
 		idx.SetBytes(hash[:])
 	} else {
 		idx.Clear()
@@ -280,7 +280,7 @@ func opBlobHash(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, erro
 	return pc, nil, nil
 }
 
-func opCLZ(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, error) {
+func opCLZ(pc uint64, evm *EVM, scope *CallContext) (uint64, []byte, error) {
 	x := scope.Stack.peek()
 	// count leading zero bits in x
 	x.SetUint64(256 - uint64(x.BitLen()))
@@ -301,7 +301,7 @@ func enable5656(jt *JumpTable) {
 }
 
 // opMcopy implements the MCOPY opcode (https://sips.sila.org/SIPS/sip-5656)
-func opMcopy(pc uint64, savm *SAVM, scope *CallContext) (uint64, []byte, error) {
+func opMcopy(pc uint64, evm *EVM, scope *CallContext) (uint64, []byte, error) {
 	var (
 		dst    = scope.Stack.pop()
 		src    = scope.Stack.pop()
@@ -319,8 +319,8 @@ func enable6780(jt *JumpTable) {
 }
 
 // opBlobBaseFee implements the BLOBBASEFEE opcode
-func opBlobBaseFee(pc uint64, savm *SAVM, callContext *CallContext) (uint64, []byte, error) {
-	blobBaseFee := savm.Context.BlobBaseFee
+func opBlobBaseFee(pc uint64, evm *EVM, callContext *CallContext) (uint64, []byte, error) {
+	blobBaseFee := evm.Context.BlobBaseFee
 	callContext.Stack.push(blobBaseFee)
 	return pc, nil, nil
 }
@@ -337,10 +337,10 @@ func enable7516(jt *JumpTable) {
 }
 
 func enable7702(jt *JumpTable) {
-	jt[CALL].dynamicGas = gasCallSIP7702
-	jt[CALLCODE].dynamicGas = gasCallCodeSIP7702
-	jt[STATICCALL].dynamicGas = gasStaticCallSIP7702
-	jt[DELEGATECALL].dynamicGas = gasDelegateCallSIP7702
+	jt[CALL].dynamicGas = gasCallEIP7702
+	jt[CALLCODE].dynamicGas = gasCallCodeEIP7702
+	jt[STATICCALL].dynamicGas = gasStaticCallEIP7702
+	jt[DELEGATECALL].dynamicGas = gasDelegateCallEIP7702
 }
 
 func enable7939(jt *JumpTable) {
@@ -386,14 +386,14 @@ func enable7843(jt *JumpTable) {
 
 // enable8037 applies SIP-8037 (State Creation Gas Cost Increase)
 func enable8037(jt *JumpTable) {
-	jt[CREATE].constantGas = params.CreateGasSIP8037
-	jt[CREATE2].constantGas = params.Create2GasSIP8037
+	jt[CREATE].constantGas = params.CreateGasEIP8037
+	jt[CREATE2].constantGas = params.Create2GasEIP8037
 }
 
 // enable8038 applies SIP-8038 (State-access gas cost update)
 func enable8038(jt *JumpTable) {
-	jt[EXTCODESIZE].constantGas = params.ExtCodeWarmAccessGasSIP8038
-	jt[EXTCODECOPY].constantGas = params.ExtCodeWarmAccessGasSIP8038
-	jt[CREATE].constantGas = params.CreateAccessSIP8038
-	jt[CREATE2].constantGas = params.CreateAccessSIP8038
+	jt[EXTCODESIZE].constantGas = params.ExtCodeWarmAccessGasEIP8038
+	jt[EXTCODECOPY].constantGas = params.ExtCodeWarmAccessGasEIP8038
+	jt[CREATE].constantGas = params.CreateAccessEIP8038
+	jt[CREATE2].constantGas = params.CreateAccessEIP8038
 }

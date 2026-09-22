@@ -26,7 +26,7 @@ func ValidateAATransaction(
 	ibs *state.IntraBlockState,
 	gasPool *protocol.GasPool,
 	header *types.Header,
-	savm *vm.SAVM,
+	evm *vm.EVM,
 	chainConfig *chain.Config,
 ) (paymasterContext []byte, validationGasUsed uint64, err error) {
 	senderCodeSize, err := ibs.GetCodeSize(tx.SenderAddress)
@@ -54,11 +54,11 @@ func ValidateAATransaction(
 		return nil, 0, err
 	}
 
-	vmConfig := savm.Config()
-	rules := savm.ChainRules()
-	hasSIP3860 := vmConfig.HasSip3860(rules)
+	vmConfig := evm.Config()
+	rules := evm.ChainRules()
+	hasEIP3860 := vmConfig.HasEip3860(rules)
 
-	preTxCost, err := tx.PreTransactionGasCost(rules, hasSIP3860)
+	preTxCost, err := tx.PreTransactionGasCost(rules, hasEIP3860)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -68,16 +68,16 @@ func ValidateAATransaction(
 		return nil, 0, err
 	}
 
-	var originalSavmHook tracing.EnterHook
+	var originalEvmHook tracing.EnterHook
 	entryPointTracer := EntryPointTracer{}
 	if vmConfig.Tracer != nil && vmConfig.Tracer.OnEnter != nil {
-		entryPointTracer = EntryPointTracer{OnEnterSuper: originalSavmHook}
+		entryPointTracer = EntryPointTracer{OnEnterSuper: originalEvmHook}
 	}
 	vmConfig.Tracer = entryPointTracer.Hooks()
-	innerSavm := vm.NewSAVM(savm.Context, savm.TxContext, ibs, savm.ChainConfig(), vmConfig)
+	innerEvm := vm.NewEVM(evm.Context, evm.TxContext, ibs, evm.ChainConfig(), vmConfig)
 
 	// TODO: Nonce manager frame
-	// applyRes, err := core.ApplyMessage(rw.savm, msg, rw.taskGasPool, true /* refunds */, false /* gasBailout */)
+	// applyRes, err := core.ApplyMessage(rw.evm, msg, rw.taskGasPool, true /* refunds */, false /* gasBailout */)
 
 	senderNonce, _ := ibs.GetNonce(tx.SenderAddress)
 	if tx.Nonce > senderNonce+1 { // ibs returns last used nonce
@@ -85,8 +85,8 @@ func ValidateAATransaction(
 	}
 
 	// Deployer frame
-	msg := tx.DeployerFrame(rules, hasSIP3860)
-	applyRes, err := protocol.ApplyFrame(innerSavm, msg, gasPool)
+	msg := tx.DeployerFrame(rules, hasEIP3860)
+	applyRes, err := protocol.ApplyFrame(innerEvm, msg, gasPool)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -106,11 +106,11 @@ func ValidateAATransaction(
 	deploymentGasUsed := applyRes.ReceiptGasUsed
 
 	// Validation frame
-	msg, err = tx.ValidationFrame(chainConfig.ChainID, deploymentGasUsed, rules, hasSIP3860)
+	msg, err = tx.ValidationFrame(chainConfig.ChainID, deploymentGasUsed, rules, hasEIP3860)
 	if err != nil {
 		return nil, 0, err
 	}
-	applyRes, err = protocol.ApplyFrame(innerSavm, msg, gasPool)
+	applyRes, err = protocol.ApplyFrame(innerEvm, msg, gasPool)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -136,7 +136,7 @@ func ValidateAATransaction(
 	}
 
 	if msg != nil {
-		applyRes, err = protocol.ApplyFrame(innerSavm, msg, gasPool)
+		applyRes, err = protocol.ApplyFrame(innerEvm, msg, gasPool)
 		if err != nil {
 			return nil, 0, err
 		}
@@ -251,7 +251,7 @@ func ExecuteAATransaction(
 	paymasterContext []byte,
 	validationGasUsed uint64,
 	gasPool *protocol.GasPool,
-	savm *vm.SAVM,
+	evm *vm.EVM,
 	header *types.Header,
 	ibs *state.IntraBlockState,
 ) (executionStatus uint64, gasUsed uint64, err error) {
@@ -267,7 +267,7 @@ func ExecuteAATransaction(
 
 	// Execution frame
 	msg := tx.ExecutionFrame()
-	applyRes, err := protocol.ApplyFrame(savm, msg, gasPool)
+	applyRes, err := protocol.ApplyFrame(evm, msg, gasPool)
 	if err != nil {
 		return 0, 0, err
 	}
@@ -291,7 +291,7 @@ func ExecuteAATransaction(
 			return 0, 0, err
 		}
 
-		applyRes, err = protocol.ApplyFrame(savm, msg, gasPool)
+		applyRes, err = protocol.ApplyFrame(evm, msg, gasPool)
 		if err != nil {
 			return 0, 0, err
 		}
@@ -313,7 +313,7 @@ func ExecuteAATransaction(
 		return 0, 0, err
 	}
 
-	if err = payCoinbase(header, tx, ibs, gasUsed-gasRefund, savm.Context.Coinbase.Value()); err != nil {
+	if err = payCoinbase(header, tx, ibs, gasUsed-gasRefund, evm.Context.Coinbase.Value()); err != nil {
 		return 0, 0, err
 	}
 
@@ -338,7 +338,7 @@ func CreateAAReceipt(txnHash common.Hash, status, gasUsed, cumGasUsed, blockNum,
 
 // TODO: get rid of?
 func capRefund(getRefund uint64, gasUsed uint64) uint64 {
-	refund := gasUsed / params.RefundQuotientSIP3529
+	refund := gasUsed / params.RefundQuotientEIP3529
 	if refund > getRefund {
 		return getRefund
 	}
@@ -413,7 +413,7 @@ func PerformTxnStaticValidation(
 	return nil
 }
 
-// ValidationPhaseError is an API error that encompasses an SAVM revert with JSON error
+// ValidationPhaseError is an API error that encompasses an EVM revert with JSON error
 // code and a binary data blob. Only used for debug, can remove.
 type ValidationPhaseError struct {
 	error

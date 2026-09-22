@@ -42,6 +42,7 @@ import (
 	"github.com/sila-chain/sila-erigon/common/empty"
 	"github.com/sila-chain/sila-erigon/common/length"
 	"github.com/sila-chain/sila-erigon/common/log/v3"
+	math2 "github.com/sila-chain/sila-erigon/common/math"
 	"github.com/sila-chain/sila-erigon/db/dbservices"
 	"github.com/sila-chain/sila-erigon/db/kv"
 	"github.com/sila-chain/sila-erigon/db/rawdb"
@@ -54,7 +55,7 @@ import (
 	"github.com/sila-chain/sila-erigon/execution/tracing"
 	"github.com/sila-chain/sila-erigon/execution/types"
 	"github.com/sila-chain/sila-erigon/execution/types/accounts"
-	"github.com/sila-chain/sila-erigon/execution/vm/savmtypes"
+	"github.com/sila-chain/sila-erigon/execution/vm/evmtypes"
 	"github.com/sila-chain/sila-erigon/polygon/bor/borcfg"
 	"github.com/sila-chain/sila-erigon/polygon/bor/statefull"
 	"github.com/sila-chain/sila-erigon/polygon/heimdall"
@@ -545,7 +546,7 @@ func ValidateHeaderUnusedFields(header *types.Header) error {
 		return rules.ErrUnexpectedRequests
 	}
 
-	return misc.VerifyAbsenceOfSilaCancunHeaderFields(header)
+	return misc.VerifyAbsenceOfCancunHeaderFields(header)
 }
 
 // verifyCascadingFields verifies all the header fields that are not standalone,
@@ -600,7 +601,7 @@ func ValidateHeaderGas(header *types.Header, parent *types.Header, chainConfig *
 		if header.BaseFee != nil {
 			return fmt.Errorf("invalid baseFee before fork: have %d, want <nil>", header.BaseFee)
 		}
-	} else if err := misc.VerifySip1559Header(chainConfig, parent, header); err != nil {
+	} else if err := misc.VerifyEip1559Header(chainConfig, parent, header); err != nil {
 		return err
 	}
 	if err := misc.VerifyParentGasLimit(chainConfig, parent, header); err != nil {
@@ -905,7 +906,7 @@ func (c *Bor) FinalizeAndAssemble(chainConfig *chain.Config, header *types.Heade
 func (c *Bor) Initialize(config *chain.Config, chain rules.ChainHeaderReader, header *types.Header,
 	state *state.IntraBlockState, syscall rules.SysCallCustom, logger log.Logger, tracer *tracing.Hooks) error {
 	if chain != nil && chain.Config().IsBhilai(header.Number.Uint64()) {
-		if err := misc.StoreBlockHashesSip2935(header, state); err != nil {
+		if err := misc.StoreBlockHashesEip2935(header, state); err != nil {
 			return err
 		}
 	}
@@ -1180,19 +1181,15 @@ func (c *Bor) GetRootHash(ctx context.Context, tx kv.Tx, start, end uint64) (str
 }
 
 func ComputeHeadersRootHash(blockHeaders []*types.Header) ([]byte, error) {
-	headers := make([][32]byte, NextPowerOfTwo(uint64(len(blockHeaders))))
-	for i := 0; i < len(blockHeaders); i++ {
+	headers := make([][32]byte, math2.NextPowerOfTwo(uint64(len(blockHeaders))))
+	for i := range blockHeaders {
 		blockHeader := blockHeaders[i]
-		header := crypto.Keccak256(AppendBytes32(
+		headers[i] = crypto.Keccak256Hash(AppendBytes32(
 			blockHeader.Number.Bytes(),
 			new(big.Int).SetUint64(blockHeader.Time).Bytes(),
 			blockHeader.TxHash[:],
 			blockHeader.ReceiptHash[:],
 		))
-
-		var arr [32]byte
-		copy(arr[:], header)
-		headers[i] = arr
 	}
 	tree := merkle.NewTreeWithOpts(merkle.TreeOptions{EnableHashSorting: false, DisableHashLeaves: true})
 	if err := tree.Generate(Convert(headers), keccak.NewFastKeccak()); err != nil {
@@ -1275,7 +1272,7 @@ func (c *Bor) CommitStates(
 }
 
 // BorTransfer transfer in Bor
-func BorTransfer(db savmtypes.IntraBlockState, sender, recipient accounts.Address, amount uint256.Int, bailout bool, cr *chain.Rules) error {
+func BorTransfer(db evmtypes.IntraBlockState, sender, recipient accounts.Address, amount uint256.Int, bailout bool, cr *chain.Rules) error {
 	// get inputs before
 	input1, err := db.GetBalance(sender)
 	if err != nil {
@@ -1301,13 +1298,13 @@ func BorTransfer(db savmtypes.IntraBlockState, sender, recipient accounts.Addres
 	return nil
 }
 
-func (c *Bor) GetTransferFunc() savmtypes.TransferFunc {
+func (c *Bor) GetTransferFunc() evmtypes.TransferFunc {
 	return BorTransfer
 }
 
 // AddFeeTransferLog adds fee transfer log into state
 // Deprecating transfer log and will be removed in future fork. PLEASE DO NOT USE this transfer log going forward. Parameters won't get updated as expected going forward with SIP1559
-func AddFeeTransferLog(ibs savmtypes.IntraBlockState, sender accounts.Address, coinbase accounts.Address, result *savmtypes.ExecutionResult, _ *chain.Rules) {
+func AddFeeTransferLog(ibs evmtypes.IntraBlockState, sender accounts.Address, coinbase accounts.Address, result *evmtypes.ExecutionResult, _ *chain.Rules) {
 	output1 := result.SenderInitBalance
 	output2 := result.CoinbaseInitBalance
 	addTransferLog(
@@ -1324,7 +1321,7 @@ func AddFeeTransferLog(ibs savmtypes.IntraBlockState, sender accounts.Address, c
 
 }
 
-func (c *Bor) GetPostApplyMessageFunc() savmtypes.PostApplyMessageFunc {
+func (c *Bor) GetPostApplyMessageFunc() evmtypes.PostApplyMessageFunc {
 	return AddFeeTransferLog
 }
 

@@ -21,7 +21,7 @@ import (
 	"errors"
 
 	"github.com/sila-chain/sila-erigon/common/log/v3"
-	enginetypes "github.com/sila-chain/sila-erigon/execution/engineapi/engine_types"
+	enginetypes "github.com/sila-chain/sila-erigon/execution/engineapi/silaEngine_types"
 	"github.com/sila-chain/sila-erigon/execution/engineapi/engineapitester"
 	"github.com/sila-chain/sila-erigon/txnprovider/shutter"
 )

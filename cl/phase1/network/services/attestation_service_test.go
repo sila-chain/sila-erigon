@@ -65,19 +65,20 @@ type attestationTestSuite struct {
 	mockForkChoice    *mock_services.ForkChoiceStorageMock
 	syncedData        synced_data.SyncedData
 	committeeSubscibe *mockCommittee.MockCommitteeSubscribe
-	silClock          *sil_clock.MockSilaClock
+	silClock          *sil_clock.MockEthereumClock
 	attService        AttestationService
 	beaconConfig      *clparams.BeaconChainConfig
 }
 
 func (t *attestationTestSuite) SetupTest() {
+	saveSignatureGlobals(t.T())
 	t.gomockCtrl = gomock.NewController(t.T())
 	t.mockForkChoice = &mock_services.ForkChoiceStorageMock{}
 	_, st, _ := tests.GetBellatrixRandom()
 	t.syncedData = synced_data.NewSyncedDataManager(&clparams.SilaMainnetBeaconConfig, true)
 	t.syncedData.OnHeadState(st)
 	t.committeeSubscibe = mockCommittee.NewMockCommitteeSubscribe(t.gomockCtrl)
-	t.silClock = sil_clock.NewMockSilaClock(t.gomockCtrl)
+	t.silClock = sil_clock.NewMockEthereumClock(t.gomockCtrl)
 	t.beaconConfig = &clparams.BeaconChainConfig{
 		SlotsPerEpoch:    mockSlotsPerEpoch,
 		ElectraForkEpoch: 100000,

@@ -20,7 +20,7 @@ import (
 	"fmt"
 )
 
-// BenchSilGetBlockByNumber compares response of Erigon with Geth
+// BenchEthGetBlockByNumber compares response of Erigon with Geth
 // but also can be used for comparing RPCDaemon with Geth or infura
 // parameters:
 // needCompare - if false - doesn't call Erigon and doesn't compare responses
@@ -28,7 +28,7 @@ import (
 //			    false value - to generate vegeta files, it's faster but we can generate vegeta files for Geth and Erigon
 //	                 recordFile stores all sil_call returned with success
 //	                 errorFile stores information when erigon and geth doesn't return same data
-func BenchSilGetBlockByNumber2(erigonURL, gethURL string, needCompare, latest bool, blockFrom, blockTo uint64, recordFileName string, errorFileName string) error {
+func BenchEthGetBlockByNumber2(erigonURL, gethURL string, needCompare, latest bool, blockFrom, blockTo uint64, recordFileName string, errorFileName string) error {
 	setRoutes(erigonURL, gethURL)
 
 	rec, errs, cleanup, err := openWriters(recordFileName, errorFileName)

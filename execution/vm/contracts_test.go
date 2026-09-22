@@ -235,13 +235,13 @@ func BenchmarkPrecompiledIdentity(b *testing.B) {
 func TestPrecompiledModExp(t *testing.T)      { testJson("modexp", "05", t) }
 func BenchmarkPrecompiledModExp(b *testing.B) { benchJson("modexp", "05", b) }
 
-func TestPrecompiledModExpSip2565(t *testing.T)      { testJson("modexp_sip2565", "a5", t) }
-func BenchmarkPrecompiledModExpSip2565(b *testing.B) { benchJson("modexp_sip2565", "a5", b) }
+func TestPrecompiledModExpEip2565(t *testing.T)      { testJson("modexp_sip2565", "a5", t) }
+func BenchmarkPrecompiledModExpEip2565(b *testing.B) { benchJson("modexp_sip2565", "a5", b) }
 
-func TestPrecompiledModExpSip7883(t *testing.T)      { testJson("modexp_sip7883", "b5", t) }
-func BenchmarkPrecompiledModExpSip7883(b *testing.B) { benchJson("modexp_sip7883", "b5", b) }
+func TestPrecompiledModExpEip7883(t *testing.T)      { testJson("modexp_sip7883", "b5", t) }
+func BenchmarkPrecompiledModExpEip7883(b *testing.B) { benchJson("modexp_sip7883", "b5", b) }
 
-func TestPrecompiledModExpSip7823Fail(t *testing.T) { testJsonFail("modexp-sip7823", "b5", t) }
+func TestPrecompiledModExpEip7823Fail(t *testing.T) { testJsonFail("modexp-sip7823", "b5", t) }
 
 // Tests the sample inputs from the elliptic curve addition SIP 213.
 func TestPrecompiledBn254Add(t *testing.T)      { testJson("bn254Add", "06", t) }
@@ -268,7 +268,7 @@ func TestPrecompiledModExpPotentialOutOfRange(t *testing.T) {
 	require.NoError(t, err)
 }
 
-func TestPrecompiledModExpInputSip7823(t *testing.T) {
+func TestPrecompiledModExpInputEip7823(t *testing.T) {
 	pragueModExp := allPrecompiles[common.BytesToAddress([]byte{0xa5})]
 	osakaModExp := allPrecompiles[common.BytesToAddress([]byte{0xb5})]
 
@@ -434,7 +434,7 @@ func BenchmarkPrecompiledBLS12381G1MultiExpWorstCase(b *testing.B) {
 		"0000000000000000000000000000000011bc8afe71676e6730702a46ef817060249cd06cd82e6981085012ff6d013aa4470ba3a2c71e13ef653e1e223d1ccfe9" +
 		"FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF"
 	input := task
-	for i := 0; i < 4787; i++ {
+	for range 4787 {
 		input = input + task
 	}
 	testcase := precompiledTest{
@@ -454,7 +454,7 @@ func BenchmarkPrecompiledBLS12381G2MultiExpWorstCase(b *testing.B) {
 		"000000000000000000000000000000001239b7640f416eb6e921fe47f7501d504fadc190d9cf4e89ae2b717276739a2f4ee9f637c35e23c480df029fd8d247c7" +
 		"FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF"
 	input := task
-	for i := 0; i < 1040; i++ {
+	for range 1040 {
 		input = input + task
 	}
 

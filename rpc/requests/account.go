@@ -52,7 +52,7 @@ type StorageResult struct {
 func (reqGen *requestGenerator) GetCode(address common.Address, blockRef rpc.BlockReference) (hexutil.Bytes, error) {
 	var result hexutil.Bytes
 
-	if err := reqGen.rpcCall(context.Background(), &result, Methods.SILGetCode, address, blockRef); err != nil {
+	if err := reqGen.rpcCall(context.Background(), &result, Methods.ETHGetCode, address, blockRef); err != nil {
 		return nil, err
 	}
 
@@ -62,7 +62,7 @@ func (reqGen *requestGenerator) GetCode(address common.Address, blockRef rpc.Blo
 func (reqGen *requestGenerator) GetBalance(address common.Address, blockRef rpc.BlockReference) (*big.Int, error) {
 	var result hexutil.Big
 
-	if err := reqGen.rpcCall(context.Background(), &result, Methods.SILGetBalance, address, blockRef); err != nil {
+	if err := reqGen.rpcCall(context.Background(), &result, Methods.ETHGetBalance, address, blockRef); err != nil {
 		return nil, err
 	}
 
@@ -72,7 +72,7 @@ func (reqGen *requestGenerator) GetBalance(address common.Address, blockRef rpc.
 func (reqGen *requestGenerator) GetTransactionCount(address common.Address, blockRef rpc.BlockReference) (*big.Int, error) {
 	var result hexutil.Big
 
-	if err := reqGen.rpcCall(context.Background(), &result, Methods.SILGetTransactionCount, address, blockRef); err != nil {
+	if err := reqGen.rpcCall(context.Background(), &result, Methods.ETHGetTransactionCount, address, blockRef); err != nil {
 		return nil, err
 	}
 

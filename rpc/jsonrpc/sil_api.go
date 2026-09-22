@@ -54,6 +54,7 @@ import (
 	"github.com/sila-chain/sila-erigon/rpc/filters"
 	"github.com/sila-chain/sila-erigon/rpc/gasprice"
 	"github.com/sila-chain/sila-erigon/rpc/jsonrpc/receipts"
+	"github.com/sila-chain/sila-erigon/rpc/rpccfg"
 	"github.com/sila-chain/sila-erigon/rpc/rpchelper"
 )
 
@@ -157,7 +158,7 @@ type BaseAPI struct {
 
 	bridgeReader bridgeReader
 
-	savmCallTimeout      time.Duration
+	evmCallTimeout      time.Duration
 	blockRangeLimit     int
 	getLogsMaxResults   int
 	logQueryLimit       int
@@ -167,17 +168,23 @@ type BaseAPI struct {
 	balRegenerator      *bal.Regenerator
 }
 
-func NewBaseApi(f *rpchelper.Filters, stateCache kvcache.Cache, blockReader dbservices.FullBlockReader, singleNodeMode bool, savmCallTimeout time.Duration, engine rules.Engine, dirs datadir.Dirs, bridgeReader bridgeReader, rangeLimit int, getLogsMaxResults int, logQueryLimit int) *BaseAPI {
-	var (
-		blocksLRUSize = 128 // ~32Mb
-	)
+func NewBaseApi(f *rpchelper.Filters, stateCache kvcache.Cache, blockReader dbservices.FullBlockReader, engine rules.Engine, bridgeReader bridgeReader, conf *rpccfg.BaseApiConfig) *BaseAPI {
+	if conf == nil {
+		conf = &rpccfg.BaseApiConfig{}
+	}
+	blocksLRUSize := 128 // ~32Mb
 	// if RPCDaemon deployed as independent process: increase cache sizes
-	if !singleNodeMode {
+	if !conf.SingleNodeMode {
 		blocksLRUSize *= 5
 	}
 	blocksLRU, err := lru.New[common.Hash, *types.Block](blocksLRUSize)
 	if err != nil {
 		panic(err)
+	}
+
+	evmCallTimeout := conf.EvmCallTimeout
+	if evmCallTimeout == 0 {
+		evmCallTimeout = rpccfg.DefaultEvmCallTimeout
 	}
 
 	return &BaseAPI{
@@ -187,16 +194,16 @@ func NewBaseApi(f *rpchelper.Filters, stateCache kvcache.Cache, blockReader dbse
 		_blockReader:        blockReader,
 		_txnReader:          blockReader,
 		_txNumReader:        blockReader.TxnumReader(),
-		savmCallTimeout:      savmCallTimeout,
+		evmCallTimeout:      evmCallTimeout,
 		_engine:             engine,
-		receiptsGenerator:   receipts.NewGenerator(dirs, blockReader, engine, stateCache, savmCallTimeout, f),
+		receiptsGenerator:   receipts.NewGenerator(conf.Dirs, blockReader, engine, stateCache, evmCallTimeout, f),
 		borReceiptGenerator: receipts.NewBorGenerator(blockReader, engine, stateCache, f),
 		balRegenerator:      bal.NewRegenerator(blockReader, engine, log.Root()),
-		dirs:                dirs,
+		dirs:                conf.Dirs,
 		bridgeReader:        bridgeReader,
-		blockRangeLimit:     rangeLimit,
-		getLogsMaxResults:   getLogsMaxResults,
-		logQueryLimit:       logQueryLimit,
+		blockRangeLimit:     conf.BlockRangeLimit,
+		getLogsMaxResults:   conf.GetLogsMaxResults,
+		logQueryLimit:       conf.LogQueryLimit,
 	}
 }
 
@@ -523,20 +530,8 @@ type APIImpl struct {
 	logger                      log.Logger
 }
 
-// SilApiConfig defines the configurable parameters for SilAPI
-type SilApiConfig struct {
-	GasCap                      uint64
-	FeeCap                      float64
-	ReturnDataLimit             int
-	AllowUnprotectedTxs         bool
-	MaxGetProofRewindBlockCount int
-	SubscribeLogsChannelSize    int
-	RpcTxSyncDefaultTimeout     time.Duration
-	RpcTxSyncMaxTimeout         time.Duration
-}
-
-// NewSilAPI returns APIImpl instance
-func NewSilAPI(base *BaseAPI, db kv.TemporalRoDB, sil rpchelper.ApiBackend, txPool txpoolproto.TxpoolClient, mining txpoolproto.MiningClient, cfg *SilApiConfig, logger log.Logger) *APIImpl {
+// NewEthAPI returns APIImpl instance
+func NewEthAPI(base *BaseAPI, db kv.TemporalRoDB, sil rpchelper.ApiBackend, txPool txpoolproto.TxpoolClient, mining txpoolproto.MiningClient, cfg *rpccfg.SilApiConfig, logger log.Logger) *APIImpl {
 	gascap := cfg.GasCap
 	if gascap == 0 {
 		gascap = uint64(math.MaxUint64 / 2)

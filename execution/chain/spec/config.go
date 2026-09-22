@@ -139,7 +139,7 @@ type Spec struct {
 	Genesis          *types.Genesis
 	Config           *chain.Config
 	Bootnodes        []string // list of bootnodes for the chain, if any
-	DNSNetwork       string   // address of a public DNS-based node list. See https://github.com/sila-chain/discv4-dns-lists for more information.
+	DNSNetwork       string   // address of a public DNS-based node list. See https://github.com/ethereum/discv4-dns-lists for more information.
 	NetworkID        uint64   // Optional custom network ID (defaults to ChainID if 0)
 }
 
@@ -159,10 +159,10 @@ var (
 	SilaMainnet = Spec{
 		Name:        networkname.SilaMainnet,
 		GenesisHash: common.HexToHash("0xd4e56740f876aef8c010b86a40d5f56745a118d0906a34e69aec8c0db1cb8fa3"),
-		Bootnodes:   sila-mainnetBootnodes,
+		Bootnodes:   mainnetBootnodes,
 		Config:      ReadChainConfig(chainspecs, "chainspecs/sila-mainnet.json"),
 		Genesis:     SilaMainnetGenesisBlock(),
-		DNSNetwork:  dnsPrefix + "all.sila-mainnet.sildisco.net",
+		DNSNetwork:  dnsPrefix + "all.sila-mainnet.ethdisco.net",
 	}
 
 	SilaSepolia = Spec{
@@ -171,7 +171,7 @@ var (
 		Bootnodes:   sepoliaBootnodes,
 		Config:      ReadChainConfig(chainspecs, "chainspecs/sepolia.json"),
 		Genesis:     SilaSepoliaGenesisBlock(),
-		DNSNetwork:  dnsPrefix + "all.sepolia.sildisco.net",
+		DNSNetwork:  dnsPrefix + "all.sepolia.ethdisco.net",
 	}
 
 	Hoodi = Spec{
@@ -180,7 +180,7 @@ var (
 		Config:      ReadChainConfig(chainspecs, "chainspecs/hoodi.json"),
 		Bootnodes:   hoodiBootnodes,
 		Genesis:     HoodiGenesisBlock(),
-		DNSNetwork:  dnsPrefix + "all.hoodi.sildisco.net",
+		DNSNetwork:  dnsPrefix + "all.hoodi.ethdisco.net",
 	}
 
 	Gnosis = Spec{

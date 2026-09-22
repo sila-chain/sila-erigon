@@ -91,7 +91,7 @@ func (t *validatorTestSuite) TearDownTest() {
 	t.gomockCtrl.Finish()
 }
 
-func (t *validatorTestSuite) TestGetSilV1ValidatorAggregateAttestation() {
+func (t *validatorTestSuite) TestGetEthV1ValidatorAggregateAttestation() {
 	mockDataRoot := common.HexToHash("0x123").String()
 
 	tests := []struct {
@@ -105,7 +105,7 @@ func (t *validatorTestSuite) TestGetSilV1ValidatorAggregateAttestation() {
 		{
 			name:    "empty attestation data root",
 			method:  http.MethodGet,
-			url:     "/sil/v1/validator/aggregate_attestation?slot=1",
+			url:     "/sila/v1/validator/aggregate_attestation?slot=1",
 			mock:    func() {},
 			expCode: http.StatusBadRequest,
 			expBody: map[string]any{
@@ -116,7 +116,7 @@ func (t *validatorTestSuite) TestGetSilV1ValidatorAggregateAttestation() {
 		{
 			name:   "slot mismatch",
 			method: http.MethodGet,
-			url:    "/sil/v1/validator/aggregate_attestation?attestation_data_root=" + mockDataRoot + "&slot=1",
+			url:    "/sila/v1/validator/aggregate_attestation?attestation_data_root=" + mockDataRoot + "&slot=1",
 			mock: func() {
 				// ret := *solid.NewAttestionFromParameters(
 				// 	[]byte{},
@@ -150,7 +150,7 @@ func (t *validatorTestSuite) TestGetSilV1ValidatorAggregateAttestation() {
 		{
 			name:   "pass",
 			method: http.MethodGet,
-			url:    "/sil/v1/validator/aggregate_attestation?attestation_data_root=" + mockDataRoot + "&slot=1",
+			url:    "/sila/v1/validator/aggregate_attestation?attestation_data_root=" + mockDataRoot + "&slot=1",
 			mock: func() {
 				// ret := *solid.NewAttestionFromParameters(
 				// 	[]byte{0b00111111, 0b00000011, 0, 0},

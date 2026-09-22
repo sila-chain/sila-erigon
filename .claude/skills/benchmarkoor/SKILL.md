@@ -6,7 +6,7 @@ allowed-tools: Bash, Read, Write, Edit, Glob, Monitor
 
 # Benchmarkoor: per-test throughput benchmarks
 
-Benchmarkoor (`silpandaops/benchmarkoor`) drives an execution client through the Engine API and measures `engine_newPayloadV<N>` throughput in MGas/s per test (the `V<N>` payload version depends on the dataset's hardfork — V5 for SilaAmsterdam, V4 for SilaPrague, etc.). This skill teaches you to run it against a locally-built Erigon, parse results, and compare two runs.
+Benchmarkoor (`ethpandaops/benchmarkoor`) drives an execution client through the Engine API and measures `silaEngine_newPayloadV<N>` throughput in MGas/s per test (the `V<N>` payload version depends on the dataset's hardfork — V5 for SilaAmsterdam, V4 for SilaPrague, etc.). This skill teaches you to run it against a locally-built Erigon, parse results, and compare two runs.
 
 The skill assumes the host already has the benchmarkoor binary, a config YAML, a snapshot/working datadir pair, and Docker installed — it focuses on the agent workflow, not first-time setup.
 
@@ -17,8 +17,8 @@ The skill assumes the host already has the benchmarkoor binary, a config YAML, a
 When something in this skill is ambiguous, or for newer/unfamiliar config options, consult these upstream sources before guessing:
 
 - **Skylenet's BAL benchmark runs notes**: <https://notes.sila.org/@skylenet/bal-benchmark-runs> — narrative writeup of how the BAL devnet benchmarks were set up; useful for the *intent* behind the suite (which precompiles, why 120M gas, etc.) and for the dataset preparation steps that aren't visible from the YAML alone.
-- **Benchmarkoor docs**: <https://github.com/silpandaops/benchmarkoor/tree/master/docs> — authoritative reference for config schema, CLI flags, and the datadir-method matrix.
-- **Example configs**: <https://github.com/silpandaops/benchmarkoor/tree/master/examples/configuration> — working YAML samples covering different clients, network configs, and datadir methods. When the user wants a config knob you haven't seen before, find the closest example here and adapt rather than guessing.
+- **Benchmarkoor docs**: <https://github.com/ethpandaops/benchmarkoor/tree/master/docs> — authoritative reference for config schema, CLI flags, and the datadir-method matrix.
+- **Example configs**: <https://github.com/ethpandaops/benchmarkoor/tree/master/examples/configuration> — working YAML samples covering different clients, network configs, and datadir methods. When the user wants a config knob you haven't seen before, find the closest example here and adapt rather than guessing.
 
 If you change anything in `$CONFIG` that isn't already in this skill, cross-check it against the docs or examples links above before running.
 
@@ -175,7 +175,7 @@ runner:
     config:
       resource_limits:
         # Prefer explicit `cpuset:` over `cpuset_count:` for reproducibility.
-        # Pin to exactly 6 distinct physical cores to match silpandaops's upstream
+        # Pin to exactly 6 distinct physical cores to match ethpandaops's upstream
         # reference runs (which also use 6) so results are comparable.
         # See "CPU pinning" notes below for how to pick the actual ids per host.
         cpuset: [<6 logical CPU ids, one per distinct physical core>]
@@ -198,7 +198,7 @@ instances:
 
 `cpuset:` (explicit logical-CPU list) and `cpuset_count:` (random N CPUs each run) are mutually exclusive. **Prefer `cpuset:`** — it's deterministic across runs and lets you pick topology-aware values. `cpuset_count` picks N logical CPUs *at random* each run, which on SMT hosts produces different physical-core counts each time (the random selection often double-books some physical cores via their SMT siblings), baking noise into A/B comparisons.
 
-**Pin to exactly 6 logical CPUs**, one per distinct physical core, avoiding SMT sibling pairs. The "6" matches what silpandaops's upstream reference runs use (e.g. `cpuset: [6,7,8,9,10,11]` at <https://benchmarkoor.core.silpandaops.io/runs/>), so any A/B against published reference numbers is core-count-comparable. If the host has more than 6 physical cores, leave the extras unpinned so the docker daemon, benchmarkoor itself, and the host kernel don't compete with the bench workload. If the host has fewer than 6 physical cores, that's a deeper problem — note it and ask the user.
+**Pin to exactly 6 logical CPUs**, one per distinct physical core, avoiding SMT sibling pairs. The "6" matches what ethpandaops's upstream reference runs use (e.g. `cpuset: [6,7,8,9,10,11]` at <https://benchmarkoor.core.ethpandaops.io/runs/>), so any A/B against published reference numbers is core-count-comparable. If the host has more than 6 physical cores, leave the extras unpinned so the docker daemon, benchmarkoor itself, and the host kernel don't compete with the bench workload. If the host has fewer than 6 physical cores, that's a deeper problem — note it and ask the user.
 
 Discover the host's topology:
 
@@ -265,7 +265,7 @@ To confirm the run completed all matched tests, check `result.json`'s `tests_tot
 
 The MGas/s value for each test is at:
 ```
-.method_stats.mgas_s.engine_newPayloadV<N>.last
+.method_stats.mgas_s.silaEngine_newPayloadV<N>.last
 ```
 
 The `V<N>` suffix depends on the dataset's hardfork (V5 for SilaAmsterdam, V4 for SilaPrague, V3 for SilaCancun, etc. — matching line at top of skill). **Don't guess the key — inspect one `test.result-aggregated.json` first**, e.g.:
@@ -301,14 +301,14 @@ def shorten(name):
     return '-'.join(parts)
 
 def mgas(run_id):
-    """Read MGas/s from each test in a run. Auto-detects the engine_newPayloadV<N> key."""
+    """Read MGas/s from each test in a run. Auto-detects the silaEngine_newPayloadV<N> key."""
     out = {}
     for f in sorted(glob.glob(os.path.join(RUNS_DIR, run_id, 'test_*/test.result-aggregated.json'))):
         with open(f) as fp: d = json.load(fp)
         name = os.path.basename(os.path.dirname(f)).removesuffix('.txt')
         stats = d.get('method_stats', {}).get('mgas_s', {})
-        # Pick the first engine_newPayloadV* entry — same hardfork ⇒ same key across tests.
-        key = next((k for k in stats if k.startswith('engine_newPayloadV')), None)
+        # Pick the first silaEngine_newPayloadV* entry — same hardfork ⇒ same key across tests.
+        key = next((k for k in stats if k.startswith('silaEngine_newPayloadV')), None)
         if key and 'last' in stats[key]:
             out[name] = stats[key]['last']
     return out
@@ -348,7 +348,7 @@ Render as a markdown table for inclusion in the response; write to `/tmp/benchma
 
 - **Discover the host-specific names per session.** Don't hard-code `erigon_snapshot`/`erigon_hybrid`/`benchmarkoor.interop.bal.yaml`/`erigon-local:traced`/`erigon-bal-full` — they vary between datasets and hosts.
 - **Always run the reset script (if it exists) before each run.** State leakage between runs is real and silently skews numbers.
-- **Always pass `--limit-instance-id`** when comparing just one client — otherwise the run also exercises every other client in the config (geth/besu/rsil/nethermind/…) which adds tens of minutes and clutters `results/runs/`.
+- **Always pass `--limit-instance-id`** when comparing just one client — otherwise the run also exercises every other client in the config (geth/besu/reth/nethermind/…) which adds tens of minutes and clutters `results/runs/`.
 - **The `image` tag in the YAML must match `pull_policy: never`** — benchmarkoor will refuse to pull, so a missing local image fails immediately rather than silently downloading a stale upstream one.
 - **`results/runs/index.json` is regenerated by `generate-index-file`**; don't hand-edit. After a successful run it's auto-generated when `generate_results_index: true` in the config. If it's stale or missing (e.g. an aborted previous run, or comparing against an older directory the index doesn't list), regenerate explicitly: `sudo -n ./benchmarkoor generate-index-file --config "$CONFIG"`.
 - **A run dir is keyed by suite-hash** (under `results/suites/`). Two runs with the same filter regex have the same suite hash, so comparing them is direct. A different filter ⇒ different suite hash ⇒ different test set, and shortened-name matching is the only sane cross-suite comparison — flag this to the user.

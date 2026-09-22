@@ -40,7 +40,7 @@ import (
 	"github.com/sila-chain/sila-erigon/execution/types"
 	"github.com/sila-chain/sila-erigon/execution/types/accounts"
 	"github.com/sila-chain/sila-erigon/execution/vm"
-	"github.com/sila-chain/sila-erigon/execution/vm/savmtypes"
+	"github.com/sila-chain/sila-erigon/execution/vm/evmtypes"
 )
 
 /*
@@ -84,6 +84,21 @@ func (e ErrExecAbortError) IsError() bool {
 	return e.OriginError != nil
 }
 
+// nonceError formats lazily: under parallel execution a nonce mismatch is a
+// routine re-execution signal whose text is discarded.
+type nonceError struct {
+	err        error // ErrNonceTooHigh or ErrNonceTooLow
+	from       accounts.Address
+	txNonce    uint64
+	stateNonce uint64
+}
+
+func (e *nonceError) Error() string {
+	return fmt.Sprintf("%s: address %v, tx: %d state: %d", e.err, e.from, e.txNonce, e.stateNonce)
+}
+
+func (e *nonceError) Unwrap() error { return e.err }
+
 type TxnExecutor struct {
 	gp                  *GasPool
 	msg                 Message
@@ -98,7 +113,7 @@ type TxnExecutor struct {
 	value               uint256.Int
 	data                []byte
 	state               *state.IntraBlockState
-	savm                 *vm.SAVM
+	evm                 *vm.EVM
 
 	// If true, fee burning and tipping won't happen during transition. Instead, their values will be included in the
 	// ExecutionResult, which caller can use the values to update the balance of burner and coinbase account.
@@ -133,57 +148,57 @@ type Message interface {
 }
 
 // NewTxnExecutor initialises and returns a new transaction executor.
-func NewTxnExecutor(savm *vm.SAVM, msg Message, gp *GasPool) *TxnExecutor {
+func NewTxnExecutor(evm *vm.EVM, msg Message, gp *GasPool) *TxnExecutor {
 	return &TxnExecutor{
 		gp:       gp,
-		savm:      savm,
+		evm:      evm,
 		msg:      msg,
 		gasPrice: msg.GasPrice(),
 		feeCap:   msg.FeeCap(),
 		tipCap:   msg.TipCap(),
 		value:    *msg.Value(),
 		data:     msg.Data(),
-		state:    savm.IntraBlockState(),
+		state:    evm.IntraBlockState(),
 	}
 }
 
 // ApplyMessage computes the new state by applying the given message
 // against the old state within the environment.
 //
-// ApplyMessage returns the bytes returned by any SAVM execution (if it took place),
+// ApplyMessage returns the bytes returned by any EVM execution (if it took place),
 // the gas used (which includes gas refunds) and an error if it failed. An error always
 // indicates a core error meaning that the message would always fail for that particular
 // state and would never be accepted within a block.
 // `refunds` is false when it is not required to apply gas refunds
 // `gasBailout` is true when it is not required to fail transaction if the balance is not enough to pay gas.
 // for trace_call to replicate OE/Parity behaviour
-func ApplyMessage(savm *vm.SAVM, msg Message, gp *GasPool, refunds bool, gasBailout bool, engine rules.EngineReader) (*savmtypes.ExecutionResult, error) {
-	return applyMessage(savm, msg, gp, refunds, gasBailout, false, engine)
+func ApplyMessage(evm *vm.EVM, msg Message, gp *GasPool, refunds bool, gasBailout bool, engine rules.EngineReader) (*evmtypes.ExecutionResult, error) {
+	return applyMessage(evm, msg, gp, refunds, gasBailout, false, engine)
 }
 
-func applyMessage(savm *vm.SAVM, msg Message, gp *GasPool, refunds bool, gasBailout bool, noFeeBurnAndTip bool, engine rules.EngineReader) (
-	*savmtypes.ExecutionResult, error) {
+func applyMessage(evm *vm.EVM, msg Message, gp *GasPool, refunds bool, gasBailout bool, noFeeBurnAndTip bool, engine rules.EngineReader) (
+	*evmtypes.ExecutionResult, error) {
 	// Only zero-gas transactions may be service ones
 	if msg.FeeCap().IsZero() && !msg.IsFree() && engine != nil {
-		blockContext := savm.Context
+		blockContext := evm.Context
 		blockContext.Coinbase = params.SystemAddress
 		syscall := func(contract accounts.Address, data []byte) ([]byte, error) {
-			ret, err := SysCallContractWithBlockContext(contract, data, savm.ChainConfig(), savm.IntraBlockState(), blockContext, true, savm.Config())
+			ret, err := SysCallContractWithBlockContext(contract, data, evm.ChainConfig(), evm.IntraBlockState(), blockContext, true, evm.Config())
 			return ret, err
 		}
 		msg.SetIsFree(engine.IsServiceTransaction(msg.From(), syscall))
 	}
-	st := NewTxnExecutor(savm, msg, gp)
+	st := NewTxnExecutor(evm, msg, gp)
 	st.noFeeBurnAndTip = noFeeBurnAndTip
 	return st.Execute(refunds, gasBailout)
 }
 
-func ApplyMessageNoFeeBurnOrTip(savm *vm.SAVM, msg Message, gp *GasPool, refunds bool, gasBailout bool, engine rules.EngineReader) (*savmtypes.ExecutionResult, error) {
-	return applyMessage(savm, msg, gp, refunds, gasBailout, true, engine)
+func ApplyMessageNoFeeBurnOrTip(evm *vm.EVM, msg Message, gp *GasPool, refunds bool, gasBailout bool, engine rules.EngineReader) (*evmtypes.ExecutionResult, error) {
+	return applyMessage(evm, msg, gp, refunds, gasBailout, true, engine)
 }
 
-func ApplyFrame(savm *vm.SAVM, msg Message, gp *GasPool) (*savmtypes.ExecutionResult, error) {
-	return NewTxnExecutor(savm, msg, gp).ApplyFrame()
+func ApplyFrame(evm *vm.EVM, msg Message, gp *GasPool) (*evmtypes.ExecutionResult, error) {
+	return NewTxnExecutor(evm, msg, gp).ApplyFrame()
 }
 
 // to returns the recipient of the message.
@@ -202,10 +217,10 @@ func (st *TxnExecutor) buyGas(gasBailout bool) error {
 
 	// compute blob fee for sip-4844 data blobs if any
 	blobGasVal := uint256.Int{}
-	if st.savm.ChainRules().IsSilaCancun {
-		blobGasVal, overflow = u256.MulOverflow(st.savm.Context.BlobBaseFee, u256.U64(st.msg.BlobGas()))
+	if st.evm.ChainRules().IsCancun {
+		blobGasVal, overflow = u256.MulOverflow(st.evm.Context.BlobBaseFee, u256.U64(st.msg.BlobGas()))
 		if overflow {
-			return fmt.Errorf("%w: overflow converting blob gas: %v", ErrInsufficientFunds, &blobGasVal)
+			return fmt.Errorf("%w: overflow converting blob gas: %s", ErrInsufficientFunds, blobGasVal.String())
 		}
 		if err := st.gp.SubBlobGas(st.msg.BlobGas()); err != nil {
 			return err
@@ -224,8 +239,14 @@ func (st *TxnExecutor) buyGas(gasBailout bool) error {
 			if overflow {
 				return fmt.Errorf("%w: address %v", ErrInsufficientFunds, st.msg.From())
 			}
-			if st.savm.ChainRules().IsSilaCancun {
-				maxBlobFee, overflow := u256.MulOverflow(*st.msg.MaxFeePerBlobGas(), u256.U64(st.msg.BlobGas()))
+			if st.evm.ChainRules().IsCancun && st.msg.BlobGas() > 0 {
+				// Call-style messages may leave this unset; types.NewMessage
+				// stores zero for a nil argument, so treat nil the same way.
+				var maxFeePerBlobGas uint256.Int
+				if f := st.msg.MaxFeePerBlobGas(); f != nil {
+					maxFeePerBlobGas = *f
+				}
+				maxBlobFee, overflow := u256.MulOverflow(maxFeePerBlobGas, u256.U64(st.msg.BlobGas()))
 				if overflow {
 					return fmt.Errorf("%w: address %v", ErrInsufficientFunds, st.msg.From())
 				}
@@ -239,22 +260,26 @@ func (st *TxnExecutor) buyGas(gasBailout bool) error {
 		if err != nil {
 			return err
 		}
-		if have, want := balance, balanceCheck; have.Cmp(&want) < 0 {
-			return fmt.Errorf("%w: address %v have %v want %v", ErrInsufficientFunds, st.msg.From(), &have, &want)
+		if balance.Cmp(&balanceCheck) < 0 {
+			return fmt.Errorf("%w: address %v have %s want %s", ErrInsufficientFunds, st.msg.From(), balance.String(), balanceCheck.String())
 		}
-		st.state.SubBalance(st.msg.From(), gasVal, tracing.BalanceDecreaseGasBuy)
-		st.state.SubBalance(st.msg.From(), blobGasVal, tracing.BalanceDecreaseGasBuy)
+		if err := st.state.SubBalance(st.msg.From(), gasVal, tracing.BalanceDecreaseGasBuy); err != nil {
+			return err
+		}
+		if err := st.state.SubBalance(st.msg.From(), blobGasVal, tracing.BalanceDecreaseGasBuy); err != nil {
+			return err
+		}
 	}
 
-	if st.savm.Config().Tracer != nil && st.savm.Config().Tracer.OnGasChange != nil {
-		st.savm.Config().Tracer.OnGasChange(0, st.msg.Gas(), tracing.GasChangeTxInitialBalance)
+	if st.evm.Config().Tracer != nil && st.evm.Config().Tracer.OnGasChange != nil {
+		st.evm.Config().Tracer.OnGasChange(0, st.msg.Gas(), tracing.GasChangeTxInitialBalance)
 	}
 
-	st.savm.BlobFee = blobGasVal
+	st.evm.BlobFee = blobGasVal
 	return nil
 }
 
-func CheckSip1559TxGasFeeCap(from accounts.Address, feeCap, tipCap, baseFee *uint256.Int, isFree bool) error {
+func CheckEip1559TxGasFeeCap(from accounts.Address, feeCap, tipCap, baseFee *uint256.Int, isFree bool) error {
 	if feeCap.Lt(tipCap) {
 		return fmt.Errorf("%w: address %v, tipCap: %s, feeCap: %s", ErrTipAboveFeeCap, from, tipCap, feeCap)
 	}
@@ -267,9 +292,9 @@ func CheckSip1559TxGasFeeCap(from accounts.Address, feeCap, tipCap, baseFee *uin
 // preCheck validates consensus rules (nonce, fees, SIP-7825 gas cap) and buys gas.
 // DESCRIBED: docs/programmers_guide/guide.md#nonce
 func (st *TxnExecutor) preCheck(gasBailout bool, intrinsicGasResult mdgas.IntrinsicGasCalcResult) error {
-	rules := st.savm.ChainRules()
+	rules := st.evm.ChainRules()
 	from := st.msg.From()
-	if rules.IsSilaOsaka && len(st.msg.BlobHashes()) > params.MaxBlobsPerTxn {
+	if rules.IsOsaka && len(st.msg.BlobHashes()) > params.MaxBlobsPerTxn {
 		return fmt.Errorf("%w: address %v, blobs: %d", ErrTooManyBlobs, from, len(st.msg.BlobHashes()))
 	}
 
@@ -280,11 +305,9 @@ func (st *TxnExecutor) preCheck(gasBailout bool, intrinsicGasResult mdgas.Intrin
 			return fmt.Errorf("%w: %w", ErrTxnExecutionFailed, err)
 		}
 		if msgNonce := st.msg.Nonce(); stNonce < msgNonce {
-			return fmt.Errorf("%w: address %v, tx: %d state: %d", ErrNonceTooHigh,
-				from, msgNonce, stNonce)
+			return &nonceError{err: ErrNonceTooHigh, from: from, txNonce: msgNonce, stateNonce: stNonce}
 		} else if stNonce > msgNonce {
-			return fmt.Errorf("%w: address %v, tx: %d state: %d", ErrNonceTooLow,
-				from, msgNonce, stNonce)
+			return &nonceError{err: ErrNonceTooLow, from: from, txNonce: msgNonce, stateNonce: stNonce}
 		} else if stNonce+1 < stNonce {
 			return fmt.Errorf("%w: address %v, nonce: %d", ErrNonceMax,
 				from, stNonce)
@@ -314,7 +337,7 @@ func (st *TxnExecutor) preCheck(gasBailout bool, intrinsicGasResult mdgas.Intrin
 		}
 	}
 
-	regularContribution, stateContribution := InclusionContributions(st.msg.Gas(), rules.IsSilaAmsterdam)
+	regularContribution, stateContribution := InclusionContributions(st.msg.Gas(), rules.IsAmsterdam)
 	if err := CheckBlockGasInclusion(st.gp, regularContribution, stateContribution); err != nil {
 		return err
 	}
@@ -322,17 +345,17 @@ func (st *TxnExecutor) preCheck(gasBailout bool, intrinsicGasResult mdgas.Intrin
 	// Make sure the transaction feeCap is greater than the block's baseFee.
 	if rules.IsLondon {
 		// Skip the checks if gas fields are zero and baseFee was explicitly disabled (sil_call)
-		skipCheck := st.savm.Config().NoBaseFee && st.feeCap.IsZero() && st.tipCap.IsZero()
+		skipCheck := st.evm.Config().NoBaseFee && st.feeCap.IsZero() && st.tipCap.IsZero()
 		if !skipCheck {
-			if err := CheckSip1559TxGasFeeCap(from, st.feeCap, st.tipCap, &st.savm.Context.BaseFee, st.msg.IsFree()); err != nil {
+			if err := CheckEip1559TxGasFeeCap(from, st.feeCap, st.tipCap, &st.evm.Context.BaseFee, st.msg.IsFree()); err != nil {
 				return err
 			}
 		}
 	}
-	if st.msg.BlobGas() > 0 && rules.IsSilaCancun {
-		blobGasPrice := st.savm.Context.BlobBaseFee
+	if st.msg.BlobGas() > 0 && rules.IsCancun {
+		blobGasPrice := st.evm.Context.BlobBaseFee
 		maxFeePerBlobGas := st.msg.MaxFeePerBlobGas()
-		skipBlobCheck := st.savm.Config().NoBaseFee && (maxFeePerBlobGas == nil || maxFeePerBlobGas.IsZero())
+		skipBlobCheck := st.evm.Config().NoBaseFee && (maxFeePerBlobGas == nil || maxFeePerBlobGas.IsZero())
 		if !skipBlobCheck && blobGasPrice.Cmp(maxFeePerBlobGas) > 0 {
 			return fmt.Errorf("%w: address %v, maxFeePerBlobGas: %v < blobGasPrice: %v",
 				ErrMaxFeePerBlobGas, from, st.msg.MaxFeePerBlobGas(), blobGasPrice)
@@ -343,8 +366,8 @@ func (st *TxnExecutor) preCheck(gasBailout bool, intrinsicGasResult mdgas.Intrin
 	// Intrinsic gas is computed before preCheck() in Execute so that the
 	// fork-dependent cap can be validated here, before buyGas(), so pool gas
 	// is never consumed for rejected txs.
-	if st.msg.CheckGas() && rules.IsSilaOsaka {
-		if rules.IsSilaAmsterdam {
+	if st.msg.CheckGas() && rules.IsOsaka {
+		if rules.IsAmsterdam {
 			// SIP-8037: TX_MAX_GAS_LIMIT applies to the regular gas dimension only.
 			gasToCap := max(intrinsicGasResult.RegularGas, intrinsicGasResult.FloorGasCost)
 			if gasToCap > params.MaxTxnGasLimit {
@@ -360,8 +383,8 @@ func (st *TxnExecutor) preCheck(gasBailout bool, intrinsicGasResult mdgas.Intrin
 }
 
 // ApplyFrame is similar to Execute but without gas accounting, for use in RIP-7560 transactions
-func (st *TxnExecutor) ApplyFrame() (*savmtypes.ExecutionResult, error) {
-	coinbase := st.savm.Context.Coinbase
+func (st *TxnExecutor) ApplyFrame() (*evmtypes.ExecutionResult, error) {
+	coinbase := st.evm.Context.Coinbase
 	senderInitBalance, err := st.state.GetBalance(st.msg.From())
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrTxnExecutionFailed, err)
@@ -374,21 +397,21 @@ func (st *TxnExecutor) ApplyFrame() (*savmtypes.ExecutionResult, error) {
 	msg := st.msg
 	sender := msg.From()
 	contractCreation := msg.To().IsNil()
-	rules := st.savm.ChainRules()
-	vmConfig := st.savm.Config()
-	isSIP3860 := vmConfig.HasSip3860(rules)
+	rules := st.evm.ChainRules()
+	vmConfig := st.evm.Config()
+	isEIP3860 := vmConfig.HasEip3860(rules)
 	accessTuples := slices.Clone[types.AccessList](msg.AccessList())
 
 	// set code tx
 	auths := msg.Authorizations()
-	verifiedAuthorities, stateIgasRefill, err := st.verifyAuthorities(auths, contractCreation, rules.ChainID.String())
+	verifiedAuthorities, stateIgasRefill, err := st.verifyAuthorities(auths, contractCreation, rules.ChainID)
 	if err != nil {
 		return nil, err
 	}
 
 	// Check whether the init code size has been exceeded.
 	if contractCreation {
-		if err := vm.CheckMaxInitCodeSize(uint64(len(st.data)), isSIP3860, rules.IsSilaAmsterdam); err != nil {
+		if err := vm.CheckMaxInitCodeSize(uint64(len(st.data)), isEIP3860, rules.IsAmsterdam); err != nil {
 			return nil, err
 		}
 	}
@@ -412,7 +435,7 @@ func (st *TxnExecutor) ApplyFrame() (*savmtypes.ExecutionResult, error) {
 	st.gasRemaining = mdgas.SplitTxnGasLimit(st.msg.Gas(), imdGas, rules)
 	// SIP-8037 × SIP-7702: authority-exists refill moves from intrinsic state
 	// gas into the reservoir so execution-time state ops can draw from it.
-	if stateIgasRefill > 0 && rules.IsSilaAmsterdam {
+	if stateIgasRefill > 0 && rules.IsAmsterdam {
 		imdGas.State -= stateIgasRefill
 		st.gasRemaining.State += stateIgasRefill
 	}
@@ -427,9 +450,9 @@ func (st *TxnExecutor) ApplyFrame() (*savmtypes.ExecutionResult, error) {
 		vmerr error // vm errors do not affect consensus and are therefore not assigned to err
 	)
 
-	ret, st.gasRemaining, _, vmerr = st.savm.Call(sender, st.to(), st.data, st.gasRemaining, st.value, false)
+	ret, st.gasRemaining, _, vmerr = st.evm.Call(sender, st.to(), st.data, st.gasRemaining, st.value, false)
 
-	result := &savmtypes.ExecutionResult{
+	result := &evmtypes.ExecutionResult{
 		ReceiptGasUsed:      st.txnGasUsed,
 		BlockRegularGasUsed: st.blockRegularGasUsed,
 		BlockStateGasUsed:   st.blockStateGasUsed,
@@ -440,35 +463,35 @@ func (st *TxnExecutor) ApplyFrame() (*savmtypes.ExecutionResult, error) {
 		CoinbaseInitBalance: coinbaseInitBalance,
 	}
 
-	if st.savm.Context.PostApplyMessage != nil {
-		st.savm.Context.PostApplyMessage(st.state, msg.From(), coinbase, result, rules)
+	if st.evm.Context.PostApplyMessage != nil {
+		st.evm.Context.PostApplyMessage(st.state, msg.From(), coinbase, result, rules)
 	}
 
 	return result, nil
 }
 
 // Execute will transition the state by applying the current message and
-// returning the savm execution result with following fields.
+// returning the evm execution result with following fields.
 //
 //   - used gas:
 //     total gas used (including gas being refunded)
 //   - returndata:
-//     the returned data from savm
+//     the returned data from evm
 //   - concrete execution error:
-//     various **SAVM** error which aborts the execution,
+//     various **EVM** error which aborts the execution,
 //     e.g. ErrOutOfGas, ErrExecutionReverted
 //
 // However if any consensus issue encountered, return the error directly with
-// nil savm execution result.
-func (st *TxnExecutor) Execute(refunds bool, gasBailout bool) (result *savmtypes.ExecutionResult, err error) {
-	if st.savm.IntraBlockState().IsVersioned() {
+// nil evm execution result.
+func (st *TxnExecutor) Execute(refunds bool, gasBailout bool) (result *evmtypes.ExecutionResult, err error) {
+	if st.evm.IntraBlockState().IsVersioned() {
 		defer func() {
 			if r := recover(); r != nil {
 				// Recover from dependency panic and retry the execution.
 				if r != state.ErrDependency {
 					log.Debug("Recovered from transition exec failure.", "Error:", r, "stack", dbg.Stack())
 				}
-				depTxIndex := st.savm.IntraBlockState().DepTxIndex()
+				depTxIndex := st.evm.IntraBlockState().DepTxIndex()
 				if depTxIndex < 0 {
 					err = fmt.Errorf("transition exec failure: %s at: %s", r, dbg.Stack())
 				}
@@ -479,7 +502,7 @@ func (st *TxnExecutor) Execute(refunds bool, gasBailout bool) (result *savmtypes
 		}()
 	}
 
-	coinbase := st.savm.Context.Coinbase
+	coinbase := st.evm.Context.Coinbase
 	senderInitBalance, err := st.state.GetBalance(st.msg.From())
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrTxnExecutionFailed, err)
@@ -521,9 +544,9 @@ func (st *TxnExecutor) Execute(refunds bool, gasBailout bool) (result *savmtypes
 		return nil, err
 	}
 
-	rules := st.savm.ChainRules()
-	vmConfig := st.savm.Config()
-	isSIP3860 := vmConfig.HasSip3860(rules)
+	rules := st.evm.ChainRules()
+	vmConfig := st.evm.Config()
+	isEIP3860 := vmConfig.HasEip3860(rules)
 
 	if !contractCreation {
 		// Increment the nonce for the next transaction
@@ -545,7 +568,7 @@ func (st *TxnExecutor) Execute(refunds bool, gasBailout bool) (result *savmtypes
 		return nil, fmt.Errorf("%w: have %d, want %d", ErrIntrinsicGas, st.msg.Gas(), intrinsicGas)
 	}
 
-	verifiedAuthorities, stateIgasRefill, err := st.verifyAuthorities(auths, contractCreation, rules.ChainID.String())
+	verifiedAuthorities, stateIgasRefill, err := st.verifyAuthorities(auths, contractCreation, rules.ChainID)
 	if err != nil {
 		return nil, err
 	}
@@ -555,19 +578,19 @@ func (st *TxnExecutor) Execute(refunds bool, gasBailout bool) (result *savmtypes
 		State:   intrinsicGasResult.StateGas,
 	}
 	st.gasRemaining = mdgas.SplitTxnGasLimit(st.msg.Gas(), imdGas, rules)
-	if rules.IsSilaAmsterdam && stateIgasRefill > 0 {
+	if rules.IsAmsterdam && stateIgasRefill > 0 {
 		imdGas.State -= stateIgasRefill
 		st.gasRemaining.State += stateIgasRefill
 	}
 
-	if t := st.savm.Config().Tracer; t != nil && t.OnGasChange != nil {
+	if t := st.evm.Config().Tracer; t != nil && t.OnGasChange != nil {
 		t.OnGasChange(st.msg.Gas(), st.gasRemaining.Total(), tracing.GasChangeTxIntrinsicGas)
 	}
 
 	var bailout bool
 	// Gas bailout (for trace_call) should only be applied if there is not sufficient balance to perform value transfer
 	if gasBailout {
-		canTransfer, err := st.savm.Context.CanTransfer(st.state, msg.From(), *msg.Value())
+		canTransfer, err := st.evm.Context.CanTransfer(st.state, msg.From(), *msg.Value())
 		if err != nil {
 			return nil, fmt.Errorf("%w: %w", ErrTxnExecutionFailed, err)
 		}
@@ -578,7 +601,7 @@ func (st *TxnExecutor) Execute(refunds bool, gasBailout bool) (result *savmtypes
 
 	// Check whether the init code size has been exceeded.
 	if contractCreation {
-		if err := vm.CheckMaxInitCodeSize(uint64(len(st.data)), isSIP3860, rules.IsSilaAmsterdam); err != nil {
+		if err := vm.CheckMaxInitCodeSize(uint64(len(st.data)), isEIP3860, rules.IsAmsterdam); err != nil {
 			return nil, err
 		}
 	}
@@ -600,24 +623,24 @@ func (st *TxnExecutor) Execute(refunds bool, gasBailout bool) (result *savmtypes
 		// nonce to calculate the address of the contract that is being created
 		// It does get incremented inside the `Create` call, after the computation
 		// of the contract's address, but before the execution of the code.
-		ret, _, st.gasRemaining, gasUsed, _, vmerr = st.savm.Create(sender, st.data, st.gasRemaining, st.value, nil, bailout)
+		ret, _, st.gasRemaining, gasUsed, _, vmerr = st.evm.Create(sender, st.data, st.gasRemaining, st.value, nil, bailout)
 	} else {
-		ret, st.gasRemaining, gasUsed, vmerr = st.savm.Call(sender, st.to(), st.data, st.gasRemaining, st.value, bailout)
+		ret, st.gasRemaining, gasUsed, vmerr = st.evm.Call(sender, st.to(), st.data, st.gasRemaining, st.value, bailout)
 	}
 
 	if refunds && !gasBailout {
 		refundQuotient := params.RefundQuotient
 		if rules.IsLondon {
-			refundQuotient = params.RefundQuotientSIP3529
+			refundQuotient = params.RefundQuotientEIP3529
 		}
-		if rules.IsSilaAmsterdam {
+		if rules.IsAmsterdam {
 			combined := gasUsed.PlusIntrinsic(imdGas)
 			st.blockStateGasUsed = combined.StateClamped()
 			st.blockRegularGasUsed = combined.Regular
 			st.txnGasUsedB4Refunds = combined.Total()
 			refund := min(st.txnGasUsedB4Refunds/refundQuotient, st.state.GetRefund())
 			st.txnGasUsed = max(intrinsicGasResult.FloorGasCost, st.txnGasUsedB4Refunds-refund)
-		} else if rules.IsSilaPrague {
+		} else if rules.IsPrague {
 			st.txnGasUsedB4Refunds = imdGas.Regular + gasUsed.Regular
 			refund := min(st.txnGasUsedB4Refunds/refundQuotient, st.state.GetRefund())
 			st.txnGasUsed = max(intrinsicGasResult.FloorGasCost, st.txnGasUsedB4Refunds-refund)
@@ -629,7 +652,7 @@ func (st *TxnExecutor) Execute(refunds bool, gasBailout bool) (result *savmtypes
 			st.blockRegularGasUsed = st.txnGasUsed
 		}
 		st.refundGas()
-	} else if rules.IsSilaAmsterdam {
+	} else if rules.IsAmsterdam {
 		combined := gasUsed.PlusIntrinsic(imdGas)
 		st.blockStateGasUsed = combined.StateClamped()
 		st.blockRegularGasUsed = combined.Regular
@@ -647,7 +670,7 @@ func (st *TxnExecutor) Execute(refunds bool, gasBailout bool) (result *savmtypes
 	if err := st.gp.ConsumeRegular(st.blockRegularGasUsed); err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrTxnExecutionFailed, err)
 	}
-	if rules.IsSilaAmsterdam {
+	if rules.IsAmsterdam {
 		if err := st.gp.ConsumeState(st.blockStateGasUsed); err != nil {
 			return nil, fmt.Errorf("%w: %w", ErrTxnExecutionFailed, err)
 		}
@@ -655,8 +678,8 @@ func (st *TxnExecutor) Execute(refunds bool, gasBailout bool) (result *savmtypes
 
 	effectiveTip := *st.gasPrice
 	if rules.IsLondon {
-		if st.feeCap.Gt(&st.savm.Context.BaseFee) {
-			effectiveTip = u256.Min(*st.tipCap, u256.Sub(*st.feeCap, st.savm.Context.BaseFee))
+		if st.feeCap.Gt(&st.evm.Context.BaseFee) {
+			effectiveTip = u256.Min(*st.tipCap, u256.Sub(*st.feeCap, st.evm.Context.BaseFee))
 		} else {
 			effectiveTip = u256.Num0
 		}
@@ -674,13 +697,13 @@ func (st *TxnExecutor) Execute(refunds bool, gasBailout bool) (result *savmtypes
 	var burntContractAddress accounts.Address
 
 	if !msg.IsFree() && rules.IsLondon {
-		burntContractAddress = st.savm.ChainConfig().GetBurntContract(st.savm.Context.BlockNumber)
+		burntContractAddress = st.evm.ChainConfig().GetBurntContract(st.evm.Context.BlockNumber)
 		if !burntContractAddress.IsNil() {
-			burnAmount = u256.Mul(u256.U64(st.txnGasUsed), st.savm.Context.BaseFee)
+			burnAmount = u256.Mul(u256.U64(st.txnGasUsed), st.evm.Context.BaseFee)
 
-			if rules.IsAura && rules.IsSilaPrague {
+			if rules.IsAura && rules.IsPrague {
 				// https://github.com/gnosischain/specs/blob/master/network-upgrades/pectra.md#sip-4844-pectra
-				burnAmount = u256.Add(burnAmount, st.savm.BlobFee)
+				burnAmount = u256.Add(burnAmount, st.evm.BlobFee)
 			}
 
 			if !st.noFeeBurnAndTip {
@@ -693,7 +716,7 @@ func (st *TxnExecutor) Execute(refunds bool, gasBailout bool) (result *savmtypes
 		fmt.Printf("%d (%d.%d) Fees %x: tipped: %s, burnt: %s, price: %d, gas: %d\n", st.state.BlockNumber(), st.state.TxIndex(), st.state.Incarnation(), st.msg.From(), tipAmount.String(), burnAmount.String(), st.gasPrice, st.txnGasUsed)
 	}
 
-	result = &savmtypes.ExecutionResult{
+	result = &evmtypes.ExecutionResult{
 		ReceiptGasUsed:      st.txnGasUsed,
 		BlockRegularGasUsed: st.blockRegularGasUsed,
 		BlockStateGasUsed:   st.blockStateGasUsed,
@@ -709,18 +732,18 @@ func (st *TxnExecutor) Execute(refunds bool, gasBailout bool) (result *savmtypes
 
 	result.BurntContractAddress = burntContractAddress
 
-	if st.savm.Context.PostApplyMessage != nil {
-		st.savm.Context.PostApplyMessage(st.state, msg.From(), coinbase, result, rules)
+	if st.evm.Context.PostApplyMessage != nil {
+		st.evm.Context.PostApplyMessage(st.state, msg.From(), coinbase, result, rules)
 	}
 
 	return result, nil
 }
 
-func (st *TxnExecutor) verifyAuthorities(auths []types.Authorization, contractCreation bool, chainID string) ([]accounts.Address, uint64, error) {
+func (st *TxnExecutor) verifyAuthorities(auths []types.Authorization, contractCreation bool, chainID *uint256.Int) ([]accounts.Address, uint64, error) {
 	var stateIgasRefill uint64
 	verifiedAuthorities := make([]accounts.Address, 0)
 	if auths != nil {
-		if !st.savm.ChainRules().IsSilaPrague {
+		if !st.evm.ChainRules().IsPrague {
 			return nil, stateIgasRefill, errors.New("SetCode transaction not allowed before SilaPrague fork")
 		}
 		if contractCreation {
@@ -729,11 +752,11 @@ func (st *TxnExecutor) verifyAuthorities(auths []types.Authorization, contractCr
 		if len(auths) == 0 {
 			return nil, stateIgasRefill, errors.New("SetCode transaction must have at least one authorization")
 		}
-		isSilaAmsterdam := st.savm.ChainRules().IsSilaAmsterdam
+		isAmsterdam := st.evm.ChainRules().IsAmsterdam
 		preTxDelegates := make(map[accounts.Address]bool)
 		refundSkippedAuth := func() {
-			if isSilaAmsterdam {
-				st.state.AddRefund(params.AccountWriteCostSIP8038)
+			if isAmsterdam {
+				st.state.AddRefund(params.AccountWriteCostEIP8038)
 				stateIgasRefill += params.StateGasNewAccount + params.StateGasAuthBase
 			}
 		}
@@ -743,7 +766,7 @@ func (st *TxnExecutor) verifyAuthorities(auths []types.Authorization, contractCr
 			data.Reset()
 
 			// 1. chainId check
-			if !auth.ChainID.IsZero() && chainID != auth.ChainID.String() {
+			if !auth.ChainID.IsZero() && !auth.ChainID.Eq(chainID) {
 				log.Debug("invalid chainID, skipping", "chainId", auth.ChainID, "auth index", i)
 				refundSkippedAuth()
 				continue
@@ -804,9 +827,9 @@ func (st *TxnExecutor) verifyAuthorities(auths []types.Authorization, contractCr
 			if err != nil {
 				return nil, stateIgasRefill, fmt.Errorf("%w: %w", ErrTxnExecutionFailed, err)
 			}
-			if isSilaAmsterdam {
+			if isAmsterdam {
 				if exists {
-					st.state.AddRefund(params.AccountWriteCostSIP8038)
+					st.state.AddRefund(params.AccountWriteCostEIP8038)
 					stateIgasRefill += params.StateGasNewAccount
 				}
 				preTxDelegated, seen := preTxDelegates[authority]
@@ -860,8 +883,8 @@ func (st *TxnExecutor) refundGas() {
 }
 
 func (st *TxnExecutor) calcIntrinsicGas(contractCreation bool, auths []types.Authorization, accessTuples types.AccessList) (mdgas.IntrinsicGasCalcResult, bool) {
-	rules := st.savm.ChainRules()
-	vmConfig := st.savm.Config()
+	rules := st.evm.ChainRules()
+	vmConfig := st.evm.Config()
 	return mdgas.IntrinsicGas(mdgas.IntrinsicGasCalcArgs{
 		Data:               st.data,
 		AuthorizationsLen:  uint64(len(auths)),
@@ -870,13 +893,13 @@ func (st *TxnExecutor) calcIntrinsicGas(contractCreation bool, auths []types.Aut
 		IsContractCreation: contractCreation,
 		IsSelfTransfer:     !contractCreation && st.msg.To() == st.msg.From(),
 		HasValue:           !st.msg.Value().IsZero(),
-		IsSIP2:             rules.IsHomestead,
-		IsSIP2028:          rules.IsIstanbul,
-		IsSIP3860:          vmConfig.HasSip3860(rules),
-		IsSIP7623:          rules.IsSilaPrague,
-		IsSIP7976:          rules.IsSilaAmsterdam,
-		IsSIP7981:          rules.IsSilaAmsterdam,
-		IsSIP8037:          rules.IsSilaAmsterdam,
-		IsSIP2780:          rules.IsSilaAmsterdam,
+		IsEIP2:             rules.IsHomestead,
+		IsEIP2028:          rules.IsIstanbul,
+		IsEIP3860:          vmConfig.HasEip3860(rules),
+		IsEIP7623:          rules.IsPrague,
+		IsEIP7976:          rules.IsAmsterdam,
+		IsEIP7981:          rules.IsAmsterdam,
+		IsEIP8037:          rules.IsAmsterdam,
+		IsEIP2780:          rules.IsAmsterdam,
 	})
 }
